@@ -212,6 +212,8 @@ function build(root, def) {
   const appearance = normalizeAppearance(def.appearance);
   const lib = libraries[appearance.body];
   root.userData.body?.removeFromParent();
+  // The merged meshes and the face belong to this one body: give their memory back, or every change of clothes keeps it.
+  root.userData.body?.traverse(o => { if (o.isMesh && (o.name === 'face' || (o.name.endsWith(':mesh') && o.parent?.name + ':mesh' === o.name))) { o.geometry.dispose(); if (o.name === 'face') o.material.dispose(); } });
   root.userData.hair?.dispose(); root.userData.hair = null;
   root.userData.material?.map.dispose(); root.userData.material?.dispose();
   const body = lib.rig.clone(true);

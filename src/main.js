@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { skipHiddenBranches } from './systems/sceneMatrices.js';
 import { createWorld } from './world/world.js';
 import { loadPropModels } from './world/props.js';
 import { loadTreeModels } from './world/trees.js';
@@ -79,7 +80,7 @@ import './ui/touch.css';
 // ASHEN REALMS — Die letzte Glut. Playable standalone fantasy RPG vertical slice.
 // The scene, creatures, architecture and effects are constructed locally.
 const $ = (id) => document.getElementById(id);
-const scene = new THREE.Scene();
+const scene = new THREE.Scene(); skipHiddenBranches(scene);
 // The far plane lies where the fog has swallowed everything (atmosphere.js): the land fades into the haze, it is never cut off.
 const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .08, 1000);
 // Phones skip MSAA on the canvas: the scene renders into the low-resolution target, the canvas only shows it.
@@ -2207,7 +2208,7 @@ function interpolateSimulation(models, alpha) {
     (u.renderPos ??= new THREE.Vector3()).copy(m.position);
   }
 }
-let prev = performance.now(), elapsed = 0, frame = 0, accumulator = 0, lastSlosh = 0, simAlpha = 1, testFrozen = false;
+let prev = performance.now(), elapsed = 0, frame = 0, frameCount = 0, accumulator = 0, lastSlosh = 0, simAlpha = 1, testFrozen = false;
 const simulationStep = 1 / 60;
 const profile = { sections: {}, last: 0, worst: { total: 0 }, mark(name) { const t = performance.now(); this.sections[name] = (this.sections[name] || 0) + t - this.last; this.last = t; } };
 // Dev: ?timerLoop keeps the game running on a timer when the tab is not painted (hidden previews).
@@ -2295,6 +2296,8 @@ function animate(now) {
   if(hands){firstPerson.update(dt,player,camera,combat.action,combat.guarding,bowView,handLight(dt),combat.melee.bladeOf('player',simAlpha));const slosh=firstPerson.sloshCue();if(slosh>.25&&elapsed-lastSlosh>.18){lastSlosh=elapsed;combat.effects.sound('slosh');}}
   aimZoom();
   world.flames.light(world.ambient, world.sun, world.sun.target.position); world.flames.commit(camera, visualDt);
+  // The shadow map is drawn every second frame: half its cost, and at 60 pictures a second nobody sees the shadow follow 1/60 s later.
+  world.sun.shadow.autoUpdate = false; if (frameCount++ % 2 === 0) world.sun.shadow.needsUpdate = true;
   // Behind a full-screen menu the world stands still: the last frame stays on screen and the GPU rests.
   if (!['skills', 'lockpick', 'pickpocket', 'spellbook'].includes(game.modal)) graphics.render(scene,camera,hands?firstPerson.render:null); profile.mark('render');
   graphics.update(rawDt);
@@ -2731,7 +2734,7 @@ function animateActors(dt, voice) {
       const grip = npc.model.userData.rig?.grip_right;
       if (grip && distance < 30) { combat.effects.spray(grip.getWorldPosition(v3()).add(v3(0, -.15, 0)), v3(0, 1, 0), 'ember', 8); if (distance < 10) combat.effects.sound('impact'); }
     }
-    npc.model.userData.face?.update(dt, { speaking, expression: npc.expression || (npc.id === 'bryn' ? 'neutral' : 'neutral'), look: near ? npc.model.userData.lookSide || 0 : 0 });
+    npc.model.userData.face?.update(dt, { speaking, expression: npc.expression || 'neutral', look: near ? npc.model.userData.lookSide || 0 : 0 });
   }
   for (const e of enemies) {
     const near = !e.dead && e.model.position.distanceTo(player.position) < 17;

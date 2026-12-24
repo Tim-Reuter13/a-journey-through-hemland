@@ -85,7 +85,7 @@ export function createScore({ events, camAt, fire, files }) {
     start(getTime) {
       if (ctx.state === 'suspended') ctx.resume();
       ready = Promise.all((files || []).map(async ([name, data]) => { if (data) try { buf[name] = await ctx.decodeAudioData(data.slice(0)); } catch { /* skip a broken file */ } }))
-        .then(() => { from = getTime(); T0 = ctx.currentTime + .05; schedule(); });
+        .then(() => { if (ctx.state === 'closed') return; from = getTime(); T0 = ctx.currentTime + .05; schedule(); });
       return ready;
     },
     /** Per frame: the fire's loudness from where the camera stands. */

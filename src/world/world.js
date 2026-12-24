@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createLightPool } from './lightPool.js';
-import { batchScenery } from './batching.js';
+import { batchScenery, mergeParts } from './batching.js';
 import { createAtmosphere } from './atmosphere.js';
 import { createCollisionWorld, collidersFrom, surfaceOf } from './navigation.js';
 import { buildFarTerrain, buildWater, markNearChunk } from './terrain.js';
@@ -242,7 +242,11 @@ export function createWorld(scene) {
   for (const item of loose) item.traverse(o => o.isMesh && keep.add(o));
   // Road barrier poles swing (main.js updateBarriers), so they stay separate meshes.
   // Chests and beds you can use stay their own meshes too, so the interaction outline can draw round them.
-  scene.traverse(o => { if (o.userData.barrier || o.userData.siteMoving || o.userData.interact) o.traverse(m => m.isMesh && keep.add(m)); });
+  const fixtures = []; // furniture you can use: nothing inside it moves
+  scene.traverse(o => { if (o.userData.interact) fixtures.push(o); if (o.userData.barrier || o.userData.siteMoving || o.userData.interact) o.traverse(m => m.isMesh && keep.add(m)); });
+  const flamesOf = new Set(fireSources);
+  for (const thing of new Set([...loose, ...fixtures, ...doors.map(d => d.hinge)])) mergeParts(thing, flamesOf);
+  for (const thing of [...loose, ...fixtures, ...doors.map(d => d.hinge)]) thing.traverse(o => o.isMesh && keep.add(o));
   // The dense city merges into bigger cells: far fewer draw calls, still culled by district.
   const batching = [village, ...siteGroups].map(g => batchScenery(g, keep, /kronwacht/.test(g.name) ? 176 : 64));
   scene.updateMatrixWorld(true);

@@ -569,3 +569,18 @@ Plan, audit and status: docs/COMBAT_2.md.
   steps, blades, falls), loudness by camera distance.
 - [ ] Owner's verdict on look, cut and sound.
 
+## Next-gen update — fire, hair, sword, performance (2026-12-24, Claude)
+Owner's request: find and fix bugs and performance problems, "der hält das Schwert immer noch wie ein Dolch", a complete fire rework
+(inspiration: pixel fire of Minecraft physics mods, nothing copied) and a complete hair rework with physics and single strands
+"ohne den Style zu killen". Feedback on the way: the wildfire must look like fewer single fires, burning creatures must match.
+- **Sword**: lies along the fist with the blade up and forward, first and third person (tests/firstPersonHold.test.js).
+- **Fire**: every flame (torches, hearths, camps, caves, palm, fireball, impact, wildfire, film) is a simulated voxel volume. The wildfire
+  is one connected field over the burning ground, trees burn as pyres; men and beasts burn in a body-shaped fire that follows them.
+- **Hair**: eleven styles and seven beards; all but the shorn ones (shaved, stubble) are single locks with weight, wind and collision.
+  Plaits with ties, a hat presses the crown down, blood stains the locks round a wound.
+- **Performance** (village, average draw calls per frame): about 1500 → 800. Matrices only on change, hidden towns skipped, shadow map every
+  second frame, furniture merged per material, logs and mushrooms hidden once they are about a pixel in size.
+- **Bugs**: every change of clothes or look left about 21 geometries in graphics memory; the film scheduled sounds on a closed audio
+  context when skipped early.
+- Open: frame rates were only measured on a software renderer; judge smoothness on the owner's PC. The city market still needs about
+  1,600 draw calls.
