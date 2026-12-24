@@ -81,7 +81,9 @@ export function createHeightfield() {
   function allow(x, z) {
     let k = 1;
     for (let i = 0; i < siteList.length; i++) {
-      const s = siteList[i], d = siteDistance(s, x, z);
+      const s = siteList[i], far = siteReach[i] + (s.halfX ? Math.max(s.halfX, s.halfZ) : s.radius);
+      if (Math.abs(x - s.x) > far || Math.abs(z - s.z) > far) continue;
+      const d = siteDistance(s, x, z);
       if (d < siteReach[i]) k = Math.min(k, .12 + .88 * ss(s.blend * .5, siteReach[i], d));
     }
     const road = nearest(calmBuckets, x, z);
@@ -136,6 +138,8 @@ export function createHeightfield() {
   function shaped(x, z) {
     let h = natural(x, z);
     for (const s of siteList) {
+      const far = s.blend + (s.halfX ? Math.max(s.halfX, s.halfZ) : s.radius);
+      if (Math.abs(x - s.x) > far || Math.abs(z - s.z) > far) continue;
       const d = siteDistance(s, x, z);
       if (d > s.blend) continue;
       const w = 1 - ss(0, s.blend, d);
@@ -318,6 +322,9 @@ export function createHeightfield() {
     let rock = Math.max(Math.min(1, ss(TREELINE - 6, TREELINE + 44, h) * .7 + ss(.55, 1.05, slope) * (1 - grassy * .75)), ss(1.1, 1.7, slope) * 1.4);
     const snow = ss(SNOWLINE - 12 + hot * 90, SNOWLINE + hot * 90, h + noise);
     let litter = (w.autumn * .8 * (.72 + patches * .38) + w.taiga * .3 * (.55 + patches * .6)) * (1 - streets) * (1 - under) * (1 - damp * .7);
+    // The Bruchwacht's ward: trodden earth, old paving in islands along the way from the gate to the guardroom; hardly a leaf lies long.
+    const ward = ss(2.5, -1, Math.max(Math.abs(x + 330) - 18, Math.abs(z - 150) - 20)), wardWay = ward * ss(5.5, 2, Math.abs(z - 150) + (patches - .5) * 5);
+    if (ward > 0) { litter *= 1 - ward * .92; dirt = Math.max(dirt * (1 - ward), ward * (.75 + patches * .4) * (1 - wardWay * .4)); }
     let mud = w.marsh * .95 * ss(WATER_LEVEL + 3, WATER_LEVEL + .5, h) + shore * .25 + wet * .85 + damp * .75 + under * (1 - bank) * .95;
     let sandW = sand;
     const { grass: tint, stone } = groundLook(w);
@@ -370,7 +377,7 @@ export function createHeightfield() {
     give('clover_meadow', (1 - wild) * (1 - w.taiga) * (1 - w.autumn * .6) * (1 - w.marsh) * ss(.55, .82, patches) * .7 * (1 - under) * (1 - shore));
     return {
       a: [roadW * (1 - paved) * (1 - streets), dirt, rock, snow],
-      b: [litter, mud, sandW, Math.max(roadW * paved, streets)],
+      b: [litter, mud, sandW, Math.max(roadW * paved, streets, wardWay * .85)],
       c: c.slice(0, 4), d: c.slice(4, 8), e: c.slice(8, 12), f: c.slice(12, 16),
       tint, rock: stone,
     };

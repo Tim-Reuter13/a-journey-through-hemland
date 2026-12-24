@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createDecalLedger,decalCorners,createBurnState,advanceBurn,traceSpellSurface,createSpellFx,SPELL_PARTICLES,SCORCH_CAP } from '../src/systems/spellFx.js';
 import { createCombat } from '../src/systems/combat.js';
 
+import { tickAuras } from '../src/systems/elements.js';
 const near=(a,b,epsilon=1e-5)=>assert.ok(Math.abs(a-b)<epsilon,`${a} != ${b}`);
 const point=(x,y,z)=>new THREE.Vector3(x,y,z);
 const ground={heightAt:()=>0,segmentBlocked:()=>false};
@@ -95,8 +96,11 @@ test('pooled effects cap particles, refresh burning, attach prop decals and rele
     const enemy={model:new THREE.Group(),dead:false};scene.add(enemy.model);
     const prop=new THREE.Mesh(new THREE.BoxGeometry(1,1,1));scene.add(prop);prop.position.set(2,3,4);
     const ball=fx.startBall(point(0,2,0));fx.setCharge(point(0,2,0),.5,.1);
-    fx.ignite(enemy);fx.update(.25);fx.ignite(enemy);fx.update(2);
-    assert.equal(damage,12);assert.equal(fx.state().burning,0);
+    fx.ignite(enemy);fx.update(.25);fx.ignite(enemy);
+    // The flames stand as long as the mark over the head, and the damage is spread over that time.
+    for(let t=0;t<8;t+=.1){assert.equal(fx.state().burning,1,`still burning after ${t.toFixed(1)} s`);tickAuras(enemy.auras,.1);fx.update(.1);}
+    tickAuras(enemy.auras,.2);fx.update(.2);
+    assert.ok(Math.abs(damage-19.2)<1e-6,`${damage}`);assert.equal(fx.state().burning,0);
     for(let i=0;i<60;i++)fx.impact(point(2.5,3,4),point(-1,0,0),point(1,0,0),{object:prop});
     assert.equal(impacts,60);assert.ok(fx.state().spellParticles<=SPELL_PARTICLES);assert.equal(fx.state().scorches,SCORCH_CAP);
     assert.equal(prop.children.filter(c=>c.name==='Charred pixel scorch').length,SCORCH_CAP);
@@ -145,7 +149,7 @@ test('combat resolves nearest enemy, wall and loose prop contacts and reset canc
       for(let i=0;i<12&&!impact;i++)combat.update(.05);
       assert.ok(impact,scenario);assert.equal(impact.radius,2.5);assert.equal(combat.state().projectiles,0);
       if(scenario==='enemy'){
-        assert.equal(enemy.hp,60);combat.update(.5);assert.equal(enemy.hp,57);assert.equal(combat.state().burning,1);
+        assert.equal(enemy.hp,60);combat.update(1);assert.ok(enemy.hp<60&&enemy.hp>55,`${enemy.hp}`);assert.equal(combat.state().burning,1);
       }else{
         assert.equal(enemy.hp,100);
         near(impact.point.z,scenario==='prop'?-1.5:wall,.003);

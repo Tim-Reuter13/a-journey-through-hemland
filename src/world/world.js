@@ -98,7 +98,7 @@ export function createWorld(scene) {
 
   // Building registry shared by the village and the site modules.
   const doors = [], interiors = [], loose = [], markers = [], pois = [], extraColliders = [], updaters = [], ties = [];
-  const siteActions = [], siteStateViews = [];
+  const siteActions = [], siteStateViews = [], clearings = [];
   function registerBuilding(home, kind = home.root.userData.siteBuilding?.kind ?? 'home') {
     const { root } = home, index = doors.length;
     root.updateMatrixWorld(true);
@@ -169,6 +169,7 @@ export function createWorld(scene) {
     }
     return best;
   }
+  const scattered = [];
   for (const [file, module] of Object.entries(siteModules)) {
     for (const [name, build] of Object.entries(module)) {
       if (!name.startsWith('build') || typeof build !== 'function') continue;
@@ -179,6 +180,8 @@ export function createWorld(scene) {
         registerBuilding: (home, kind) => registerBuilding(home, kind), registerFloor: addFloor,
         addCollider: c => extraColliders.push(c), addLight: light => { const at = light.getWorldPosition(new THREE.Vector3()); root.add(light); light.position.copy(root.worldToLocal(at)); },
         marker: m => markers.push(m), poi: p => pois.push(p), tie: p => ties.push(p), action: a => siteActions.push(a),
+        // Many small places in one module: each gets a group of its own (drawn within `range`), and keeps the woods off its ground.
+        addGroup: (label, range) => { const g = new THREE.Group(); g.name = label; g.userData.cullRange = range; scene.add(g); siteGroups.push(g); scattered.push(g); return g; }, clearing: (x, z, r) => clearings.push([x, z, r]),
       };
       try {
         const result = build(ctx);
@@ -191,6 +194,8 @@ export function createWorld(scene) {
       } catch (error) { console.error(`Site ${name} in ${file} failed to build:`, error); scene.remove(root); }
     }
   }
+
+  for (const g of scattered) g.userData.cull = new THREE.Box3().setFromObject(g).getBoundingSphere(new THREE.Sphere());
 
   // ── Collision: everything static so far, then the streamed chunks add and remove their own.
   const collision = createCollisionWorld({ bounds: BOUNDS });
@@ -257,10 +262,11 @@ export function createWorld(scene) {
   // Scenery avoids the village core, houses and every authored site.
   const occupied = (x, z) => houses.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 6) ||
     Math.hypot(x + 3, z - 9) < 3.2 || Math.hypot(x - 4.6, z - 9.8) < 2.6 || Math.hypot(x - 6, z - 20) < 2.6;
+  const cleared = (x, z, margin) => clearings.some(([cx, cz, r]) => Math.abs(x - cx) < r + margin && Math.abs(z - cz) < r + margin && Math.hypot(x - cx, z - cz) < r + margin);
   const siteIds = Object.keys(SITES).filter(id => id !== 'village');
   const inSite = (x, z, margin) => siteIds.some(id => field.siteDistance(id, x, z) < margin);
   const streamer = createChunkStreamer({ scene, field, collision, water: waters, onTerrain: markNearChunk,
-    avoidTrees: (x, z) => Math.hypot(x, z - 6) < 34 || occupied(x, z) || inSite(x, z, 8),
+    avoidTrees: (x, z) => Math.hypot(x, z - 6) < 34 || occupied(x, z) || cleared(x, z, 2) || inSite(x, z, 8),
     // No grass on city paving, and none poking through any site building's floor.
     avoidGround: (x, z) => occupied(x, z) || field.siteDistance('city', x, z) <= 0 || field.siteDistance('castle', x, z) <= 0 || (field.pit(x, z)?.r ?? 2) < 1.15 ||
       inSite(x, z, 1) && floorAt(x, z) > -Infinity });
@@ -290,7 +296,7 @@ export function createWorld(scene) {
     if (underground) { lights.update(camera.position); mark('rest'); return; }
     streamer.update(focus); mark('streamer');
     wind.value += dt; water.update(dt, focus); fires.update(dt, camera, focus);
-    for (const g of siteGroups) { const s = g.userData.cull; if (s) g.visible = cullPoint.copy(s.center).distanceTo(focus) < s.radius + 700; }
+    for (const g of siteGroups) { const s = g.userData.cull; if (s) g.visible = cullPoint.copy(s.center).distanceTo(focus) < s.radius + (g.userData.cullRange || 700); }
     for (const fn of updaters) fn(dt, hour, focus);
     mark('sites');
     const daylight = smoothstep(-.16, .3, Math.sin((hour - 6) / 24 * PI * 2));

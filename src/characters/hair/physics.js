@@ -3,6 +3,10 @@
 // Pure: matrices are plain 16-number arrays, column by column (tests/hair.test.js).
 
 const STEP = 1 / 60, GRAVITY = -9.5;
+/** How much of the head's own movement the free hair shares: without it hair streams out flat behind everyone who runs. */
+const SHARE = .86;
+/** How far a point may swing from its combed place, as a share of its distance from the root. */
+const SWING = .8;
 
 /** strands: styles.js; scale: metres per pixel. */
 export function createHairPhysics(strands, scale = 1 / 16) {
@@ -18,6 +22,8 @@ export function createHairPhysics(strands, scale = 1 / 16) {
       phase[o] = j * 1.7 + i * .45;
     }
   });
+  const reach = new Float32Array(count); for (let n = 0; n < count; n++) reach[n] = parent[n] < 0 || pull[n] >= 1 ? 0 : reach[parent[n]] + length[n];
+  const lastHead = new Float32Array(16);
   const pos = new Float32Array(count * 3), old = new Float32Array(count * 3), goal = new Float32Array(count * 3);
   let alive = false, hx = 0, hy = 0, hz = 0, time = 0;
   const place = (out, o, m) => { const x = rest[o], y = rest[o + 1], z = rest[o + 2]; out[o] = m[0] * x + m[4] * y + m[8] * z + m[12]; out[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; out[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; };
@@ -50,8 +56,22 @@ export function createHairPhysics(strands, scale = 1 / 16) {
       const q = parent[n] * 3, L = length[n] * sx;
       let dx = pos[o] - pos[q], dy = pos[o + 1] - pos[q + 1], dz = pos[o + 2] - pos[q + 2]; let l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, f = L / l;
       pos[o] = pos[q] + dx * f; pos[o + 1] = pos[q + 1] + dy * f; pos[o + 2] = pos[q + 2] + dz * f;
+      const sx2 = pos[o] - goal[o], sy2 = pos[o + 1] - goal[o + 1], sz2 = pos[o + 2] - goal[o + 2], swung = Math.sqrt(sx2 * sx2 + sy2 * sy2 + sz2 * sz2), most = reach[n] * SWING * sx;
+      if (swung > most) { const g = most / swung; pos[o] = goal[o] + sx2 * g; pos[o + 1] = goal[o + 1] + sy2 * g; pos[o + 2] = goal[o + 2] + sz2 * g; }
       let pushed = false; for (const box of boxes) pushed = leave(o, box) || pushed;
       if (pushed) { dx = pos[o] - pos[q]; dy = pos[o + 1] - pos[q + 1]; dz = pos[o + 2] - pos[q + 2]; l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; f = L / l; if (f < 1) { pos[o] = pos[q] + dx * f; pos[o + 1] = pos[q + 1] + dy * f; pos[o + 2] = pos[q + 2] + dz * f; } }
+    }
+  }
+  /** Carries the free points along with the head (its turn and its way), for the share they have in it. */
+  function carry(m) {
+    const a = lastHead, sq = a[0] * a[0] + a[1] * a[1] + a[2] * a[2] || 1;
+    for (let n = 0; n < count; n++) {
+      if (pull[n] >= 1) continue;
+      for (const f of [pos, old]) {
+        const o = n * 3, x = f[o] - a[12], y = f[o + 1] - a[13], z = f[o + 2] - a[14];
+        const u = (a[0] * x + a[1] * y + a[2] * z) / sq, v = (a[4] * x + a[5] * y + a[6] * z) / sq, w = (a[8] * x + a[9] * y + a[10] * z) / sq;
+        f[o] += (m[0] * u + m[4] * v + m[8] * w + m[12] - f[o]) * SHARE; f[o + 1] += (m[1] * u + m[5] * v + m[9] * w + m[13] - f[o + 1]) * SHARE; f[o + 2] += (m[2] * u + m[6] * v + m[10] * w + m[14] - f[o + 2]) * SHARE;
+      }
     }
   }
   let owed = 0;
@@ -60,7 +80,8 @@ export function createHairPhysics(strands, scale = 1 / 16) {
     /** head: world matrix of the head bone; scale: how large the character is; wind: metres per second squared. */
     update(dt, head, boxes = [], wind = [0, 0, 0], size = 1) {
       const jump = Math.hypot(head[12] - hx, head[13] - hy, head[14] - hz); hx = head[12]; hy = head[13]; hz = head[14];
-      if (!alive || jump > 1.6 || dt > 1) { for (let n = 0; n < count; n++) { place(pos, n * 3, head); } old.set(pos); alive = true; owed = 0; for (let i = 0; i < 24; i++) step(head, boxes, wind, size); old.set(pos); return; }
+      if (!alive || jump > 1.6 || dt > 1) { for (let n = 0; n < count; n++) { place(pos, n * 3, head); } old.set(pos); alive = true; owed = 0; lastHead.set(head); for (let i = 0; i < 24; i++) step(head, boxes, wind, size); old.set(pos); return; }
+      carry(head); lastHead.set(head);
       owed = Math.min(owed + dt, STEP * 4);
       while (owed >= STEP) { step(head, boxes, wind, size); owed -= STEP; }
       // What is held rides with the head exactly, also between steps.

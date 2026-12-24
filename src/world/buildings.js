@@ -270,6 +270,7 @@ export function makeWatchtower(scene, heightAt, x, z) {
   return g;
 }
 
+const furs = tx => tx > 0 ? 'clothRed' : 'clothBlue';
 export function makeCamp(scene, heightAt, x, z) {
   const g = group(scene, x, heightAt(x, z), z);
   for (let i = 0; i < 8; i++) { const a = i * PI / 4; block(g, .45, .32, .45, 'stone', Math.cos(a) * .95, .1, Math.sin(a) * .95, 0, a, 0); }
@@ -279,12 +280,17 @@ export function makeCamp(scene, heightAt, x, z) {
   const fire = new THREE.Mesh(crossGeometry(1.3, 1.5, 3), flameMaterial); fire.position.y = .1; fire.name = 'flame'; g.add(fire);
   const light = new THREE.PointLight(0xff8a37, 8, 15, 2); light.position.y = 1.5; g.add(light);
   for (let i = 0; i < 3; i++) { const a = i * 2.1 + .4; block(g, 1.6, .38, .38, 'bark', Math.cos(a) * 2.6, .2, Math.sin(a) * 2.6, 0, -a + PI / 2, 0); }
-  // A-frame tents with cloth slabs and a ridge pole.
-  for (const [tx, tz, ry] of [[4.2, -4.5, .5], [-5, 2.6, -1.9]]) {
-    const tent = group(g, tx, heightAt(x + tx, z + tz) - heightAt(x, z), tz, ry);
-    for (const side of [-1, 1]) block(tent, 2.3, .1, 3.2, side < 0 ? 'clothLinen' : pixelMaterial('clothLinen', { tint: 0xd8d0c0 }), side * .8, 1.05, 0, 0, 0, side * -.92, { solid: side < 0 });
-    blockOn(tent, .14, 2.2, .14, 'timber', 0, 0, 1.65); blockOn(tent, .14, 2.2, .14, 'timber', 0, 0, -1.65);
-    blockOn(tent, .12, .12, 3.6, 'timber', 0, 2.1, 0);
+  // Ridge tents: heavy patched cloth over a pole, laced shut at the back, a bed of furs under it.
+  for (const [tx, tz, ry, cloth] of [[4.2, -4.5, .5, 0xcbb894], [-5, 2.6, -1.9, 0xb7a68c]]) {
+    const tent = group(g, tx, heightAt(x + tx, z + tz) - heightAt(x, z), tz, ry), canvas = pixelMaterial('clothLinen', { tint: cloth });
+    for (const side of [-1, 1]) {
+      block(tent, 3.05, .12, 3.9, canvas, side * .95, 1.32, 0, 0, 0, side * -.98); block(tent, 1.1, .05, 1.2, side < 0 ? 'clothRed' : 'hay', side * 1.02, 1.34, side * .7, 0, 0, side * -.98);
+      block(tent, .12, .14, 4.1, 'darkPlanks', side * 1.78, .12, 0); for (const pz of [-1.7, 0, 1.7]) { beam(tent, [side * 1.8, .15, pz], [side * 2.35, -.05, pz], .06, 'bark'); blockOn(tent, .12, .4, .12, 'timber', side * 2.35, -.15, pz); }
+    }
+    for (let i = 0; i < 5; i++) { const y = i * .48, w = 3.1 * (1 - i / 5.4); blockOn(tent, w, .5, .08, canvas, 0, y, -1.75); }
+    for (const side of [-1, 1]) block(tent, .5, 2.1, .07, canvas, side * 1.15, 1, 1.85, 0, side * .5, side * -.5);
+    for (const pz of [-1.95, 1.95]) blockOn(tent, .17, 2.75, .17, 'timber', 0, 0, pz); blockOn(tent, .16, .16, 4.5, 'timber', 0, 2.52, 0);
+    blockOn(tent, 1.25, .18, 2.2, 'hay', -.35, 0, -.4); blockOn(tent, 1.1, .1, 1.5, furs(tx), -.35, .18, -.1); blockOn(tent, .8, .2, .4, 'clothLinen', -.35, .18, -1.2);
   }
   barrel(g, -2.2, 0, -3.3); crate(g, -3.1, 0, -2.6, .4); crate(g, 3.4, 0, 1.6, -.3, .7);
   const banner = group(g, 1.8, 0, 3.6);

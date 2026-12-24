@@ -41,7 +41,7 @@ function plantMaterial(source) {
     shader.fragmentShader = 'varying vec3 vPlantWorld;\n' + BURN_GLSL + shader.fragmentShader
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'))
       .replace('#include <map_fragment>', `#include <map_fragment>
-      { vec4 bg = burnGround(vPlantWorld); if (bg.r > .02) { float n = burnHash(floor(vPlantWorld.xz * 3.)); if (bg.r > .3 + n * .45) discard; diffuseColor.rgb *= 1. - smoothstep(.04, .26, bg.r) * .88; gBurnEmit += vec3(1., .4, .08) * bg.g * step(.55, n) * (.6 + .4 * sin(uBurnTime * 13. + n * 50.)); } }`)
+      { vec4 bg = burnGround(vPlantWorld); if (bg.r > .02) { float n = burnHash(floor(vPlantWorld.xz * 3.)); if (bg.r > .45 + n * .4) discard; float g = dot(diffuseColor.rgb, vec3(.333)); diffuseColor.rgb = bg.r > .3 + n * .2 ? burnCoal(clamp(g * 1.6, 0., .7)) : mix(diffuseColor.rgb, vec3(.34, .21, .07) * (.5 + g * 1.4), min(1., bg.r * 6.)); } }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += gBurnEmit;');
     shader.vertexShader = 'uniform float uWind;\nattribute float sway;\nvarying vec3 vPlantWorld;\n' + shader.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);').replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvec3 plantWorld = (modelMatrix * vec4(position, 1.)).xyz; vPlantWorld = plantWorld;\nfloat gust = sin(uWind * 1.6 + plantWorld.x * .31 + plantWorld.z * .23) + .45 * sin(uWind * 3.1 + plantWorld.z * .7);\ntransformed.x += sway * gust * .06; transformed.z += sway * cos(uWind * 1.3 + plantWorld.x * .2) * .045;');

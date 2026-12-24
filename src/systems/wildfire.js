@@ -82,7 +82,9 @@ export function createWildfire({ scene, world, sound = () => {} }) {
       if (Math.hypot((cx + .5) * CELL - t.x, (cz + .5) * CELL - t.z) > t.radius + .9) continue;
       setTree(cx, cz, t);
       const g = getGround(cx, cz);
-      setGround(cx, cz, Math.max(g?.scorch || 0, t.state >= 1 ? .6 : 0), g?.glow || 0, g?.melt || 0, t.age);
+      // The ground below chars bit by bit under what falls from the crown, most of all round the trunk.
+      const fell = t.state >= 1 ? Math.min(1, Math.max(0, t.progress - .35) * 1.7) * (.72 - .3 * Math.hypot((cx + .5) * CELL - t.x, (cz + .5) * CELL - t.z) / t.radius) : 0;
+      setGround(cx, cz, Math.max(g?.scorch || 0, fell), g?.glow || 0, g?.melt || 0, t.age);
     }
     if (what === 'ignite') sound('fireImpact');
   }
@@ -168,19 +170,42 @@ export function createWildfire({ scene, world, sound = () => {} }) {
   function burnGround(cam) {
     field.clear(); corner.clear();
     for (const c of sim.active) { const f = strengthOf(c); if (f > .02) field.set(cellKey(c.cx, c.cz), f); }
+    // A spot that burns alone is one fire with one heart, not a piece of the sheet.
+    const alone = c => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && field.has(cellKey(c.cx + dx, c.cz + dz))) return false; return true; };
     const seen = new Set(), blowX = wind.x * wind.speed * .5, blowZ = wind.z * wind.speed * .5;
-    for (const c of sim.active) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    for (const c of sim.active) {
+      if (alone(c)) {
+        const f = strengthOf(c), own = rough(c.cx, c.cz);
+        fire.put('pyre', c.x, groundY(c.x, c.z) - .06, c.z, .088, { power: .25 + f * .7, phase: own, flip: Math.floor(own * 97) % 8, leanX: blowX, leanZ: blowZ, smoke: .8, glow: .6 * f });
+        continue;
+      }
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const cx = c.cx + dx, cz = c.cz + dz, k = cellKey(cx, cz); if (seen.has(k)) continue; seen.add(k);
       _corners[0] = cornerPower(cx, cz); _corners[1] = cornerPower(cx + 1, cz); _corners[2] = cornerPower(cx, cz + 1); _corners[3] = cornerPower(cx + 1, cz + 1);
       const most = Math.max(..._corners); if (most < .12) continue;
       const a = cornerY(cx, cz), b = cornerY(cx + 1, cz), d = cornerY(cx, cz + 1), e = cornerY(cx + 1, cz + 1);
       fire.put('field', (cx + .5) * CELL, (a + b + d + e) / 4 - .05, (cz + .5) * CELL, CELL / 24, { power: most, corners: _corners, flip: (cx & 1) + (cz & 1) * 2, slopeX: (b + e - a - d) / (2 * CELL), slopeZ: (d + e - a - b) / (2 * CELL), leanX: blowX, leanZ: blowZ, smoke: .8, glow: .13 * most });
-    }
+    } }
   }
-  const branchesOf = t => t.branches ??= Array.from({ length: Math.min(16, Math.round(6 + t.height * .9)) }, (_, i) => {
-    const h = (i + .15 + Math.random() * .6) / Math.min(16, Math.round(6 + t.height * .9)), crown = h > .36, a = i * 2.4 + Math.random(), r = crown ? t.radius * (.35 + Math.random() * .4) * (1 - ((h - .38) / .62) ** 2 * .55) : .16;
-    return { h, crown, x: t.x + Math.cos(a) * r, y: t.base + h * t.height - (crown ? .35 : .1), z: t.z + Math.sin(a) * r, phase: Math.random(), flip: Math.floor(Math.random() * 8), rate: .95 + Math.random() * .25, kind: crown ? 'pyre' : 'blaze', voxel: crown ? .075 + Math.min(.03, t.radius * .008) * (.5 + Math.random() * .5) : .055 };
-  });
+  // Where a tree burns: tongues up the trunk and a coat of flames over the outside of its crown. `far` is how far a spot
+  // lies from where the tree caught (0 there, about 1 at the other end), so the fire visibly runs on from the hit.
+  const branchesOf = t => {
+    if (t.branches) return t.branches;
+    const side = t.side ??= Math.random() * 6.283, mid = (t.base + t.height + t.bottom) / 2, half = Math.max(.6, (t.base + t.height - t.bottom) / 2), list = [];
+    const hy = t.base + t.o1 * t.height, inCrown = hy > t.bottom, hr = inCrown ? t.radius * Math.sqrt(Math.max(.05, 1 - ((hy - mid) / half) ** 2)) : .3;
+    const hx = t.x + Math.cos(side) * hr, hz = t.z + Math.sin(side) * hr, span = Math.max(t.height, t.radius * 2);
+    const add = (x, y, z, kind, voxel, crown) => list.push({ x, y, z, kind, voxel, crown, far: Math.hypot(x - hx, y - hy, z - hz) / span, phase: Math.random(), flip: Math.floor(Math.random() * 8), rate: .9 + Math.random() * .25 });
+    const bark = .16 + t.height * .036, trunk = Math.min(5, Math.max(1, Math.round((t.bottom - t.base) / 1.1)));
+    for (let i = 0; i < trunk; i++) { const a = side + (i % 2 ? .9 : -.7) + i * .5; add(t.x + Math.cos(a) * bark, t.base + (i + .1) * (t.bottom - t.base) / trunk, t.z + Math.sin(a) * bark, 'blaze', .08, false); }
+    const crown = Math.min(15, Math.round(7 + t.radius * half * .7));
+    for (let i = 0; i < crown; i++) {
+      const v = -.72 + 1.6 * (i + .5) / crown, a = side + i * 2.4, r = t.radius * .74 * Math.sqrt(Math.max(.06, 1 - v * v));
+      add(t.x + Math.cos(a) * r, mid + v * half * .92 - .6, t.z + Math.sin(a) * r, 'pyre', .13 + Math.min(.05, t.radius * .012) * (.5 + Math.random() * .5), true);
+    }
+    add(hx, hy - .6, hz, inCrown ? 'pyre' : 'blaze', inCrown ? .1 : .075, inCrown);
+    return t.branches = list;
+  };
+
 
   function emitFire(dt, camera) {
     const cam = camera.position, blowX = wind.x * wind.speed, blowZ = wind.z * wind.speed;
@@ -211,17 +236,16 @@ export function createWildfire({ scene, world, sound = () => {} }) {
       const d2 = (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2, near = d2 < NEAR * NEAR;
       // How far the fire has spread from each ignition point (as a share of the tree's height), and how lively it is:
       // full while the front is still moving, then fading as the foliage is consumed; a smouldering tree only glows.
-      const w1 = Math.max(0, t.progress * 1.45 - .3), w2 = t.progress > t.d2 ? Math.max(0, (t.progress - t.d2) * 1.6 - .3) : 0;
+      const reach = .1 + t.progress * 1.2;
       const activity = t.state === 1 ? (t.progress < 1 ? 1 : Math.max(.15, 1 - t.age * .9)) : .12 * (1 - t.age);
-      const top = Math.min(1, Math.max(t.o1 + w1, w2 ? t.o2 + w2 : 0));
+      const top = Math.min(1, t.o1 + reach);
       // The plume: a column of dark smoke over the burning part of the crown, seen from afar.
       for (let n = acc(t, 's', (near ? 3 : 1.2) * activity, dt); n > 0; n--) emitSmoke(t.x + (Math.random() - .5) * t.radius, t.base + top * t.height + .4, t.z + (Math.random() - .5) * t.radius, .1 + Math.random() * .16, 1.8 + Math.random(), 6.5);
       if (!near) continue;
-      // Each branch burns while the front of an ignition point passes it, not the whole tree at once.
+      // Each spot catches when the fire reaches it and dies down a while after.
       for (const b of branchesOf(t)) {
-        const d = Math.min(Math.abs(b.h - t.o1) - w1, w2 > 0 ? Math.abs(b.h - t.o2) - w2 : 9);
-        const power = Math.max(0, Math.min(1, .15 - d * 3.5)) * Math.min(1, activity * 1.1);
-        if (power > .06) fire.put(b.kind, b.x, b.y, b.z, b.voxel, { power, phase: b.phase, flip: b.flip, rate: b.rate, leanX: blowX * (b.crown ? .7 : .25), leanZ: blowZ * (b.crown ? .7 : .25), glow: .4 * power });
+        const since = reach - b.far, power = Math.max(0, Math.min(1, .25 + since * 5)) * (since > -.05 ? 1 : 0) * (1 - Math.max(0, Math.min(.75, (since - .8) * 1.5))) * Math.min(1, activity * 1.1);
+        if (power > .06) fire.put(b.kind, b.x, b.y, b.z, b.voxel, { power, phase: b.phase, flip: b.flip + 8, rate: b.rate, leanX: blowX * (b.crown ? .7 : .25), leanZ: blowZ * (b.crown ? .7 : .25), glow: .4 * power });
       }
       fire.put('plume', t.x + blowX * .6, t.base + top * t.height * .92, t.z + blowZ * .6, .11 + t.radius * .03, { phase: t.seed, flip: Math.floor(t.seed * 8), smoke: Math.min(1, activity + .15), leanX: blowX * 3.4, leanZ: blowZ * 3.4, ember: .8 * activity });
       for (let n = acc(t, 'e', 5 * activity, dt); n > 0; n--) emitEmber(t.x + (Math.random() - .5) * t.radius * 1.6, t.base + Math.random() * top * t.height, t.z + (Math.random() - .5) * t.radius * 1.6, 3);
@@ -359,6 +383,15 @@ export function createWildfire({ scene, world, sound = () => {} }) {
     update, reset, sim, wind,
     /** Fire at a point (spells, brands, torches): power 0..1, radius in metres. */
     ignite: (point, opts) => sim.ignite(point.x, point.z, opts),
+    /** The tree a point lies in or at: inside its crown, or at its trunk. */
+    treeAt(p) {
+      for (const c of canopiesNear(p.x, p.z, 9)) {
+        const d = Math.hypot(c.x - p.x, c.z - p.z), mid = (c.top + c.bottom) / 2, half = Math.max(.5, (c.top - c.bottom) / 2);
+        if (d < 1.4 && p.y < c.top || (d / (c.radius * .72)) ** 2 + ((p.y - mid) / half) ** 2 < 1) return c;
+      }
+      return null;
+    },
+    strikeTree: (canopy, p) => sim.strikeTree(canopy, p.y, 1, p),
     extinguish: (x, z, r) => { const n = sim.extinguish(x, z, r); if (n) sound('slosh'); return n; },
     heatAt: (x, z) => sim.heatAt(x, z), steam: onSteam, treesNear: (x, z, r) => canopiesNear(x, z, r),
     state: () => ({ ...sim.state(), flames: fire.count, smoke: smoke.live, embers: embers.live, whirl: !!whirl, burnMap: burnState(), wind: { ...wind } }),

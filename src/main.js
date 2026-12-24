@@ -18,6 +18,9 @@ import * as STORY from './data/hemland/story.js';
 import { SITES, WATER_LEVEL, ROADS, biomeWeights } from './world/hemland.js';
 import { createDialogue } from './systems/dialogue.js';
 import { createDirector } from './systems/director.js';
+import { createWayfare } from './systems/wayfare.js';
+import { propClone } from './world/props.js';
+import { createCountryfolk } from './data/hemland/countryfolk.js';
 import { INTRO_SCRIPT } from './data/hemland/intro.js';
 import { block, blockOn } from './art/blocks.js';
 import { pixelMaterial } from './art/pixelTextures.js';
@@ -372,7 +375,8 @@ function updateTravelers(dt) {
 }
 
 // Kronwacht's citizens come from the city's houses, barracks, temple and tavern.
-npcs.push(...createCitizens(world.interiors, { center: world.landmarks.city, radius: 240, seed: 7 }));
+npcs.push(...createCitizens(world.interiors, { center: world.landmarks.city, radius: 240, seed: 7 }), ...createCountryfolk(world.interiors, SITES));
+let wayfare = null; // life between the towns (systems/wayfare.js), created below with the combat
 for (const npc of npcs) npc.storyId ??= npc.citizen ? `city_${npc.job}` : npc.id;
 // Who sells: Bryn, Marta and the city's merchants, smith and innkeeper.
 for (const npc of npcs) npc.trader ??= npc.id === 'bryn' || ['merchant', 'smith', 'innkeeper'].includes(npc.job);
@@ -624,7 +628,7 @@ function leaveTracks(dt) {
   for (const an of wildlife.animals) if (!an.dead && PAWS[an.kind] && near(an.group.position)) tracks.step(an, an.group.position.x, an.group.position.y, an.group.position.z, PAWS[an.kind]); else tracks.forget(an);
   tracks.update(dt);
 }
-const wildlife = createWildlife(scene, { heightAt: world.heightAt, biomeAt: biomeWeights, waterLevel: WATER_LEVEL,
+const wildlife = createWildlife(scene, { heightAt: world.heightAt, biomeAt: biomeWeights, waterLevel: WATER_LEVEL, max: 22,
   ragdoll: (model, impulse) => createCreatureRagdoll(physics, model, { impulse }),
   avoid: (x, z) => ['village', 'city', 'castle', 'inn', 'camp', 'mill', 'farm_bridge', 'farm_east', 'farm_north', 'shrine'].some(id => world.field.siteDistance(id, x, z) < 25) });
 // Random encounters in the wild: a wolf pack, or at night two road thieves. They come from behind
@@ -639,36 +643,41 @@ function archerLook(look) {
   look.extras = [...(look.extras || []), 'quiver'];
 }
 let encounterGroup = 0;
-function spawnEnemy(kind, x, z, known = null, role = null) {
+/** `own`: what a caller knows better — group, name, look, hp, archetype, archer, calm, territorial, schedule, scale (systems/wayfare.js). */
+function spawnEnemy(kind, x, z, known = null, role = null, own = {}) {
   const wolf = kind === 'wolf', e = { kind, name: wolf ? 'Grauwolf' : known ? known.name : role === 'mage' ? 'Aschenhexer' : 'Wegelagerer', x, z, hp: wolf ? 55 : role === 'mage' ? 60 : 80, maxHp: wolf ? 55 : role === 'mage' ? 60 : 80, transient: true };
   if (role === 'mage') e.mage = true; else if (role === 'shield') e.shield = true;
-  e.home = v3(x, 0, z); e.calm = false;
+  e.home = v3(x, 0, z); e.calm = !!own.calm;
+  if (own.name) e.name = own.name; if (own.hp) e.hp = e.maxHp = Math.round(own.hp);
   e.lookIndex = known ? known.look : 1 + Math.floor(Math.random() * 3);
-  e.personName = known ? known.name : PERSON_NAMES[Math.floor(Math.random() * PERSON_NAMES.length)];
-  e.look = wolf ? null : e.mage ? mageLook(e.lookIndex) : banditLook(e.lookIndex);
+  e.personName = known ? known.name : own.person ?? PERSON_NAMES[Math.floor(Math.random() * PERSON_NAMES.length)];
+  e.look = wolf ? null : own.look ? structuredClone(own.look) : e.mage ? mageLook(e.lookIndex) : banditLook(e.lookIndex);
   // About one road thief in three carries a bow besides the blade; more once word of your bow spreads.
-  if (!wolf && !known && !role && Math.random() < .35 + Math.min(.2, (game.flags.ai_bow || 0) * .05)) { e.archer = true; archerLook(e.look); }
-  e.model = e.look ? dressed(e.look) : createCharacter('wolf', { scale: 1.15 + Math.random() * .25 });
+  if (own.archer || !wolf && !known && !role && own.archer === undefined && !own.look && Math.random() < .35 + Math.min(.2, (game.flags.ai_bow || 0) * .05)) { e.archer = true; archerLook(e.look); }
+  e.model = e.look ? dressed(e.look) : createCharacter('wolf', { scale: own.scale ?? 1.15 + Math.random() * .25 });
   if (e.look?.equipment.weapon) equipItem(e.model, WEAPON_MODELS[e.look.equipment.weapon]);
   e.model.position.set(x, world.heightAt(x, z), z); scene.add(e.model);
   e.animator = createAnimator(e.model); e.cooldown = 1 + Math.random(); e.stride = 0; e.dead = false;
   enemies.push(e);
-  const r = Math.random(), archetype = wolf ? 'wolf' : e.mage ? 'mage' : e.shield ? 'shieldbearer' : e.archer ? 'archer' : r < .55 ? 'rogue' : r < .75 ? 'veteran' : r < .9 ? 'berserker' : 'leader';
-  ai.attach(e, { group: `enc_${encounterGroup}`, id: wolf ? `Grauwolf_${enemies.length}` : `${e.personName}`, seed: known ? known.seed : Math.floor(Math.random() * 1e9), archetype, transient: true });
+  const r = Math.random(), archetype = own.archetype ?? (wolf ? 'wolf' : e.mage ? 'mage' : e.shield ? 'shieldbearer' : e.archer ? 'archer' : r < .55 ? 'rogue' : r < .75 ? 'veteran' : r < .9 ? 'berserker' : 'leader');
+  ai.attach(e, { group: own.group ?? `enc_${encounterGroup}`, territorial: !!own.territorial, schedule: own.schedule ?? null, id: wolf ? `Grauwolf_${enemies.length}` : `${e.personName}`, seed: known ? known.seed : Math.floor(Math.random() * 1e9), archetype, transient: true });
   if (known) { e.ai.hostility = 'grateful'; e.calm = true; }
   return e;
 }
-let encounterIn = 120;
+let encounterIn = 75;
+/** Someone who was only there for a while is gone: brain, bow, dropped blade, body. */
+function dismissEnemy(e) {
+  const i = enemies.indexOf(e); if (i < 0) return;
+  ai.detach(e); e.bow?.dispose(); e.dropped?.removeFromParent(); motion.remove?.(e.model);
+  e.ragdoll?.dispose(); e.model.removeFromParent(); enemies.splice(i, 1);
+}
 function updateEncounters(dt) {
-  for (const e of [...enemies]) if (e.transient && e.model.position.distanceTo(player.position) > 170) {
-    ai.detach(e); e.bow?.dispose(); e.dropped?.removeFromParent();
-    e.ragdoll?.dispose(); e.model.removeFromParent(); enemies.splice(enemies.indexOf(e), 1);
-  }
+  for (const e of [...enemies]) if (e.transient && e.model.position.distanceTo(player.position) > 170) dismissEnemy(e);
   if ((encounterIn -= dt) > 0 || player.fly) return;
-  encounterIn = 110 + Math.random() * 140;
+  encounterIn = 80 + Math.random() * 90;
   const p = player.position;
   if (['village', 'city', 'castle', 'inn', 'camp', 'farm_bridge', 'farm_east', 'farm_north', 'mill'].some(id => world.field.siteDistance(id, p.x, p.z) < 90)) return;
-  if (enemies.some(e => e.transient && !e.dead)) return;
+  if (inCave || enemies.some(e => e.transient && !e.dead && e.model.position.distanceTo(p) < 130)) return;
   const night = worldClock.hour < 5.5 || worldClock.hour > 20.5, a = player.yaw + (Math.random() - .5) * 1.4;
   const cx = p.x + Math.sin(a) * 34, cz = p.z + Math.cos(a) * 34;
   if (world.heightAt(cx, cz) < WATER_LEVEL + .5) return;
@@ -820,7 +829,7 @@ const combat=createCombat({scene,camera,player,enemies,world,prey,ai,onHit:damag
   activeSpell:()=>player.spells.active,spellCost:id=>spellCost(id,{skill:player.skills.magic||0,perks:player.perks}),
   onCast:(id,ok)=>{if(ok)practice('magic',spellCost(id)/5);updateHUD();},
   magic:{
-    wildfire:{extinguish:(x,z,r)=>wildfire.extinguish(x,z,r),steam:(x,z,n)=>wildfire.steam(x,z,n),ignite:(p,o)=>wildfire.ignite(p,o),heatAt:(x,z)=>wildfire.heatAt(x,z)},
+    wildfire:{treeAt:p=>wildfire.treeAt(p),extinguish:(x,z,r)=>wildfire.extinguish(x,z,r),steam:(x,z,n)=>wildfire.steam(x,z,n),ignite:(p,o)=>wildfire.ignite(p,o),heatAt:(x,z)=>wildfire.heatAt(x,z)},
     shove:(point,direction,radius,scale=1)=>{
       const go=(body,mass)=>{const p=body.translation(),d=Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z);if(d>=radius)return;
         const force=Math.min(mass,30)*4.5*scale*(1-d/radius);body.applyImpulse({x:direction.x*force,y:Math.max(.35,direction.y)*force,z:direction.z*force},true);};
@@ -850,6 +859,21 @@ const combat=createCombat({scene,camera,player,enemies,world,prey,ai,onHit:damag
     for(const ragdoll of physics.ragdolls)for(const part of ragdoll.parts)shove(part.body,.35);
   }});
 let talkingNPC=null,dialogCamReady=false;
+// ── Life between the towns: small places, people on the roads, bounty boards (systems/wayfare.js).
+wayfare = createWayfare({ scene, world, player, game, enemies, npcs,
+  spawn: (kind, x, z, own) => spawnEnemy(kind, x, z, null, null, own), dismiss: dismissEnemy,
+  person: npc => {
+    npc.storyId = npc.id; npc.model = dressed(npc.look, npc.scale); if (npc.look.equipment.weapon) equipItem(npc.model, WEAPON_MODELS[npc.look.equipment.weapon]);
+    npc.animator = createAnimator(npc.model); scene.add(npc.model); npcs.push(npc); return npc;
+  },
+  dropPerson: npc => { if (talkingNPC === npc) setModal(null); npc.ragdoll?.dispose(); motion.remove?.(npc.model); npc.model.removeFromParent(); delete relationship[npc.id]; const i = npcs.indexOf(npc); if (i >= 0) npcs.splice(i, 1); },
+  slay: npc => { npc.dead = true; npc.animator.update(.016, {}); npc.ragdoll = createRagdoll(physics, npc.model, { impulse: v3(0, -3, 7) }); combat.effects.spray(npc.model.position.clone().add(v3(0, 1.4, 0)), v3(0, 1, 0), 'blood', 14); },
+  // A sparring partner steps out of the conversation into the fight, and back.
+  duel: (npc, { hp, group }) => { npc.dead = true; npc.model.visible = false; const e = spawnEnemy('bandit', npc.x, npc.z, null, null, { group, name: npc.name, person: npc.name, look: npc.look, hp, archetype: 'veteran', archer: false }); e.model.rotation.y = npc.model.rotation.y; e.ai.noSurrender = true; ai.hurt(e, 0, player.position.clone()); return e; },
+  wake: (npc, at) => { npc.dead = false; npc.model.visible = true; npc.x = at.x; npc.z = at.z; npc.model.position.copy(at); },
+  prop: name => propClone(name, { solid: false }), talk: dialogLine, close: () => setModal(null), openDialog: () => setModal('dialog'), trade: () => openInventory('merchant'), talking: () => talkingNPC,
+  toast, xp: awardXP, give: (id, n) => inventory.add(id, n), take: id => inventory.remove(id), counts: () => inventory.counts(), changed: () => { inventoryChanged(); if (game.modal === 'journal') updateJournal(); },
+  bark: (model, text) => { if (model.position.distanceTo(player.position) < 34) barks.say(model, text); }, hour: () => worldClock.hour, sound: kind => combat.effects.sound(kind), away: () => !!inCave || player.fly, busy: () => !!game.modal });
 const saveKey = 'ashen-realms-save-v1';
 const isVisible = (id) => !$(id).classList.contains('hidden');
 const show = (id, visible) => $(id).classList.toggle('hidden', !visible);
@@ -903,7 +927,7 @@ function loadGame() {
     player.position.y = world.heightAt(player.position.x, player.position.z);
     player.yaw = data.yaw; player.pitch = data.pitch; player.mode = data.perspective; snapPlayerView();
     game.quest = data.quest; game.flags = data.flags; worldClock.hour = data.hour; life.skipTo(data.hour);
-    horseLoad(game.flags.horse);
+    horseLoad(game.flags.horse); wayfare.restore();
     if (inCave) leaveCave({ teleport: false });
     if (game.flags.in_cave && caveMouthAt[game.flags.in_cave]) enterCave(game.flags.in_cave, { fromSave: true, resume: v3(...data.position) });
     Object.assign(relationship, data.relationships);
@@ -926,6 +950,7 @@ function loadGame() {
   } catch (err) { console.warn('Save corrupted:', err); return false; }
 }
 function resetGame(clearSave = true) {
+  wayfare.dismissAll();
   motion.reset();
   for (const e of enemies) {
     e.ragdoll?.dispose(); e.ragdoll = null; e.loot = null;
@@ -942,7 +967,7 @@ function resetGame(clearSave = true) {
   $('cinematic').classList.remove('active'); show('subtitle', false);
   player.position.set(3, world.heightAt(3, 0), 0); player.yaw = 2.55; player.pitch = -.09; snapPlayerView();
   Object.assign(player, { velocityY: 0, grounded: true, attack: 0, invuln: 0, magicCd: 0, tool: 0, stride: 0, mode: 'third' });
-  game.quest = 'm_elira'; game.flags = {}; game.lastSave = performance.now(); worldClock.hour = 8; life.skipTo(8);
+  game.quest = 'm_elira'; game.flags = {}; wayfare.restore(); game.lastSave = performance.now(); worldClock.hour = 8; life.skipTo(8);
   world.syncSites(game.flags);
   for (const e of enemies) e.calm = e.kind === 'bandit';
   rebrain(); restoreSettlers();
@@ -1146,6 +1171,7 @@ function endCinematic() {
 }
 
 function dialogLine(npc, text, options) {
+  $('dialog-line').style.whiteSpace = 'pre-line';
   $('dialog-role').textContent = npc.role; $('dialog-name').textContent = npc.name;
   $('dialog-line').textContent = text; $('dialog-options').replaceChildren();
   const makeOption = (label, action) => {
@@ -1153,7 +1179,7 @@ function dialogLine(npc, text, options) {
     button.addEventListener('click', () => { stopVoice(); action(); }); $('dialog-options').append(button);
   };
   options.forEach(([label, fn]) => makeOption(label, fn));
-  speech(text, npc.id);
+  if (!npc.mute) speech(text, npc.id);
 }
 function speakTo(npc) {
   talkingNPC=npc;npc.savedFacing=npc.model.rotation.y;
@@ -1169,6 +1195,8 @@ function speakTo(npc) {
   // People outside the village (Rauk) get their entry on first meeting.
   (relationship[npc.id] ??= { trust: 0, met: false, gifts: 0, memories: [] }).met = true;
   if (npc.id === 'brenna') { guildTalk(npc); return; }
+  if (npc.onTalk) { npc.onTalk(npc); return; }
+  if (npc.folk) { wayfare.folkTalk(npc); return; }
   const node = dialogue.start(npc.storyId);
   if (node?.text) { showNode(npc, node, true); return; }
   dialogLine(npc, npc.lines[0] || '…', [...(npc.trader ? [['Handeln · Waren ansehen', () => openInventory('merchant')]] : []), ['Leb wohl.', close]]);
@@ -1333,6 +1361,7 @@ function updateJournal() {
     const stage = quest.stages.find(st => st.id === game.flags[`side_${quest.id}`]);
     if (stage) entry(stage.title, stage.journal, stage.objective);
   }
+  for (const contract of wayfare.journal()) entry(...contract);
 }
 function updateHUD() {
   const steed = horses.mounted ? horses.ride.horse.ride : null, stamina = steed ? steed.stamina : player.stamina, maxStamina = steed ? 100 : player.maxStamina;
@@ -1391,6 +1420,7 @@ function nearestInteraction() {
   }
   const at = new THREE.Vector3();
   if (!inCave) for (const spot of world.siteActions) {
+    if (spot.way !== undefined && !wayfare.open(spot.way)) continue;
     const dx=spot.x-player.position.x, dz=spot.z-player.position.z, d=Math.hypot(dx,dz);
     if (d >= Math.min(distance,2.15) || Math.abs(spot.y-player.position.y)>1.55) continue;
     const eye=player.position.clone(); eye.y+=1.55;
@@ -1451,6 +1481,7 @@ function interact() {
     toast(`${ITEMS[target.prop.item].name} genommen`, 1600); inventoryChanged();
   }
   else if (target.type === 'lore') { toast(`${target.marker.label} — ${target.marker.lore}`, 11000, 'lore'); if (!discovered(target.marker)) discoverPlaces(); }
+  else if (target.type === 'bruch' && (target.spot.board || target.spot.way !== undefined)) wayfare.use(target.spot);
   else if (target.type === 'bruch') {
     const {id}=target.spot;
     let pickedUp=false;
@@ -1594,6 +1625,7 @@ function damageEnemy(enemy, amount, magic = false) {
   // Striking a calm bandit ends any talk in the camp.
   const yielding = ['surrendered', 'pacified', 'grateful'].includes(enemy.ai?.hostility);
   if (enemy.calm && (enemy.ai?.group === 'camp' || !enemy.ai)) provokeCamp();
+  else if (enemy.calm && enemy.ai.hostility === 'territorial') bandTurns(enemy.ai.group);
   // Striking someone you let go, or who yielded: they turn on you (or run), and it is not forgotten.
   if (yielding) { enemy.calm = false; enemy.ai.hostility = enemy.ai.traits.aggression > .6 ? 'hostile' : 'fleeing'; enemy.ai.disarmed = !!enemy.disarmedBy; }
   const stats = itemStats();
@@ -1615,6 +1647,7 @@ function damageEnemy(enemy, amount, magic = false) {
     if (enemy.kind === 'bandit') enemy.ragdoll = createRagdoll(physics, enemy.model, { impulse: from.multiplyScalar(magic ? 45 : 32).add(v3(0, 12, 0)), point: enemy.model.position.clone().add(v3(0, 1.6, 0)) });
     // Wolves go down as ragdolls too (systems/ragdoll.js createCreatureRagdoll).
     else enemy.ragdoll = createCreatureRagdoll(physics, enemy.model, { impulse: from.multiplyScalar(magic ? 26 : 18).add(v3(0, 8, 0)) });
+    if (!enemies.some(e => !e.dead && !e.calm && !e.gone && e.ai?.hostility === 'hostile' && e.model.position.distanceTo(player.position) < 26) && enemy.model.position.distanceTo(player.position) < 9) lastBlow = .75;
     toast(`${enemy.name.toUpperCase()} BESIEGT · +${enemy.kind === 'bandit' ? 35 : 18} EP`);
     if (enemy.storyId) game.flags.captain_dead = true;
     const group = enemy.kind === 'wolf' ? 'wolves' : enemy.storyId ? 'bandit_captain' : 'bandits';
@@ -2051,7 +2084,7 @@ function updateInteractions() {
   if (target) $('interact-text').textContent = target.type === 'npc' ? `Mit ${target.npc.name} sprechen` : target.type === 'stash' ? 'Reisetruhe öffnen' : target.type === 'drop' ? 'Beutel durchsuchen' : target.type === 'corpse' ? (target.enemy.prey ? `${target.enemy.name} ausnehmen` : `${target.enemy.name} durchsuchen · ${tip('[E halten]', '[Nutzen halten]')} Ziehen`) : target.type === 'pickup' ? `${ITEMS[target.prop.item].name} nehmen` : target.type === 'door' ? (target.door.target > .5 ? 'Tür schließen' : 'Tür öffnen') : target.type === 'furniture' ? (target.spot.kind === 'sleep' ? 'Schlafen bis zum Morgen' : 'Truhe öffnen') : target.type === 'story' ? target.pickup.label : target.type === 'lore' ? target.marker.readLabel : target.type === 'arrow' ? 'Pfeil ziehen' : target.type === 'yielded' ? (target.enemy.ai.robbed ? `${target.enemy.name} ziehen lassen` : 'Wertsachen fordern') : target.type === 'toll' ? `Wegzoll zahlen (${AI.toll} Gold)` : '';
   // The thief's labels: pockets while sneaking, locks on chests and doors.
   if (target?.type === 'bruch') {
-    const {id,label}=target.spot;
+    const {id}=target.spot,label=target.spot.board||target.spot.way!==undefined?wayfare.label(target.spot):target.spot.label;
     $('interact-text').textContent = id==='grain' || id==='iron' ? label+' · '+dial(game.flags,id)+'/3' : label;
   }
   if (target?.type === 'pickpocket') $('interact-text').textContent = `${target.npc.name} · Taschen durchsuchen`;
@@ -2210,6 +2243,7 @@ function interpolateSimulation(models, alpha) {
 }
 let prev = performance.now(), elapsed = 0, frame = 0, frameCount = 0, accumulator = 0, lastSlosh = 0, simAlpha = 1, testFrozen = false;
 const simulationStep = 1 / 60;
+let lastBlow = 0;
 const profile = { sections: {}, last: 0, worst: { total: 0 }, mark(name) { const t = performance.now(); this.sections[name] = (this.sections[name] || 0) + t - this.last; this.last = t; } };
 // Dev: ?timerLoop keeps the game running on a timer when the tab is not painted (hidden previews).
 const nextFrame = new URLSearchParams(location.search).has('timerLoop') ? cb => setTimeout(() => cb(performance.now()), 16) : cb => requestAnimationFrame(cb);
@@ -2217,7 +2251,9 @@ function animate(now) {
   nextFrame(animate);
   profile.sections = {}; profile.last = performance.now(); const frameStart = profile.last;
   const rawDt = (now - prev) / 1000;
-  const dt = Math.min(rawDt, .1); prev = now;
+  let dt = Math.min(rawDt, .1); prev = now;
+  // The last foe of a fight falls slowly: a breath in which the blow is seen.
+  if (lastBlow > 0 && !game.paused) { lastBlow -= dt; dt *= lastBlow > .18 ? .28 : .28 + .72 * (1 - Math.max(0, lastBlow) / .18); }
   if (document.hidden) { accumulator = 0; return; }
   if (film.active) { film.frame(dt); return; }
   elapsed += dt;
@@ -2234,7 +2270,7 @@ function animate(now) {
     restoreSimulation(tracked);
     while (accumulator >= simulationStep) {
       captureSimulation(tracked); horses.capture();
-      updatePlayer(simulationStep); profile.mark('player'); updateEnemies(simulationStep, elapsed); profile.mark('enemies'); updateNPCSimulation(simulationStep); updateTravelers(simulationStep); updateBarriers(simulationStep); profile.mark('npcs');
+      updatePlayer(simulationStep); profile.mark('player'); updateEnemies(simulationStep, elapsed); profile.mark('enemies'); updateNPCSimulation(simulationStep); updateTravelers(simulationStep); wayfare.update(simulationStep); updateBarriers(simulationStep); profile.mark('npcs');
       horses.update(simulationStep, player); profile.mark('horses');
       goblins.update(simulationStep);
       if (inCave) { inCave.update(simulationStep, player, hurt); if (inCave.walkOut(player.position)) leaveCave(); else if (!inCave.contains(player.position)) leaveCave({ teleport: false }); }
@@ -2308,7 +2344,13 @@ function animate(now) {
 combat.effects.setPlayer({ get model() { return playerModel; }, get hp() { return player.hp; }, get maxHp() { return player.maxHp; }, aim: 1.5 });
 // Wildfire (systems/wildfire.js): spells, brands and burning men set grass and trees alight; water puts them out.
 const wildfire = createWildfire({ scene, world, sound: kind => combat.effects.sound(kind) });
-combat.spellFx.onIgnite = (point, normal, enemy, opts) => { if (world.water?.at(point.x, point.z)) { wildfire.steam(point.x, point.z, 4); return; } wildfire.ignite(point, opts || { power: 1, radius: 2.2 }); };
+combat.spellFx.treeAt = p => wildfire.treeAt(p);
+combat.spellFx.onIgnite = (point, normal, enemy, opts) => {
+  if (world.water?.at(point.x, point.z)) { wildfire.steam(point.x, point.z, 4); return; }
+  // A fireball burns the spot it hits, or the tree it flies into; only gas and storms light whole meadows.
+  const tree = opts ? null : wildfire.treeAt(point); if (tree) { wildfire.strikeTree(tree, point); return; }
+  wildfire.ignite(point, opts || { power: 1, radius: 0, energy: 1 });
+};
 combat.spellFx.onSteam = (x, z, n) => wildfire.steam(x, z, n);
 let fireTick = 0, fireWarned = 0;
 const bloodScreen = createBloodScreen();   // blood on the lens when the wanderer is hurt
@@ -2785,6 +2827,7 @@ function compassMarkers() {
     { id: 'burg', x: L.castle.x, z: L.castle.z, kind: 'tower', label: 'Burg Kronwacht' },
     ...world.markers.filter(m => m.id === 'bruchwacht' || !m.discover || discovered(m) || Math.hypot(player.position.x - m.x, player.position.z - m.z) < 120).map(m => ({ ...m, kind: ['quest', 'village', 'shrine', 'camp', 'tower', 'npc'].includes(m.kind) ? m.kind : 'village' })),
   ];
+  markers.push(...wayfare.markers());
   if (quest && game.quest) markers.push({ id: 'quest', x: quest.x, z: quest.z, kind: 'quest', label: stageOf(game.quest).objective });
   return markers;
 }
@@ -2947,7 +2990,7 @@ window.__ASHEN_TEST__ = {
     snapshot:async(file='shot')=>{graphics.render(scene,camera,player.mode==='first'&&game.started&&!game.paused?firstPerson.render:null);const blob=await new Promise(r=>renderer.domElement.toBlob(r,'image/png'));return fetch('http://127.0.0.1:5299/save?file=work/screens/'+file+'.png',{method:'POST',body:blob}).then(r=>r.text());},
     rootPosition:()=>playerModel.position.toArray(),
     streamer:()=>world.streamer.state(),fly:()=>toggleFlight(),thief:()=>({lockpick:lockpickUI,pickpocket:pickpocketUI,skills:skillTree}),
-    spells:()=>({...player.spells,magicka:player.magicka,maxMagicka:player.maxMagicka,fx:combat.spellcraft.state(),book:spellbook}),
+    wayfare:()=>wayfare,spells:()=>({...player.spells,magicka:player.magicka,maxMagicka:player.maxMagicka,fx:combat.spellcraft.state(),book:spellbook}),
     cast:id=>{if(!SPELLS[id])return false;if(!player.spells.loadout.includes(id))player.spells.loadout=equipSpell(player.spells.loadout,id,Math.max(0,player.spells.loadout.indexOf(player.spells.active)));player.spells.active=id;player.tool=1;player.magicka=player.maxMagicka;spellChanged();return combat.attack();},profile:()=>profile.worst,dev:()=>({tracks,world,physics,npcs,enemies,life,player,playerModel,combat,game,scene,camera,wildlife,spawnEnemy,motion,graphics,renderer,ai,horses,wildfire,access,firstPerson}),
     fire:()=>wildfire.state(),igniteAt:(x,z,power=1,radius=2.2)=>wildfire.ignite(v3(x,0,z),{power,radius}),douse:(x,z,r=6)=>wildfire.extinguish(x,z,r),
     horses:()=>horses.state(),mount:(name='Asche')=>{const h=horses.horses.find(o=>o.name===name);if(h){player.position.copy(h.pos).add(v3(-Math.cos(h.yaw)*1.4,0,Math.sin(h.yaw)*1.4));snapPlayerView();mountHorse(h);}return horses.state().ride;},

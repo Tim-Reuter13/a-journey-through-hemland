@@ -103,17 +103,23 @@ export function terrainMaterial() {
         if (vSplatA.w + RELIEF(snow, .8) > pick) { ground = snow; living = 0.; stoneTint = vec3(1.); }
         vec3 tone = mix(vec3(1.), vec3(.86 + macro * .26, .9 + macro * .2, .84 + macro * .2), living);
         diffuseColor.rgb *= ground * tone * mix(stoneTint, vColor, living) * (1. - vShade);
-        // Fire (world/burnMap.js): melted snow shows bare wet earth; scorched ground chars, with a ragged
-        // pixel edge, ash flecks and glowing embers while it is still hot.
-        vec4 bg = burnGround(vTerrainPos);
+        // Fire (world/burnMap.js), in whole texels: melted snow shows bare wet earth. Burnt ground keeps its own pattern,
+        // redrawn in four tones of coal; round it a rim of singed, rust-brown grass; in it soft patches of pale ash and,
+        // while it is hot, a few glowing veins.
+        vec2 burnAt = (floor(vTerrainPos.xz * 16.) + .5) / 16.;
+        vec4 bg = burnGround(vec3(burnAt.x, 0., burnAt.y));
         if (bg.b > .03 && bg.b + (terrainHash(texel + 31.) - .5) * .5 > .45) diffuseColor.rgb = mix(diffuseColor.rgb, mud * vec3(.8, .75, .7), .85);
         if (bg.r > .02) {
-          float edge = bg.r + (terrainHash(texel + 17.) - .5) * .55, ashPick = terrainHash(texel * 1.7 + 3.);
-          if (edge > .5) {
-            vec3 charred = mix(vec3(.05, .046, .042), vec3(.17, .16, .15), step(.82, ashPick));
-            diffuseColor.rgb = mix(diffuseColor.rgb * .4, charred, smoothstep(.5, .75, edge));
-            gBurnEmit += vec3(1., .36, .07) * bg.g * step(.86, terrainHash(texel + floor(uBurnTime * 3.))) * 1.2;
-          } else if (edge > .32) diffuseColor.rgb *= .55;
+          float shape = burnSoft(burnAt * 1.35) * .6 + burnSoft(burnAt * 4.1 + 9.) * .4, edge = bg.r + (shape - .5) * .72, grain = dot(ground, vec3(.333));
+          if (edge > .3) {
+            float ashes = burnSoft(burnAt * 1.9 + 40.) * .7 + burnSoft(burnAt * 6. + 3.) * .3, deep = min(1., (edge - .3) * 3.);
+            diffuseColor.rgb = burnCoal(clamp(grain * 1.5 + .12 + (1. - deep) * .22, 0., .83));
+            if (ashes > .68 && deep > .5) diffuseColor.rgb = mix(vec3(.098, .1, .103), vec3(.155, .16, .166), step(.36, grain));
+            float vein = abs(burnSoft(burnAt * 2.6 + 70.) - .5), glow = bg.g * (.72 + .28 * sin(uBurnTime * 1.7 + shape * 30.));
+            float hot = max(step(vein, .028 * glow), step(edge, .36) * step(.35, glow) * step(.45, burnSoft(burnAt * 5. + uBurnTime * .4)));
+            gBurnEmit += mix(vec3(.62, .1, .015), vec3(1.25, .42, .07), step(vein, .012 * glow)) * hot * step(.12, glow);
+          } else if (edge > .14) diffuseColor.rgb = mix(vec3(.13, .078, .036), vec3(.25, .155, .07), step(.3, grain)) * (.7 + (.3 - edge) * 1.6);
+          else if (edge > .07) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .2, .08), .5);
         }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n        totalEmissiveRadiance += gBurnEmit;');
   };

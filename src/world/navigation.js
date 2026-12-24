@@ -29,31 +29,32 @@ export function sampleTerrain(height, x, z, step=300/180) {
 
 export function createCollisionWorld({ bounds = { minX: -112, maxX: 112, minZ: -112, maxZ: 112 }, cell = 8 } = {}) {
   const colliders = [], grid = new Map();
-  let dirty = true;
   // Colliders are bucketed into a coarse grid by their bounding circle; queries only
   // test the cells they touch. `disabled` colliders (open doors) are skipped.
-  function index() {
-    grid.clear();
-    for (const o of colliders) {
-      const r = o.radius ?? Math.hypot(o.halfWidth, o.halfDepth);
-      for (let gx = Math.floor((o.x - r) / cell); gx <= Math.floor((o.x + r) / cell); gx++)
-        for (let gz = Math.floor((o.z - r) / cell); gz <= Math.floor((o.z + r) / cell); gz++) {
-          const key = gx * 65536 + gz;
-          if (!grid.has(key)) grid.set(key, []);
-          grid.get(key).push(o);
-        }
-    }
-    dirty = false;
+  // Adding and removing touches only the cells a collider lies in: the streamed chunks do both while you walk.
+  const cells = new Map();
+  function insert(o) {
+    const r = o.radius ?? Math.hypot(o.halfWidth, o.halfDepth), keys = [];
+    for (let gx = Math.floor((o.x - r) / cell); gx <= Math.floor((o.x + r) / cell); gx++)
+      for (let gz = Math.floor((o.z - r) / cell); gz <= Math.floor((o.z + r) / cell); gz++) {
+        const key = gx * 65536 + gz, list = grid.get(key);
+        if (list) list.push(o); else grid.set(key, [o]);
+        keys.push(key);
+      }
+    cells.set(o, keys);
   }
-  function add(collider) { colliders.push(collider); dirty = true; return collider; }
-  function remove(list) { const gone = new Set(list); for (let i = colliders.length - 1; i >= 0; i--) if (gone.has(colliders[i])) colliders.splice(i, 1); dirty = true; }
+  function add(collider) { colliders.push(collider); insert(collider); return collider; }
+  function remove(list) {
+    const gone = new Set(list); if (!gone.size) return;
+    let n = 0; for (const o of colliders) if (!gone.has(o)) colliders[n++] = o; colliders.length = n;
+    for (const o of gone) { for (const key of cells.get(o) || []) { const at = grid.get(key), left = at.filter(c => c !== o); if (left.length) grid.set(key, left); else grid.delete(key); } cells.delete(o); }
+  }
   function hits(o, x, z, radius, y, height, skipKind) {
     if (o.disabled || o.kind === skipKind || y >= o.top - .03 || y + height <= o.bottom + .03) return false;
     return o.radius !== undefined ? Math.hypot(x - o.x, z - o.z) < o.radius + radius : circleIntersectsBox(x, z, radius, o.x, o.z, o.halfWidth, o.halfDepth, o.rotation || 0);
   }
   function blocked(x, z, radius = .43, y = 0, height = 2.6, skipKind = null) {
     if (!Number.isFinite(x) || !Number.isFinite(z) || x < bounds.minX || x > bounds.maxX || z < bounds.minZ || z > bounds.maxZ) return true;
-    if (dirty) index();
     for (let gx = Math.floor((x - radius) / cell); gx <= Math.floor((x + radius) / cell); gx++)
       for (let gz = Math.floor((z - radius) / cell); gz <= Math.floor((z + radius) / cell); gz++) {
         const list = grid.get(gx * 65536 + gz);
@@ -63,7 +64,6 @@ export function createCollisionWorld({ bounds = { minX: -112, maxX: 112, minZ: -
   }
   // Highest collider top under a circle that lies at most `step` above y: what a character can stand on.
   function supportAt(x, z, radius, y, step = .45) {
-    if (dirty) index();
     let best = -Infinity;
     for (let gx = Math.floor((x - radius) / cell); gx <= Math.floor((x + radius) / cell); gx++)
       for (let gz = Math.floor((z - radius) / cell); gz <= Math.floor((z + radius) / cell); gz++) {
@@ -85,7 +85,6 @@ export function createCollisionWorld({ bounds = { minX: -112, maxX: 112, minZ: -
   }
   /** Colliders whose cells touch a circle (cover search, AI). Each listed once. */
   function near(x, z, r) {
-    if (dirty) index();
     const out = new Set();
     for (let gx = Math.floor((x - r) / cell); gx <= Math.floor((x + r) / cell); gx++)
       for (let gz = Math.floor((z - r) / cell); gz <= Math.floor((z + r) / cell); gz++) for (const o of grid.get(gx * 65536 + gz) || []) out.add(o);
@@ -93,7 +92,6 @@ export function createCollisionWorld({ bounds = { minX: -112, maxX: 112, minZ: -
   }
   // The collider a point lies in (what an arrow struck), or null.
   function colliderAt(x, z, y, radius = .1) {
-    if (dirty) index();
     for (const o of grid.get(Math.floor(x / cell) * 65536 + Math.floor(z / cell)) || []) if (hits(o, x, z, radius, y - .04, .08)) return o;
     return null;
   }

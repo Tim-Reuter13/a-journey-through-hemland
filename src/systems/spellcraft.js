@@ -754,7 +754,7 @@ export function createSpellcraft({ scene, world, player, targets, enemies = [], 
       knock(e, v3(e.model.position.x - p.x, 0, e.model.position.z - p.z).normalize(), 3.4, 6); }
     const pd = player.position.distanceTo(p); if (pd < R) { hurtPlayer(Math.round(24 * (1 - pd / (R + 1))), p); toast('DER NEBEL IST IN FLAMMEN AUFGEGANGEN', 1800); }
     shove(p, UP, R + 1.5, 3);
-    wildfire?.ignite?.(p, { power: 1, radius: 4.5 });
+    wildfire?.ignite?.(p, { power: 1, radius: 2.6, energy: 2 });
     ai?.fireAt?.(p, R); ai?.noise?.('fireImpact', p, { source: 'player' });
   }
   function stepClouds(dt) {

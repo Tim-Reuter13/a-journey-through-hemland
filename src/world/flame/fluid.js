@@ -68,7 +68,7 @@ export function createFluid(kind, rng = random(kind.seed)) {
   // What burns of a sheet or a body: hot patches that breathe, each voxel of the bed with its share of the nearest ones.
   const bed = [];
   if (kind.wrap) {
-    const W = NX - 2, D = NZ - 2, tufts = Array.from({ length: 104 }, () => ({ x: rng() * W, z: rng() * D, r: 1.5 + rng() * rng() * 2.4, k: .42 + rng() * .7, p: rng() * 6.283, f: 1.6 + rng() * 4.5 }));
+    const W = NX - 2, D = NZ - 2, tufts = Array.from({ length: 30 }, () => ({ x: rng() * W, z: rng() * D, r: 3 + rng() * rng() * 3.6, k: .5 + rng() * .75, p: rng() * 6.283, f: 1.6 + rng() * 4.5 }));
     for (let z = 1; z < NZ - 1; z++) for (let x = 1; x < NX - 1; x++) {
       const near = tufts.map(t => { let dx = Math.abs(x - 1 - t.x), dz = Math.abs(z - 1 - t.z); dx = Math.min(dx, W - dx); dz = Math.min(dz, D - dz); return [t, Math.exp(-(dx * dx + dz * dz) / (t.r * t.r)) * t.k]; }).filter(n => n[1] > .04);
       for (let y = 0; y < 3; y++) bed.push({ i: x + y * SY + z * SZ, near, base: 0, k: 1 - y * .15 });

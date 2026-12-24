@@ -38,7 +38,7 @@ export function createCombat({scene,camera,player,enemies,world,onHit,onHurt,onH
     return place*(strikeKind==='arrow'&&place<1?.8:1);
   };
   const effects=createCombatEffects(scene,world),projectiles=[];
-  const spellFx=createSpellFx(scene,world,{onImpact,sound:effects.sound,onBurnDamage(enemy,amount){
+  const spellFx=createSpellFx(scene,world,{onImpact,foes:()=>enemies,sound:effects.sound,onBurnDamage(enemy,amount){
     onHit(enemy,amount,true);effects.burnDamage(enemy,amount);
     if(enemy.dead){enemy.deathTime=0;enemy.model.visible=true;effects.killed(enemy);}
   }});
@@ -248,7 +248,7 @@ export function createCombat({scene,camera,player,enemies,world,onHit,onHurt,onH
     before.copy(player.position);before.y+=2.05;
     const contact=traceSpellSurface(world,before,origin,surface);
     if(contact){spellFx.impact(contact.point,direction,contact.normal);spellFx.setCharge(hand,null,0);return;}
-    const ball=spellFx.startBall(origin);if(ball)projectiles.push({ball,root:ball.root,direction,life:1.35});
+    const ball=spellFx.startBall(origin);if(ball)projectiles.push({ball,root:ball.root,direction,life:1.35,under:spellFx.treeAt?.(origin)});
     spellFx.setCharge(hand,null,0);
   }
   function castOrigin(out){
@@ -279,11 +279,14 @@ export function createCombat({scene,camera,player,enemies,world,onHit,onHurt,onH
         const t=c<=0?0:(-b-Math.sqrt(disc))/lengthSq;
         if(t>=0&&t<=1&&t<fraction){fraction=t;target=e;object=null;normal.copy(p.direction).negate();}
       }
+      // Among leaves it goes off as well (a tree the caster stands under does not count).
+      let crown=false;
+      if(spellFx.treeAt&&fraction>1){const tree=spellFx.treeAt(next);if(tree&&tree!==p.under){fraction=1;crown=true;}}
       if(fraction<=1){
         p.root.position.copy(before).addScaledVector(segment,fraction);
-        if(target){const damage=magicDamage();if(target.prey)strike(target,damage,true,before);else{spellcraft.reactions.elemental(target,damage,before.clone(),'fire');spellFx.ignite(target,Math.max(4,Math.round(damage*.3/4)*4));}}
+        if(target){const damage=magicDamage();if(target.prey)strike(target,damage,true,before);else{spellcraft.reactions.elemental(target,damage,before.clone(),'fire');if(target.auras?.feuer>0)spellFx.ignite(target,Math.max(4,Math.round(damage*.3/4)*4));}}
         else if(contact&&!object)p.root.position.copy(contact.point);
-        spellFx.impact(p.root.position,p.direction,normal,{enemy:!!target,object});
+        spellFx.impact(p.root.position,p.direction,normal,{enemy:!!target,object,crown});
         ai?.fireAt(p.root.position,2.6);ai?.noise('fireImpact',p.root.position,{source:'player'});
         spellFx.releaseBall(p.ball);projectiles.splice(i,1);
       }else if(p.life<=0){spellFx.releaseBall(p.ball);projectiles.splice(i,1);}

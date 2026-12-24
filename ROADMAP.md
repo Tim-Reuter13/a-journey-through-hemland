@@ -584,3 +584,21 @@ Owner's request: find and fix bugs and performance problems, "der hält das Schw
   context when skipped early.
 - Open: frame rates were only measured on a software renderer; judge smoothness on the owner's PC. The city market still needs about
   1,600 draw calls.
+
+### Feedback on the next-gen update (2026-12-24, same day) — worked through
+Owner: NPCs burn shorter than their fire mark; trees do not catch when hit; fireballs spread far too much fire; the burn texture is ugly;
+the world feels empty; the bandit fort is ugly; the gameplay is dead; the new hair is buggy and not stylised enough.
+- [x] **Fire**: a body burns exactly as long as its mark. A fireball that meets a tree bursts there and sets it alight at once; on open
+  ground it burns one spot and dies down. New charred ground.
+- [x] **Hair**: thick pixel-textured locks instead of threads; they move with the head and no longer stream behind.
+- [x] **Bruchwacht** rebuilt: gatehouse, keep, wall walks, hall, kitchen, yard; new tents in every camp.
+- [x] **Small places**: 140 of them in 14 kinds between the towns (gallows trees, camps, wagons, graves, huts, hides, ruins, standing stones,
+  battlefields, pens, wells, wayside stones, bandit hideouts, wolf dens). What lies there can be taken once; hideouts and dens are held.
+- [x] **People on the road**: pedlars, pilgrims, patrols, refugees, a wounded soldier, a swordsman who fights for a stake, beggars (some false),
+  hold-ups in progress that end badly if you only watch, hunters off the road. What they tell marks places on the compass.
+- [x] **Bounty boards** in Dämmerwald, at the inn and before Kronwacht: outlaws with a name, wolf packs, missing people, hunting orders. Three
+  contracts at a time, shown in the journal and on the compass, paid at any board.
+- [x] **Country folk**: 14 new people with homes and days of their own in Dämmerwald, at the inn and on the farms. More game, encounters more often.
+- [x] The last foe of a fight falls in slow motion.
+- [x] **Load time**: the collision index is no longer rebuilt for every streamed chunk.
+- Open: the pay, the strength of named outlaws and how often people turn up are first guesses; tune them after the owner has played.
