@@ -356,7 +356,7 @@ export function createWildfire({ scene, world, sound = () => {} }) {
     anchors.forEach(a => a.position.set(0, -2000, 0));
   }
   return {
-    update, reset, sim,
+    update, reset, sim, wind,
     /** Fire at a point (spells, brands, torches): power 0..1, radius in metres. */
     ignite: (point, opts) => sim.ignite(point.x, point.z, opts),
     extinguish: (x, z, r) => { const n = sim.extinguish(x, z, r); if (n) sound('slosh'); return n; },

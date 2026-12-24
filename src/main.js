@@ -9,6 +9,7 @@ import { buildSpear } from './characters/spear.js';
 import { createAnimator, solveArm } from './characters/animator.js';
 import { createHeldBow, aimObject } from './characters/bow.js';
 import { traceSpellSurface } from './systems/spellFx.js';
+import { hairWind } from './characters/hair/hair.js';
 import { loadModularLibrary, createModularCharacter, restyleCharacter } from './characters/modular.js';
 import { PLAYER_DEFAULT, NPC_LOOKS, banditLook } from './data/npcs.js';
 import { createCitizens, townSpots } from './data/citizens.js';
@@ -2279,6 +2280,8 @@ function animate(now) {
   compass.update(player.yaw,player.position,compassMarkers());
   profile.mark('sound'); world.update(visualDt, worldClock.hour, camera, player.position); if (game.started) { leaveTracks(visualDt); updateStealth(visualDt); } profile.mark('world');
   wildfire.update(game.paused ? 0 : visualDt, camera); bloodScreen.update(dt);
+  // The same wind that drives the fires goes through everyone's hair; none under a roof or below ground.
+  { const blow = inCave || world.indoorAt(player.position.x, player.position.z) ? .15 : 3.4 * wildfire.wind.speed; hairWind[0] = wildfire.wind.x * blow; hairWind[2] = wildfire.wind.z * blow; }
   if (game.started && !game.paused && (fireTick -= dt) <= 0) { fireTick = .25; fireHazards(); bleedTick(.25); }
   updateParticles(visualDt);
   combat.effects.update(game.paused?0:dt,camera);

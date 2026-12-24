@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { APPEARANCE_OPTIONS, normalizeAppearance } from './appearance.js';
+import { growHair } from './hair/hair.js';
+import { hasStrands } from './hair/styles.js';
 
 // Modular characters: one Blockbench library per body type (art/blockbench/parts.js)
 // holds the base body rig plus every hair style, beard and outfit part. A
@@ -188,9 +190,9 @@ function resolveParts(appearance, outfit) {
   return [...new Set(parts)];
 }
 
-function mergeBone(bone, material) {
-  const meshes = bone.children.filter(c => c.isMesh && c.name !== 'face');
-  if (meshes.length < 1) return;
+/** One mesh per bone. keep: the parts stay on the bone for another merge (the head is merged with and without its hair). */
+function mergeBone(bone, material, meshes = bone.children.filter(c => c.isMesh && c.name !== 'face'), keep = false) {
+  if (meshes.length < 1) return null;
   const geometries = meshes.map(m => {
     m.updateMatrix();
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
@@ -200,8 +202,9 @@ function mergeBone(bone, material) {
   const mesh = new THREE.Mesh(mergeGeometries(geometries, false), material);
   geometries.forEach(g => g.dispose());
   mesh.name = `${bone.name}:mesh`; mesh.castShadow = mesh.receiveShadow = true;
-  meshes.forEach(m => m.removeFromParent());
+  if (!keep) meshes.forEach(m => m.removeFromParent());
   bone.add(mesh);
+  return mesh;
 }
 
 /** Builds the visual body inside `root` (replacing an old one). */
@@ -209,6 +212,7 @@ function build(root, def) {
   const appearance = normalizeAppearance(def.appearance);
   const lib = libraries[appearance.body];
   root.userData.body?.removeFromParent();
+  root.userData.hair?.dispose(); root.userData.hair = null;
   root.userData.material?.map.dispose(); root.userData.material?.dispose();
   const body = lib.rig.clone(true);
   const rig = {};
@@ -217,11 +221,21 @@ function build(root, def) {
   const partIds = resolveParts(appearance, def.outfit || []);
   for (const part of partIds) for (const { bone, node } of lib.parts[part] || []) {
     const target = rig[bone]; if (!target) continue;
-    for (const mesh of node.children) if (mesh.isMesh) target.add(mesh.clone());
+    for (const mesh of node.children) if (mesh.isMesh) { const copy = mesh.clone(); copy.userData = { part }; target.add(copy); }
   }
   const atlas = composeAtlas(lib, appearance, partIds, def.tints || {});
   const material = new THREE.MeshLambertMaterial({ map: atlas.map, alphaTest: .5, emissive: 0xffffff, emissiveMap: atlas.map, emissiveIntensity: .2 });
-  for (const bone of Object.values(rig)) mergeBone(bone, material);
+  // Hair and beard of strands (hair/hair.js): the head is merged twice, with the modelled hair for the distance and without it.
+  const hairPart = partIds.find(p => p.startsWith('hair_')), beardPart = partIds.find(p => p.startsWith('beard_'));
+  const flat = !!hairPart && partIds.some(p => FLATTENS_HAIR.has(p)), hairId = hairPart ? appearance.hair : null, beardId = beardPart ? appearance.beard : null;
+  if (hasStrands(hairId, beardId)) {
+    const modelled = ({ userData: { part } }) => !!part && ((part === hairPart && hairId !== 'shaved') || (part === beardPart && beardId !== 'stubble'));
+    const parts = rig.head.children.filter(c => c.isMesh), bare = mergeBone(rig.head, material, parts.filter(m => !modelled(m)), true), far = mergeBone(rig.head, material, parts);
+    bare.visible = false;
+    const D = appearance.body === 'female' ? { w: 4.5, d: 2.5 } : { w: 5, d: 3 }; if (partIds.some(p => /cloak|cape|robe|plate/.test(p))) D.d += .9;
+    root.userData.hair = growHair({ head: rig.head, chest: rig.chest, far, bare, hair: hairId, beard: beardId, flat, color: APPEARANCE_OPTIONS.hairColors[appearance.hairColor], seed: Math.floor((root.userData.phase || 0) * 100), torso: D });
+  }
+  for (const bone of Object.values(rig)) if (bone !== rig.head || !root.userData.hair) mergeBone(bone, material);
   for (const bone of Object.values(rig)) bone.userData.rest = { position: bone.position.clone(), quaternion: bone.quaternion.clone() };
   const face = createFace(rig.head, atlas, lib.meta.reserved, appearance.face);
   root.add(body);
