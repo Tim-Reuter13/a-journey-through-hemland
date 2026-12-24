@@ -14,6 +14,9 @@ import { treeMeshes, showTreeDetail } from './trees.js';
 const seeded = seed => { let a = seed >>> 0; return () => { a += 0x6D2B79F5; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const inside = (cx, cz) => cx * CHUNK + CHUNK > BOUNDS.minX && cx * CHUNK < BOUNDS.maxX && cz * CHUNK + CHUNK > BOUNDS.minZ && cz * CHUNK < BOUNDS.maxZ;
 
+/** Whether things `grain` metres across are still worth drawing at this distance. */
+export const specksVisible = (grain, distance) => distance < 120 + grain * 150;
+
 export function createChunkStreamer({ scene, field, collision, water = null, avoidTrees = () => false, avoidGround = () => false, radius = 4, onTerrain = null }) {
   const chunks = new Map();
   let physics = null;
@@ -89,6 +92,17 @@ export function createChunkStreamer({ scene, field, collision, water = null, avo
     chunks.delete(key(c.cx, c.cz));
   }
 
+  // Mushrooms, logs and stones merge into many small cells, most of a frame's draw calls. Beyond the distance where their largest
+  // piece is about one pixel of the low-resolution picture they are not drawn.
+  let sortedX = Infinity, sortedZ = Infinity, sortedAt = 0;
+  function hideSpecks(focus) {
+    if (Math.hypot(focus.x - sortedX, focus.z - sortedZ) < 8 && sortedAt === timing.scatter?.count) return;
+    sortedX = focus.x; sortedZ = focus.z; sortedAt = timing.scatter?.count;
+    for (const c of chunks.values()) if (c.scatter) for (const cell of c.scatter.children) {
+      if (cell.name !== 'Static scenery cell' || cell.material.userData?.lod) continue;
+      const s = cell.geometry.boundingSphere; cell.visible = specksVisible(cell.userData.grain, Math.hypot(s.center.x - focus.x, s.center.z - focus.z) - s.radius);
+    }
+  }
   /** Brings chunks around `focus` up to date, spending at most `budget` ms (Infinity to load everything now). */
   function update(focus, budget = 5) {
     const fcx = Math.floor(focus.x / CHUNK), fcz = Math.floor(focus.z / CHUNK);
@@ -122,6 +136,7 @@ export function createChunkStreamer({ scene, field, collision, water = null, avo
       s.count++; s.total += ms; s.max = Math.max(s.max, ms);
       if (performance.now() - start > budget) break;
     }
+    hideSpecks(focus);
     return todo.length;
   }
   /** Loads everything the player needs right now (before the first frame / after a teleport). */

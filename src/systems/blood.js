@@ -544,6 +544,7 @@ export function createBlood(scene, world, { spark = () => {}, sound = () => {} }
           const n = severity > 1.2 ? 3 : severity > .6 ? 2 : 1;
           for (let k = 0; k < n; k++) addRun(entry, start[0] + k - (n >> 1), start[1], down[0], down[1], Math.round(rand(5, 9) + severity * 5), clip);
         }
+        if (result.region === REGIONS.head) model.userData.hair?.stain(hit.point, .1 + severity * .06);
         addWound(actor, mesh, hit.point, normal, result.region, severity * (metal ? .35 : soft ? .75 : 1), cls, blow);
       }
       entry.clip = -1;

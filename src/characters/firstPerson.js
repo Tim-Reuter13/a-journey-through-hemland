@@ -7,6 +7,7 @@ import { createHeldBow, aimObject } from './bow.js';
 import { heldItem, WEAPON_MODELS } from './models.js';
 import { isSpearModel } from './spear.js';
 import { ELEMENTS } from '../data/spells.js';
+import { createFlameVolumes, elementLevels } from '../world/flame/volumes.js';
 
 const T = 1 / 16;
 const clamp = THREE.MathUtils.clamp;
@@ -67,13 +68,16 @@ function makeSword(parent) {
       if (key === equipped && model) return;
       const item = heldItem(key); if (!item) return;
       model?.removeFromParent(); model = item; equipped = key;
-      // The hand closes just below the guard.
-      item.scale.setScalar(.64); item.rotation.set(0, 0, 0); item.position.set(0, -.05, 0);
+      // The hand closes round the grip: the crossguard lies on top of the fist (half a fist is 2 texels), the pommel
+      // comes out below it. A spear is held in the middle of its leather.
+      const spear = isSpearModel(key);
+      const scale = spear ? .64 : .7, slide = spear ? -.05 : .045;
+      item.scale.setScalar(scale); item.rotation.set(0, 0, 0); item.position.set(0, slide, 0);
       sword.add(item);
       // Grip → point of the drawn model, for laying it on the simulated blade (poseSword).
       const box = new THREE.Box3(); item.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(item.matrixWorld).invert(), rel = new THREE.Matrix4();
       item.traverse(o => { if (!o.geometry) return; o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld))); });
-      this.length = Math.max(.2, box.max.y * .64 - .05);
+      this.length = Math.max(.2, box.max.y * scale + slide);
     },
   };
 }
@@ -195,12 +199,13 @@ function potion(parent, trim) {
 }
 
 // Sword poses in view space: the fist (`at`: x and y in half screen heights, depth) and the blade (grip →
-// tip). The forearm always runs from a shoulder below and right of the view to the fist, so the arm comes in
-// from the lower right like a body's would; the wrist bends, so at rest and in guard the blade crosses the
-// forearm almost at right angles, as a hand holds a sword. Neither pose covers the screen centre.
-const SHOULDER = new THREE.Vector3(.72, -.98, .12);
-const SWORD_REST = { at: [1.02, -.66, .95], blade: [-.12, .78, -.62] };
-const SWORD_GUARD = { at: [.92, -.58, .86], blade: [-.94, .33, -.18] };
+// tip). The forearm always runs from the elbow below and right of the view to the fist, so the arm comes in
+// from the lower right like a body's would; the wrist bends, so at rest and in guard the blade stands out of
+// the fist across the forearm (50–70°), as a hand holds a sword; in line with it, it reads as a dagger.
+// Neither pose covers the screen centre. (tests/firstPersonHold.test.js keeps these rules.)
+export const SWORD_SHOULDER = new THREE.Vector3(1.02, -.86, -.06);
+export const SWORD_REST = { at: [1.04, -.68, .94], blade: [-.3, .86, -.42] };
+export const SWORD_GUARD = { at: [.94, -.64, .86], blade: [-.92, .37, -.16] };
 // Strikes: wind-up, two keys through the cut (the blade sweeps through the front, never past the face),
 // follow-through, then back. Times are fractions of the attack; the hit lands near the third key.
 const STRIKES = [
@@ -304,21 +309,35 @@ export function createFirstPerson() {
   let palm = { motion: 'rise', light: 0xff8a3a };
   function setElement(el) {
     const E = ELEMENTS[el] ?? ELEMENTS.feuer;
-    FLAMES = E.ramp.map((c, i) => [1 - i * .25, c]); palm = E; palmLight.color.setHex(E.light); glow.color.setHex(E.ramp[1]);
+    FLAMES = E.ramp.map((c, i) => [1 - i * .25, c]); palm = E; palmFire.setLevels(elementLevels(E.ramp)); core.visible = E.motion !== 'rise'; palmLight.color.setHex(E.light); glow.color.setHex(E.ramp[1]);
   }
   const flames = Array.from({ length: 26 }, () => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(T, T, T), new THREE.MeshBasicMaterial({ color: 0xffcc58, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     mesh.visible = false; spell.add(mesh); return { mesh, life: 0, duration: 1, size: 1, velocity: new THREE.Vector3(), swirl: 0 };
   });
+  // Fire and light burn as a small voxel flame of the same fluid fire as everywhere (world/flame).
+  const palmFire = createFlameVolumes(scene, { capacity: 2, glow: false }), palmFlame = palmFire.channel(), palmAt = new THREE.Vector3();
+  core.visible = false;
   const palmLight = new THREE.PointLight(0xff8a3a, 0, 1.6, 1.2); palmLight.position.set(0, .05, 0); spell.add(palmLight);
   const flameColor = new THREE.Color(), flameNext = new THREE.Color();
-  let flameTimer = 0;
+  let flameTimer = 0, palmPower = null;
+  /** Hands the palm's flame to the GPU, once the arm stands where it will be drawn. */
+  function drawPalmFire(dt) {
+    palmFlame.begin();
+    if (palmPower !== null && spell.visible && left.visible) {
+      spell.updateWorldMatrix(true, false); spell.getWorldPosition(palmAt);
+      palmFlame.put('blaze', palmAt.x, palmAt.y - .055, palmAt.z, .0125 + palmPower * .006, { power: .78 + palmPower * .3, rate: 1.1 + palmPower * .5 });
+    }
+    palmPower = null; palmFire.commit(camera, dt);
+  }
   function burn(dt, strength) {
-    flameTimer += dt * (32 + strength * 40);
+    const rising = palm.motion === 'rise';
+    palmPower = rising ? strength : null;
+    flameTimer += dt * (rising ? 5 + strength * 26 : 32 + strength * 40);
     while (flameTimer > 1) {
       flameTimer -= 1;
       const f = flames.find(q => q.life <= 0); if (!f) break;
-      f.duration = f.life = .32 + Math.random() * .34; f.size = (1.2 + Math.random() * 1.4) * (1 + strength * .7); f.swirl = Math.random() * 6.28;
+      f.duration = f.life = .32 + Math.random() * .34; f.size = rising ? .22 + Math.random() * .3 : (1.2 + Math.random() * 1.4) * (1 + strength * .7); f.swirl = Math.random() * 6.28;
       f.mesh.position.set((Math.random() - .5) * .05, 0, (Math.random() - .5) * .05); f.mesh.visible = true;
       f.velocity.set((Math.random() - .5) * .12, .22 + Math.random() * .2 + strength * .2, (Math.random() - .5) * .12);
       // Each element moves its own way: frost drifts down, lightning snaps, wind and stone circle, shadow sinks.
@@ -361,8 +380,9 @@ export function createFirstPerson() {
     const hilt = weapon.hilt;
     hilt.updateWorldMatrix(true, false);
     tip.set(0, .9, 0).applyMatrix4(hilt.matrixWorld);
-    // At rest the flat of the (thin) blade turns toward you, the edge to the side, so you see the steel.
-    if (swinging && tipReady) lead.subVectors(tip, lastTip); else lead.set(-1, -.15, -.25);
+    // At rest the crossguard lies along the knuckles, as a fist holds a sword: the edge points ahead and a little
+    // inward, so you see the steel at an angle and never as a line.
+    if (swinging && tipReady) lead.subVectors(tip, lastTip); else lead.set(-.86, -.1, -.5);
     lastTip.copy(tip); tipReady = true;
     if (lead.lengthSq() < 1e-7) return;
     hilt.getWorldQuaternion(turn).invert(); lead.applyQuaternion(turn);
@@ -379,7 +399,7 @@ export function createFirstPerson() {
   // view, beside the eye) along the line of sight, so it points at the reticle; the string hand stays at
   // the cheek like in Skyrim, only the bow hand shows. A kick forward on release.
   const HALF = Math.tan(THREE.MathUtils.degToRad(31));
-  const REST = { sx: -.74, sy: -.5, z: .9, cant: .3 }, DRAWN = { sx: -.36, sy: -.24, z: .95, cant: -.16 }, SHOULDER = new THREE.Vector3(-.85, -.8, -.4);
+  const REST = { sx: -.74, sy: -.5, z: .9, cant: .3 }, DRAWN = { sx: -.36, sy: -.24, z: .95, cant: -.16 }, BOW_SHOULDER = new THREE.Vector3(-.85, -.8, -.4);
   const place = (out, o, wide) => out.set(o.sx * wide * HALF * o.z, o.sy * HALF * o.z, -o.z);
   const restPos = new THREE.Vector3(), drawnPos = new THREE.Vector3(), anchor = new THREE.Vector3();
   const restAim = new THREE.Vector3(-.2, .55, -1).normalize(), arrowLine = new THREE.Vector3(), qRest = new THREE.Quaternion(), qRaised = new THREE.Quaternion();
@@ -402,7 +422,7 @@ export function createFirstPerson() {
     if (kick) bowRig.rotateX(kick * .12);
     bowRig.updateMatrixWorld(true);
     // The bow arm runs down and out of the frame, clear of the arrow, on any screen shape.
-    leftFist.position.copy(bowRig.position); leftFist.quaternion.setFromUnitVectors(ELBOW, aim.subVectors(SHOULDER, bowRig.position).lerp(grip.set(-.25, -1, .1), 1 - k).normalize());
+    leftFist.position.copy(bowRig.position); leftFist.quaternion.setFromUnitVectors(ELBOW, aim.subVectors(BOW_SHOULDER, bowRig.position).lerp(grip.set(-.25, -1, .1), 1 - k).normalize());
     // The string from its braced place back to the cheek.
     held.pullPoint(pull, 0, arrowLine).lerp(anchor, ease(bow.draw));
     right.visible = false;
@@ -451,7 +471,7 @@ export function createFirstPerson() {
       scale = THREE.MathUtils.lerp(1, len / swordLength, w);
     }
     weapon.sword.scale.setScalar(scale);
-    aimArm(right, forearm.subVectors(right.position, SHOULDER).normalize());
+    aimArm(right, forearm.subVectors(right.position, SWORD_SHOULDER).normalize());
     armInverse.copy(right.quaternion).invert();
     weapon.hilt.quaternion.setFromUnitVectors(UP, bladeLocal.copy(_sw.blade).applyQuaternion(armInverse));
   }
@@ -592,6 +612,7 @@ export function createFirstPerson() {
     flask.update(dt, player, worldCamera, action);
     motionLayer(dt, player, tool);
     if (camera.aspect !== worldCamera.aspect) { camera.aspect = worldCamera.aspect; camera.updateProjectionMatrix(); }
+    drawPalmFire(dt);
   }
   function reset() {
     time = currentTool = switchDip = walking = guarding = 0; flask.reset();

@@ -33,12 +33,42 @@ export function batchScenery(root, excluded = new Set(), cellSize = 28) {
     batch.castShadow = objects[0].castShadow;
     batch.receiveShadow = objects[0].receiveShadow;
     batch.name = 'Static scenery cell';
+    // The largest piece in it (metres across): tells from how far the cell is still worth drawing (chunks.js).
+    batch.userData.grain = objects.reduce((most, o) => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return Math.max(most, o.geometry.boundingSphere.radius * 2 * o.matrixWorld.getMaxScaleOnAxis()); }, 0);
     root.add(batch);
     objects.forEach(object => object.removeFromParent());
     sourceMeshes += objects.length;
     batches++;
   }
   return { sourceMeshes, batches };
+}
+
+/**
+ * Merges the plain parts of things that must stay objects of their own (furniture, loose items, doors): meshes with the same
+ * parent and material become one, in the parent's frame, so the thing still moves, is picked up and outlined as before.
+ */
+export function mergeParts(root, excluded = new Set()) {
+  const parents = []; let removed = 0;
+  root.traverse(o => { if (o.children.length > 1) parents.push(o); });
+  for (const parent of parents) {
+    const buckets = new Map();
+    for (const o of parent.children) {
+      if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.children.length || o.name || !o.visible || excluded.has(o) || o.userData.furniturePart ||
+          Array.isArray(o.material) || o.material.transparent || o.material.isShaderMaterial) continue;
+      const key = `${o.material.uuid}:${o.castShadow}:${o.receiveShadow}:${Object.keys(o.geometry.attributes).sort().join(',')}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(o);
+    }
+    for (const objects of buckets.values()) {
+      if (objects.length < 2) continue;
+      const pieces = objects.map(o => { o.updateMatrix(); return (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix); });
+      const geometry = mergeGeometries(pieces, false); pieces.forEach(g => g.dispose());
+      if (!geometry) continue;
+      const mesh = new THREE.Mesh(geometry, objects[0].material); mesh.castShadow = objects[0].castShadow; mesh.receiveShadow = objects[0].receiveShadow;
+      objects.forEach(o => o.removeFromParent()); parent.add(mesh); removed += objects.length - 1;
+    }
+  }
+  return removed;
 }
 
 // Boxes all start their UVs at the same corner, so every wall piece would show the same patch of a

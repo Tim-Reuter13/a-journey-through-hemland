@@ -99,7 +99,16 @@ Asset URLs must go through `import.meta.env.BASE_URL`, never a leading `/`. Mobi
 - src/world/ — terrain (heightfield.js), sites (hitching rails register tie points: world.ties), flora and Blockbench trees (trees.js, with a crown grid), rocks, water
   (water.js: surface on the terrain grid, mirrors the atmosphere's sky uniforms, and all shore content — reeds,
   lily colonies, stones, driftwood, leaping fish), sky (atmosphere.js, clouds.js), ambient effects (ambientFx.js:
-  leaves from crowns, light shafts, fireflies), footprints (tracks.js, world.groundAt), Funken-style fires (fire.js).
+  leaves from crowns, light shafts, fireflies), footprints (tracks.js, world.groundAt), fires (fire.js).
+- src/world/flame/ — all fire of the game: fluid.js (a small 3D fluid simulation per kind of flame, baked in a worker into loops,
+  tests/flame.test.js), volumes.js (draws them as ray-marched voxels; owners list their flames each frame on a channel, main.js calls
+  light() and commit()). A wildfire is ONE connected `field`, never many small fires; burning creatures wear `man`/`beast`.
+- src/characters/hair/ — hair and beards of single strands: styles.js (pure: locks as chains of boxes), physics.js (pure: weight, wind,
+  head and shoulders), hair.js (instanced mesh, runs itself from onBeforeRender; the Blockbench hair stands in beyond 22 m). A new style
+  needs an entry in styles.js as well as the modelled part. Wind: hairWind, set in main.js.
+- src/systems/sceneMatrices.js — patches three.js: matrices are only remade on change and hidden branches are skipped by the renderer's
+  pass; read a hidden object's place with getWorldPosition(), not its matrixWorld. world/batching.js: batchScenery (static cells) and
+  mergeParts (furniture, doors, loose items: one mesh per material; name a part or set furniturePart to keep it apart).
 - src/cutscene/ — the live short film "Die letzte Wacht" (main menu → Animationstest): film.js (loads
   public/cutscenes/letzte_wacht.{json,bin}, poses the Blockbench rigs from baked motion capture, cape, own post pass
   with sky, sun shafts, grade, 15-bit dither, letterbox), stage.js (stone circle set), shots.js (the cut), fx.js
