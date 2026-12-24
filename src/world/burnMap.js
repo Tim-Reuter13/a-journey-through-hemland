@@ -74,5 +74,9 @@ float burnHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.54
 vec4 burnGround(vec3 wp) { vec2 q = (wp.xz - uBurn.xy) * uBurn.z; if (q.x <= 0. || q.y <= 0. || q.x >= 1. || q.y >= 1.) return vec4(0.); return texture2D(uBurnG, q); }
 vec4 burnOrigin(vec3 wp) { vec2 q = (wp.xz - uBurn.xy) * uBurn.z; if (q.x <= 0. || q.y <= 0. || q.x >= 1. || q.y >= 1.) return vec4(0.); return texture2D(uBurnO, q); }
 float burnNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float a = burnHash(i.xz + i.y * 7.1), b = burnHash(i.xz + vec2(1., 0.) + i.y * 7.1), c = burnHash(i.xz + vec2(0., 1.) + i.y * 7.1), d = burnHash(i.xz + vec2(1., 1.) + i.y * 7.1); float a2 = burnHash(i.xz + (i.y + 1.) * 7.1), b2 = burnHash(i.xz + vec2(1., 0.) + (i.y + 1.) * 7.1), c2 = burnHash(i.xz + vec2(0., 1.) + (i.y + 1.) * 7.1), d2 = burnHash(i.xz + vec2(1., 1.) + (i.y + 1.) * 7.1); return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.z), mix(mix(a2, b2, f.x), mix(c2, d2, f.x), f.z), f.y); }
+// Soft noise in the plane; read at texel centres it makes patches and veins with crisp pixel edges.
+float burnSoft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(burnHash(i), burnHash(i + vec2(1., 0.)), f.x), mix(burnHash(i + vec2(0., 1.)), burnHash(i + vec2(1., 1.)), f.x), f.y); }
+/** Coal in four flat tones, from soot to cold ash grey; k = 0..1. */
+vec3 burnCoal(float k) { return k < .3 ? vec3(.030, .024, .021) : k < .58 ? vec3(.058, .045, .038) : k < .84 ? vec3(.098, .078, .064) : vec3(.165, .142, .124); }
 vec4 burnTree(vec3 wp) { vec2 q = (wp.xz - uBurn.xy) * uBurn.z; if (q.x <= 0. || q.y <= 0. || q.x >= 1. || q.y >= 1.) return vec4(0.); return texture2D(uBurnT, q); }
 `;

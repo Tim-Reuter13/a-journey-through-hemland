@@ -48,26 +48,33 @@ function treeMaterial(map, lod) {
           float n = burnHash(floor(vBurnWorld.xz * 16.) + floor(vBurnWorld.y * 16.) * 1.7);
           // The fire creeps outward from where it caught, lumpily: broad noise makes it flare up in one limb and
           // lag in another; a second ignition point in the crown joins after a while.
-          float lump = burnNoise(vBurnWorld * .55 + bo.a * 31.) * .5 + burnNoise(vBurnWorld * 1.7 + bo.a * 17.) * .25;
-          float reach1 = bt.r * 1.45 - abs(rel - bo.r) - lump;
+          float lump = burnNoise(vBurnWorld * .55 + bo.a * 31.) * .5 + burnNoise(vBurnWorld * 1.7 + bo.a * 17.) * .25 - .1;
+          float reach1 = bt.r * 1.7 - abs(rel - bo.r) - lump;
           float reach2 = (bt.r - bo.b) * 1.6 - abs(rel - bo.g) - lump;
           float age = burnGround(vBurnWorld).a;
           // Whatever the front missed smoulders and goes later (age grows long after the front has passed).
           float front = max(reach1, bt.r > bo.b ? reach2 : -1.) + age * 1.2;
           float below = front * (treeH * .55 + .6);   // roughly metres behind the flame front
-          if (below > 0.) {
-            if (vLeaf > .5) {
-              // Leaves go patchily: scorched brown first, then gone, long after the front has passed.
-              float gone = clamp((below - .8) * .22 + age * 1.6 - lump * .6, 0., 1.);
-              if (n < gone) discard;
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .075, .04) * (.7 + n * .6), clamp(below * .9, 0., 1.) * .8);
-              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .043, .038) * (.7 + n * .6), clamp((below - 1.2) * .5 + age, 0., 1.));
-            } else diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055, .048, .042) * (.6 + n * .8), clamp(below * 1.3, 0., 1.));
+          // Everything here goes in clumps of a few texels with flat tones: leaves turn rust, then coal, then fall out in
+          // tufts; bark keeps its cracks and turns to coal.
+          vec3 tuft = floor(vBurnWorld * 5.) , px = floor(vBurnWorld * 16.);
+          float lot = burnHash(tuft.xz + tuft.y * 3.7), fine = burnHash(px.xz + px.y * 1.7), grain = dot(diffuseColor.rgb, vec3(.333));
+          float live = 1. - age * .85;
+          if (vLeaf > .5) {
+            float worn = below + (lot - .5) * 1.1;
+            float gone = clamp((below - 1.4) * .17 + age * 1.6 - lump * .45, 0., 1.);
+            if (lot * .8 + fine * .2 < gone) discard;
+            if (worn > 1.5) diffuseColor.rgb = burnCoal(clamp(grain * 2.2, 0., .7));
+            else if (worn > .55) diffuseColor.rgb = mix(vec3(.12, .048, .018), vec3(.24, .1, .03), step(.16, grain));
+            else if (worn > -.25) diffuseColor.rgb = mix(vec3(.3, .14, .03), vec3(.46, .25, .05), step(.16, grain));
+            // The rim of what is being eaten glows, tuft by tuft.
+            if (worn > .4 && worn < 1.7 && lot > .74) gBurnEmit += mix(vec3(.7, .12, .02), vec3(1.2, .42, .06), step(.9, lot)) * live * step(.3, fine) * (.8 + .2 * sin(uBurnTime * 3. + lot * 40.));
+          } else if (below > 0.) {
+            diffuseColor.rgb = burnCoal(clamp(grain * 1.7 + (1. - min(1., below)) * .3, 0., .99));
+            // Embers sit in the cracks: thin upright veins that fade as the wood goes cold.
+            float vein = abs(burnSoft(vec2(px.x + px.z, px.y * .22) * .42 + bo.a * 9.) - .5);
+            if (vein < .024 * live && below < 5.) gBurnEmit += mix(vec3(.7, .11, .015), vec3(1.2, .4, .06), step(vein, .009)) * live * (.75 + .25 * sin(uBurnTime * 2. + px.y * .3));
           }
-          float band = smoothstep(-.05, .35, below) * (1. - smoothstep(.4, 2.2, below)), live = 1. - age * .85, flick = .65 + .35 * sin(uBurnTime * 9. + n * 40. + bo.a * 20.);
-          gBurnEmit += vec3(1., .4, .08) * band * live * flick * (.45 + n * .9);
-          // Embers glow in cracks of burnt wood and under half-burnt leaves for a long time.
-          if (below > .3 && n > .88) gBurnEmit += vec3(1., .26, .05) * live * flick * (vLeaf > .5 ? .5 : .85);
         }
       }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += gBurnEmit;');

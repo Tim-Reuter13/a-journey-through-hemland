@@ -1,15 +1,16 @@
 // The rules of wildfire, without graphics, so node tests can run them (visuals: systems/wildfire.js).
 // The world is read lazily in 2 m cells: grass and litter burn quickly and spread to their neighbours,
 // faster downwind and uphill, slower on damp ground; snow barely burns (and melts); water never does.
-// Every fire carries an `energy`: a fireball starts with 2, each generation of spread passes on one less and a fire
+// Every fire carries an `energy`: a fireball starts with 1 (the spot it hits), burning gas with 2, each generation of spread passes on one less and a fire
 // with 1 burns but spreads no further — so one spell scorches a few metres of meadow, not the world.
 // Trees are their own things: they catch from burning ground beside them or from a burning neighbour's heat
 // and flying brands, burn up from the foot to the crown, smoulder and stand black.
 export const CELL = 2;
 export const STEP = .45;                // seconds between a fire's spreading attempts
 export const MAX_ACTIVE = 160;          // cells burning at once; a bigger blaze simply stops growing
-const BASE = { grass: .058, litter: .075, snow: .005, tree: .08 };
-const DURATION = { grass: [5, 10], litter: [7, 13], snow: [1.5, 3], tree: [6, 10] };
+const BASE = { grass: .1, litter: .115, snow: .005, tree: .08 };
+// Short: a grass fire is a front that wanders on and leaves black ground, not a burning carpet.
+const DURATION = { grass: [2.6, 4.4], litter: [3.6, 6], snow: [1.5, 3], tree: [6, 10] };
 /**
  * A tree's own clock, in seconds. A tree burns for minutes, not seconds: the fire creeps out from where it
  * started (the foot after a grass fire, the crown after a flying brand, a side after a neighbour's heat),
@@ -55,12 +56,12 @@ export function createFireSim({ fuelAt, canopiesNear = () => [], heightAt = () =
     for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
       const cx = Math.floor(x / CELL) + dx, cz = Math.floor(z / CELL) + dz, c = cellAt(cx, cz);
       if (!c) continue;
-      const d = Math.hypot(centre(cx) - x, centre(cz) - z);
-      if (d > radius + CELL * .5 || random() > Math.min(1, power * 1.4 - d / Math.max(radius, 1) * .4)) continue;
+      const d = Math.hypot(centre(cx) - x, centre(cz) - z);   // the cell that is hit always burns, its neighbours by chance
+      if ((dx || dz) && (d > radius + CELL * .5 || random() > Math.min(1, power * 1.4 - d / Math.max(radius, 1) * .4))) continue;
       if (lightCell(c, power, energy)) lit++;
     }
     // A fire lit right at a tree's foot starts it too.
-    for (const canopy of canopiesNear(x, z, 4)) heatTree(canopy, 2.2 * power, 1, 'ground', energy + 1);
+    for (const canopy of canopiesNear(x, z, 4)) if (Math.hypot(canopy.x - x, canopy.z - z) < 1.6 + radius) heatTree(canopy, 2.2 * power, 1, 'ground', energy + 1);
     return lit;
   }
   function treeFor(canopy) {
@@ -68,7 +69,7 @@ export function createFireSim({ fuelAt, canopiesNear = () => [], heightAt = () =
     let t = trees.get(id);
     if (!t) {
       const base = heightAt(canopy.x, canopy.z), f = fuelAt(canopy.x, canopy.z), height = Math.max(2, canopy.top - base);
-      t = { id, x: canopy.x, z: canopy.z, base, height, radius: Math.max(1.2, canopy.radius), heat: 0, state: 0, t: 0, progress: 0, age: 0, kind: canopy.kind, resist: f?.kind === 'snow' ? 3 : canopy.kind === 'autumn' ? .8 : 1, brand: 2 + random() * 4, written: -1,
+      t = { id, x: canopy.x, z: canopy.z, base, height, radius: Math.max(1.2, canopy.radius), bottom: Math.max(base + .8, Math.min(canopy.bottom ?? base + height * .35, base + height * .7)), heat: 0, state: 0, t: 0, progress: 0, age: 0, kind: canopy.kind, resist: f?.kind === 'snow' ? 3 : canopy.kind === 'autumn' ? .8 : 1, brand: 2 + random() * 4, written: -1,
         ...treeClock(height, random), o1: .02, o2: .6, d2: .3, seed: random() };
       trees.set(id, t);
     }
@@ -87,6 +88,14 @@ export function createFireSim({ fuelAt, canopiesNear = () => [], heightAt = () =
     if (t.heat >= 2) { t.state = 1; t.t = 0; t.energy = energy; origins(t, cause); onTree(t, 'ignite'); }
     return t;
   }
+  /** A tree is hit by fire itself: it burns at once, right where it was struck, and creeps on from there. */
+  function strikeTree(canopy, y, energy = 1, from = null) {
+    const t = treeFor(canopy);
+    if (from && t.state === 0) t.side = Math.atan2(from.z - canopy.z, from.x - canopy.x);
+    if (t.state === 0) { t.state = 1; t.energy = energy; for (const k of ['climb', 'burnEnd', 'end']) t[k] *= .4; t.t = t.climb * .2; t.progress = .2; t.o1 = Math.max(.03, Math.min(.95, (y - t.base) / t.height)); t.o2 = t.o1 > .5 ? .05 : .8; t.d2 = .45 + random() * .2; onTree(t, 'ignite'); }
+    else if (t.state === 1) t.t = Math.min(t.burnEnd * .8, t.t + t.climb * .12);
+    return t;
+  }
   /** A glowing brand lands in a crown: the tree catches high up and burns downwards. */
   function brandHit(canopy, energy = 2) { return heatTree(canopy, 4, 1, 'brand', energy); }
   function spreadFrom(c) {
@@ -103,10 +112,10 @@ export function createFireSim({ fuelAt, canopiesNear = () => [], heightAt = () =
         * (1 - n.wet * .85) * (dist > 1.5 ? .35 : 1 / dist) * (.5 + n.fuel * .5);
       if (passOn > 0 && random() < chance) lightCell(n, 1, passOn);
     }
-    // Burning ground heats the trees standing in it.
+    // Burning ground heats the trees standing in it; a fire that spreads no further only those right beside it.
     for (const canopy of canopiesNear(c.x, c.z, 4.5)) {
       const d = Math.hypot(canopy.x - c.x, canopy.z - c.z);
-      if (d < canopy.radius * .7 + 1.9) heatTree(canopy, (c.kind === 'litter' ? 1.1 : .9) * (1 + wind.speed * .5), STEP, 'ground', c.energy + 1);
+      if (d < (c.energy > 1 ? canopy.radius * .7 : 0) + 1.9) heatTree(canopy, (c.kind === 'litter' ? 1.1 : .9) * (1 + wind.speed * .5), STEP, 'ground', c.energy + 1);
     }
   }
   function stepTree(t, dt) {
@@ -171,9 +180,9 @@ export function createFireSim({ fuelAt, canopiesNear = () => [], heightAt = () =
   function heatAt(x, z) {
     const c = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
     let h = c && c.state === 1 ? (c.kind === 'snow' ? .3 : .85) : 0;
-    for (const canopy of canopiesNear(x, z, 3)) { const t = trees.get(`${Math.round(canopy.x * 4)},${Math.round(canopy.z * 4)}`); if (t && t.state === 1 && Math.hypot(t.x - x, t.z - z) < t.radius * .8) h = Math.max(h, .95); }
+    for (const canopy of canopiesNear(x, z, 3)) { const t = trees.get(`${Math.round(canopy.x * 4)},${Math.round(canopy.z * 4)}`); if (t && t.state === 1 && Math.hypot(t.x - x, t.z - z) < Math.min(2, t.radius * .6)) h = Math.max(h, .95); }
     return h;
   }
   function reset() { cells.clear(); trees.clear(); active.length = 0; acc = 0; }
-  return { ignite, extinguish, step, heatAt, reset, brandHit, cells, trees, active, cellAt, wind, state: () => ({ cells: cells.size, burning: active.length, trees: trees.size, treesBurning: [...trees.values()].filter(t => t.state === 1).length, treesBurnt: [...trees.values()].filter(t => t.state >= 2).length }) };
+  return { ignite, strikeTree, extinguish, step, heatAt, reset, brandHit, cells, trees, active, cellAt, wind, state: () => ({ cells: cells.size, burning: active.length, trees: trees.size, treesBurning: [...trees.values()].filter(t => t.state === 1).length, treesBurnt: [...trees.values()].filter(t => t.state >= 2).length }) };
 }

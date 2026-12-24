@@ -112,6 +112,10 @@ const fragmentShader = `
       g.x = max(0., g.x - cut) / max(.45, 1. - cut * .75); power = 1.;
       #endif
       float heat = g.x * min(1.15, .35 + power) - (1. - min(1., power)) * (.12 + float(cell.y) / uGrid.y * 1.5), soot = g.y * vFlame.w * min(1., power * 1.4);
+      #ifndef FIELD
+      // A fire that hangs on a branch or a trunk has no bed on the ground: it narrows to a point below.
+      if ((int(vFlame.z + .5) & 8) != 0) { float under = max(0., 1. - float(cell.y) / (uGrid.y * .3)); heat -= under * (.25 + length(vec2(cell.xz) + .5 - uGrid.xz * .5) / uGrid.x * 3.4); }
+      #endif
       float shade = face.y > .5 ? 1. : face.x > .5 ? .84 : .92;
       if (heat > .1 && uFade < .5) {
         int k = 5; for (int j = 0; j < 6; j++) if (heat >= uRamp[j].w) { k = j; break; }
@@ -199,7 +203,7 @@ export function createFlameVolumes(scene, { capacity = 224, levels = FIRE_LEVELS
       begin() { n = 0; }, get count() { return n; }, item: i => items[i],
       /**
        * power 0..1 (a low fire is a small one), phase 0..1 (its place in the loop) and flip 0..7 (its mirroring) make each
-       * fire its own; leanX/leanZ: metres the top leans; smoke 0..1; up: another direction to burn in (a flying ball);
+       * fire its own (flip + 8: it hangs on something and narrows to a point below); leanX/leanZ: metres the top leans; smoke 0..1; up: another direction to burn in (a flying ball);
        * age: seconds since it went off (one-shot kinds); glow: strength of the halo; ember: glow under a plume; yaw: turned
        * with the body it burns on. A cell of burning ground ('field'): corners (its four powers), slopeX/slopeZ (the ground's
        * rise per metre) and flip 0..3 (which quarter of the sheet).

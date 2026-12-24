@@ -101,7 +101,7 @@ export function traceSpellSurface(world,a,b,out={point:new THREE.Vector3(),norma
 /** Owns pooled spell visuals. onBurnDamage(enemy, amount) applies timed damage;
  * onImpact(point, direction, radius) receives borrowed world vectors synchronously.
  * Combat drives update/setCharge/updateBall and reset; no extra main-loop wiring. */
-export function createSpellFx(scene,world,{onImpact,onBurnDamage,sound=()=>{}}={}){
+export function createSpellFx(scene,world,{onImpact,onBurnDamage,foes=()=>[],sound=()=>{}}={}){
   const group=new THREE.Group();group.name='Funken effects';scene.add(group);
   const ember=pixelMaterial('ember',{emissive:1}),shellMaterial=pixelMaterial('ember',{tint:0xff713b,emissive:1});
   const emberMap=pixelTexture('ember'),smokeMap=pixelTexture('stone');
@@ -203,7 +203,8 @@ export function createSpellFx(scene,world,{onImpact,onBurnDamage,sound=()=>{}}={
     }
     attribute.needsUpdate=true;mesh.geometry.computeBoundingSphere();mesh.material.opacity=1;mesh.visible=true;ledger.add(mesh);
   }
-  function impact(point,direction,normal=UP,{enemy=false,object=null}={}){
+  /** `crown`: it went off among the leaves of a tree, so there is no surface to char. */
+  function impact(point,direction,normal=UP,{enemy=false,object=null,crown=false}={}){
     emitDirection.copy(normal).multiplyScalar(.7).addScaledVector(direction,-.2);
     emit(point,emitDirection,'ember',26,true);emit(point,normal,'smoke',6,true,1.4);
     // The fireball going off: a burst of the fluid simulation, pushed away from what it hit.
@@ -211,23 +212,26 @@ export function createSpellFx(scene,world,{onImpact,onBurnDamage,sound=()=>{}}={
     blast.up.copy(UP).addScaledVector(normal,normal.y<-.5?0:.35).normalize();blast.point.copy(point).addScaledVector(normal,blast.voxel*4).addScaledVector(blast.up,-blast.voxel*5.5);
     let flash=flashes.find(f=>f.life<=0);if(!flash)flash=flashes[0];flash.release?.();flash.root.position.copy(point).addScaledVector(normal,.22);flash.life=.13;
     flash.release=world.lights?.follow(flash.root,{color:0xffbd6b,intensity:12,distance:7});
-    if(enemy){emitPoint.set(point.x,world.heightAt(point.x,point.z),point.z);scorch(emitPoint,UP);}
+    if(crown);else if(enemy){emitPoint.set(point.x,world.heightAt(point.x,point.z),point.z);scorch(emitPoint,UP);}
     else scorch(point,normal,object);
-    if(!object&&(enemy||normal.y>.55)){
-      const patch=patches.find(p=>p.life<=0)||patches[0];patch.point.set(point.x,world.heightAt(point.x,point.z)+.04,point.z);patch.life=3.6;patch.emit=0;
+    if(!object&&!crown&&!enemy&&normal.y>.55){
+      const patch=patches.find(p=>p.life<=0)||patches[0];patch.point.set(point.x,world.heightAt(point.x,point.z)+.04,point.z);patch.life=2.4;patch.emit=0;
       patch.phase=Math.random();patch.flip=Math.floor(Math.random()*8);
     }
     sound('fireImpact');onImpact?.(point,direction,2.5);
     // The fire catches in the world (systems/wildfire.js): on the ground, grass and trees; on a wall only what is below it.
-    if(enemy||normal.y>.3||!object)api.onIgnite?.(point,normal,enemy);
+    // A body that is hit burns itself; the ground under it does not.
+    if(!enemy&&(normal.y>.3||!object))api.onIgnite?.(point,normal);
   }
-  function douse(enemy){burns.get(enemy)?.release?.();burns.delete(enemy);}
+  const AFLAME=8; // seconds: as long as the mark "Brennend" stands over a head (systems/elements.js)
+  function douse(enemy){burns.get(enemy)?.release?.();burns.delete(enemy);if(enemy.auras)delete enemy.auras.feuer;}
   function ignite(enemy,damage=12){
-    if(enemy.dead)return;
+    if(enemy.dead||enemy.auras?.nass>0)return;
+    (enemy.auras??={}).feuer=Math.max(enemy.auras.feuer||0,1);
     const previous=burns.get(enemy);
     // Repeated hits refresh duration, without stacking separate damage streams.
-    if(previous){previous.burn=createBurnState(damage);return;}
-    burns.set(enemy,{enemy,burn:createBurnState(damage),emit:0,seed:Math.random(),last:enemy.model.position.clone(),lean:new THREE.Vector3()});
+    if(previous){previous.burn=createBurnState(damage*1.6,AFLAME,1);return;}
+    burns.set(enemy,{enemy,burn:createBurnState(damage*1.6,AFLAME,1),emit:0,seed:Math.random(),last:enemy.model.position.clone(),lean:new THREE.Vector3()});
   }
   /** Fire that wraps a body: one volume in the shape of a man or a beast, turned with it and blown back by its own running. */
   const embers=[],bodyAt=new THREE.Vector3();
@@ -237,7 +241,7 @@ export function createSpellFx(scene,world,{onImpact,onBurnDamage,sound=()=>{}}={
       {phase:seed,flip:seed>.5?1:0,power,rate:1.1,yaw:root.rotation.y,leanX:lean.x,leanZ:lean.z,glow:.9*power});
   }
   function burnBody(state,dt){
-    const {enemy,burn}=state,at=enemy.model.position,power=Math.min(1,.25+burn.elapsed*2.2,(burn.duration-burn.elapsed)*1.6+.3);
+    const {enemy,burn}=state,at=enemy.model.position,left=Math.max((enemy.auras?.feuer||0)*AFLAME,0),power=Math.min(1,.35+burn.elapsed*2.6,left*.5+.3);
     if(dt>0){local.subVectors(state.last,at).multiplyScalar(.2/dt);local.y=0;local.clampLength(0,.8);state.lean.lerp(local,Math.min(1,dt*7));state.last.copy(at);}
     state.release??=world.lights?.follow(enemy.model,{color:0xff8a35,intensity:0,distance:7});
     if(state.release?.light)state.release.light.intensity=7*power*(.85+.15*Math.sin(time*19+state.seed*9));
@@ -282,16 +286,19 @@ export function createSpellFx(scene,world,{onImpact,onBurnDamage,sound=()=>{}}={
       if(p.emit>.3){p.emit%=.3;emitPoint.copy(p.point);emitPoint.x+=(Math.random()-.5)*.65;emitPoint.z+=(Math.random()-.5)*.65;
         emitDirection.set(0,.15,0);emit(emitPoint,emitDirection,'ember',1);emit(emitPoint,UP,'smoke',1);}
     }
+    // Whoever carries the mark burns, whatever lit it (a swirl, a brand, burning ground).
+    for(const enemy of foes())if(!enemy.dead&&!enemy.prey&&enemy.auras?.feuer>.05&&!burns.has(enemy))burns.set(enemy,{enemy,burn:createBurnState(8,AFLAME,1),emit:0,seed:Math.random(),last:enemy.model.position.clone(),lean:new THREE.Vector3()});
     for(const state of burns.values()){
       const enemy=state.enemy;
       if(enemy.dead){smoulder(state);continue;}
       // Wading into water puts a burning man out in a cloud of steam; a burning man sets dry grass alight.
       const wet=world.water?.at(enemy.model.position.x,enemy.model.position.z);
       if(wet&&wet.depth>.35){douse(enemy);api.onSteam?.(enemy.model.position.x,enemy.model.position.z,5);continue;}
-      state.spread=(state.spread||0)+dt;if(state.spread>.7){state.spread=0;api.onIgnite?.(enemy.model.position,UP,false,{power:.3,radius:.9});}
+      state.spread=(state.spread||0)+dt;if(state.spread>2.6){state.spread=0;if(Math.random()<.35)api.onIgnite?.(enemy.model.position,UP,false,{power:.6,radius:0,energy:1});}
       const damage=advanceBurn(state.burn,dt);if(damage>0)onBurnDamage?.(enemy,damage);
       if(enemy.dead){smoulder(state);continue;}
-      if(state.burn.done){douse(enemy);continue;}
+      // The flames last exactly as long as the mark: put out by a reaction, they are gone; fed by another spell, they stay.
+      if(!(enemy.auras?.feuer>0)){douse(enemy);continue;}
       burnBody(state,dt);
       state.emit+=dt;if(state.emit>.2){state.emit%=.2;emitPoint.copy(enemy.model.position);
         emitPoint.x+=(Math.random()-.5)*.55;emitPoint.z+=(Math.random()-.5)*.5;emitPoint.y+=(enemy.kind==='wolf'?.6:1)+Math.random()*.8;
@@ -309,7 +316,7 @@ export function createSpellFx(scene,world,{onImpact,onBurnDamage,sound=()=>{}}={
     embers.length=0;for(const p of patches)p.life=0;for(const enemy of [...burns.keys()])douse(enemy);ledger.reset();
     for(const mesh of decals){mesh.visible=false;mesh.removeFromParent();group.add(mesh);}
   }
-  const api={startBall,updateBall,releaseBall,setCharge,impact,ignite,update,reset,handFlame,onIgnite:null,onSteam:null,
+  const api={startBall,updateBall,releaseBall,setCharge,impact,ignite,update,reset,handFlame,onIgnite:null,treeAt:null,onSteam:null,
     /** Puts out a burning foe (frost, water). */
     douse,burning:enemy=>burns.has(enemy),
     state:()=>({spellParticles:particles.reduce((n,p)=>n+(p.life>0),0),scorches:ledger.items.length,burning:burns.size,smoulders:patches.filter(p=>p.life>0).length}),

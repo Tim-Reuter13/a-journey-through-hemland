@@ -102,15 +102,29 @@ test('extinguish puts out cells and burning trees in reach', () => {
   assert.equal(sim.state().burning, 0);
 });
 
-test('one fireball scorches a few metres of meadow, not the world', () => {
-  const sim = createFireSim({ fuelAt: grass, random: seeded(21), wind: { x: 1, z: 0, speed: 1 } });
-  sim.ignite(0, 0, { power: 1, radius: 2.4 });
-  run(sim, 200);
-  const burnt = burnedCells(sim);
-  assert.ok(burnt.length > 5, `${burnt.length} cells`);
-  assert.ok(burnt.length < 70, `${burnt.length} cells is too many for one spell`);
+test('a fireball burns the spot it hits, burning gas a few metres, neither the world', () => {
+  const ball = createFireSim({ fuelAt: grass, random: seeded(21), wind: { x: 1, z: 0, speed: 1 } });
+  ball.ignite(1.9, 1.9, { power: 1, radius: 0, energy: 1 });
+  run(ball, 60);
+  assert.equal(burnedCells(ball).length, 1, 'even a hit in the corner of a cell burns exactly that one');
+  const gas = createFireSim({ fuelAt: grass, random: seeded(21), wind: { x: 1, z: 0, speed: 1 } });
+  gas.ignite(0, 0, { power: 1, radius: 2.6, energy: 2 });
+  run(gas, 200);
+  const burnt = burnedCells(gas);
+  assert.ok(burnt.length > 5 && burnt.length < 70, `${burnt.length} cells`);
   assert.ok(burnt.every(c => Math.hypot(c.x, c.z) < 16), 'nothing beyond about 16 m');
-  assert.equal(sim.state().burning, 0);
+  assert.equal(gas.state().burning, 0);
+});
+
+test('a tree that is struck burns at once, where it was struck, and does not light its neighbours', () => {
+  const canopies = [0, 5].map(x => ({ x, z: 0, top: 10, bottom: 3, radius: 2.5, kind: 'broadleaf' }));
+  const sim = createFireSim({ fuelAt: grass, canopiesNear: (x, z, r) => canopies.filter(c => Math.hypot(c.x - x, c.z - z) < r + c.radius), random: seeded(3) });
+  const tree = sim.strikeTree(canopies[0], 6, 1, { x: 2, y: 6, z: 0 });
+  assert.equal(tree.state, 1); assert.ok(tree.progress > .1 && Math.abs(tree.o1 - .6) < 1e-9);
+  run(sim, 40);
+  assert.equal(tree.progress, 1, 'the whole tree is on fire within 40 s');
+  run(sim, 300);
+  assert.equal(tree.state, 3); assert.equal([...sim.trees.values()].filter(t => t.state > 0).length, 1);
 });
 
 test('a chain of trees stops after a few: one spell does not burn the forest', () => {

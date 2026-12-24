@@ -221,10 +221,11 @@ function groundMaterial() {
       {
         vec4 bg = burnGround(vSpriteWorld);
         if (bg.r > .02) {
-          float n = burnHash(floor(vSpriteWorld.xz * 3.));
-          if (bg.r > .3 + n * .45) discard;
-          diffuseColor.rgb *= 1. - smoothstep(.04, .26, bg.r) * .88;
-          gBurnEmit += vec3(1., .4, .08) * bg.g * step(.55, n) * (.6 + .4 * sin(uBurnTime * 13. + n * 50.));
+          // Grass turns to straw, then to coal, and burns down to a few black stubs; the tips glow while it does.
+          float n = burnHash(floor(vSpriteWorld.xz * 3.)), up = floor(vMapUv.y * 16.) / 16., stub = 1.05 - bg.r * (.85 + n * .3), g = dot(diffuseColor.rgb, vec3(.333));
+          if (up > stub || (bg.r > .5 && n > .45)) discard;
+          diffuseColor.rgb = bg.r > .3 + n * .2 ? burnCoal(clamp(g * 1.6, 0., .7)) : mix(diffuseColor.rgb, vec3(.34, .21, .07) * (.5 + g * 1.4), min(1., bg.r * 6.));
+          if (up > stub - .1 && n > .3) gBurnEmit += vec3(1.1, .38, .06) * step(.4, bg.g);
         }
       }`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += gBurnEmit;');

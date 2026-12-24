@@ -820,7 +820,7 @@ const combat=createCombat({scene,camera,player,enemies,world,prey,ai,onHit:damag
   activeSpell:()=>player.spells.active,spellCost:id=>spellCost(id,{skill:player.skills.magic||0,perks:player.perks}),
   onCast:(id,ok)=>{if(ok)practice('magic',spellCost(id)/5);updateHUD();},
   magic:{
-    wildfire:{extinguish:(x,z,r)=>wildfire.extinguish(x,z,r),steam:(x,z,n)=>wildfire.steam(x,z,n),ignite:(p,o)=>wildfire.ignite(p,o),heatAt:(x,z)=>wildfire.heatAt(x,z)},
+    wildfire:{treeAt:p=>wildfire.treeAt(p),extinguish:(x,z,r)=>wildfire.extinguish(x,z,r),steam:(x,z,n)=>wildfire.steam(x,z,n),ignite:(p,o)=>wildfire.ignite(p,o),heatAt:(x,z)=>wildfire.heatAt(x,z)},
     shove:(point,direction,radius,scale=1)=>{
       const go=(body,mass)=>{const p=body.translation(),d=Math.hypot(p.x-point.x,p.y-point.y,p.z-point.z);if(d>=radius)return;
         const force=Math.min(mass,30)*4.5*scale*(1-d/radius);body.applyImpulse({x:direction.x*force,y:Math.max(.35,direction.y)*force,z:direction.z*force},true);};
@@ -2308,7 +2308,13 @@ function animate(now) {
 combat.effects.setPlayer({ get model() { return playerModel; }, get hp() { return player.hp; }, get maxHp() { return player.maxHp; }, aim: 1.5 });
 // Wildfire (systems/wildfire.js): spells, brands and burning men set grass and trees alight; water puts them out.
 const wildfire = createWildfire({ scene, world, sound: kind => combat.effects.sound(kind) });
-combat.spellFx.onIgnite = (point, normal, enemy, opts) => { if (world.water?.at(point.x, point.z)) { wildfire.steam(point.x, point.z, 4); return; } wildfire.ignite(point, opts || { power: 1, radius: 2.2 }); };
+combat.spellFx.treeAt = p => wildfire.treeAt(p);
+combat.spellFx.onIgnite = (point, normal, enemy, opts) => {
+  if (world.water?.at(point.x, point.z)) { wildfire.steam(point.x, point.z, 4); return; }
+  // A fireball burns the spot it hits, or the tree it flies into; only gas and storms light whole meadows.
+  const tree = opts ? null : wildfire.treeAt(point); if (tree) { wildfire.strikeTree(tree, point); return; }
+  wildfire.ignite(point, opts || { power: 1, radius: 0, energy: 1 });
+};
 combat.spellFx.onSteam = (x, z, n) => wildfire.steam(x, z, n);
 let fireTick = 0, fireWarned = 0;
 const bloodScreen = createBloodScreen();   // blood on the lens when the wanderer is hurt
