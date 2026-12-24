@@ -4,6 +4,7 @@ import { setGround, getGround, setTree, recentre, flushBurnMap, resetBurnMap, bu
 import { canopiesNear } from '../world/trees.js';
 import { biomeWeights, WATER_LEVEL } from '../world/hemland.js';
 import { FLAME_RAMP } from './spellFx.js';
+import { NO_FLAMES } from '../world/flame/volumes.js';
 import { createHeightCache } from '../world/heightCache.js';
 
 // HUMANITY WILDFIRE — fire that behaves like fire.
@@ -11,11 +12,11 @@ import { createHeightCache } from '../world/heightCache.js';
 //    never over water, barely through snow; trees climb from the foot to the crown, throw brands that start
 //    new fires downwind, smoulder and stay black. Fire needs no scripts: a fireball, an ember, a burning
 //    man in dry grass are all the same thing — a cell that catches.
-//  • The look is pixel blocks like the rest of the game: flames hug the ground and lean uphill and
-//    downwind, trees burn along the trunk and through the crown, thick smoke climbs and drifts, embers
-//    carry, big fires spin a fire whirl, lakes hiss steam, snow melts to bare earth, burnt ground chars.
+//  • The look is the baked fluid fire of world/flame, in voxels like the rest of the game: flames hug the ground and
+//    lean uphill and downwind, trees burn along the trunk and through the crown, thick smoke climbs and drifts,
+//    embers carry, big fires spin a fire whirl, lakes hiss steam, snow melts to bare earth, burnt ground chars.
 //  • burnMap.js keeps what burnt, and the terrain, tree and grass shaders draw it, so nothing is replaced.
-const FLAMES = 900, EMBERS = 240, SMOKE = 300, ASH = 140, STEAM = 80, NEAR = 52;
+const EMBERS = 240, SMOKE = 300, ASH = 140, STEAM = 80, NEAR = 52;
 const ramp = FLAME_RAMP.map(([at, hex]) => [at, new THREE.Color(hex)]);
 const _c = new THREE.Color(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler(), _p = new THREE.Vector3();
 function rampColor(k) {
@@ -36,7 +37,7 @@ function pool(parent, count, material, name) {
 
 export function createWildfire({ scene, world, sound = () => {} }) {
   const root = new THREE.Group(); root.name = 'Wildfire'; scene.add(root);
-  const flames = pool(root, FLAMES, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'Wildfire flames');
+  const fire = (world.flames ?? NO_FLAMES).channel();
   const embers = pool(root, EMBERS, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }), 'Wildfire embers');
   // Lambert alone turns grey smoke sky-blue; a warm emissive floor keeps it sooty by day and still dark at night.
   const smoke = pool(root, SMOKE, new THREE.MeshLambertMaterial({ color: 0x1e1b19, emissive: 0x1a1512, emissiveIntensity: .8, transparent: true, opacity: .5, depthWrite: false }), 'Wildfire smoke');
@@ -105,13 +106,6 @@ export function createWildfire({ scene, world, sound = () => {} }) {
   const sim = createFireSim({ fuelAt, canopiesNear, heightAt: (x, z) => groundY(x, z), wind, onCell, onTree, onBrand: () => {}, onSteam });
 
   // ── Emission.
-  const slope = new THREE.Vector3();
-  function emitFlame(x, y, z, size, rise, lean, life = .45) {
-    const b = flames.take(); if (!b) return;
-    b.p.set(x, y, z); b.duration = b.life = life * (.7 + Math.random() * .6);
-    b.v.set((Math.random() - .5) * .35 + wind.x * .22 * wind.speed + lean.x, rise * (.8 + Math.random() * .5), (Math.random() - .5) * .35 + wind.z * .22 * wind.speed + lean.z);
-    b.size = size * (.7 + Math.random() * .6); b.swirl = Math.random() * 6.3; b.spin = (Math.random() - .5) * 4;
-  }
   function emitSmoke(x, y, z, size, rise, life = 3.5) {
     const b = smoke.take(); if (!b) return;
     b.p.set(x, y, z); b.duration = b.life = life * (.8 + Math.random() * .5);
@@ -146,34 +140,63 @@ export function createWildfire({ scene, world, sound = () => {} }) {
     whirl.x += wind.x * .9 * dt; whirl.z += wind.z * .9 * dt;
     if (whirl.life <= 0 || Math.hypot(whirl.x - camera.position.x, whirl.z - camera.position.z) > 120) { whirl = null; return; }
     const y0 = groundY(whirl.x, whirl.z), grow = Math.min(1, whirl.life / 2, (18 - Math.min(18, whirl.life)) / 3 + .4);
-    for (let n = acc(whirl, 'f', 60 * grow, dt); n > 0; n--) {
-      const b = flames.take(); if (!b) break;
-      const h = Math.random() * 7 * grow, r = .35 + h * .22;
-      b.orbit = { x: whirl.x, z: whirl.z, a: Math.random() * 6.28, r, w: 7 - h * .4 };
-      b.p.set(whirl.x + Math.cos(b.orbit.a) * r, y0 + h * .3, whirl.z + Math.sin(b.orbit.a) * r);
-      b.duration = b.life = .8 + Math.random() * .6; b.v.set(0, 3.2 + Math.random() * 2, 0); b.size = .22 + Math.random() * .25; b.swirl = 0; b.spin = 0;
-    }
+    // One tall fire that turns on its own axis, with a second one leaning round it.
+    const reach = .9 + .5 * Math.sin(whirl.angle * .37), spin = Math.floor(whirl.angle / 1.1) % 8;
+    fire.put('pyre', whirl.x, y0, whirl.z, .2, { power: grow, flip: spin, rate: 1.9, leanX: Math.cos(whirl.angle) * reach, leanZ: Math.sin(whirl.angle) * reach, glow: grow });
+    fire.put('pyre', whirl.x + Math.cos(whirl.angle * 1.3) * .5, y0, whirl.z + Math.sin(whirl.angle * 1.3) * .5, .13, { power: grow, phase: .5, flip: (spin + 3) % 8, rate: 1.7, leanX: -Math.sin(whirl.angle) * 1.4, leanZ: Math.cos(whirl.angle) * 1.4 });
+    fire.put('plume', whirl.x + wind.x, y0 + 4 * grow, whirl.z + wind.z, .26, { smoke: grow, leanX: wind.x * 3 * wind.speed, leanZ: wind.z * 3 * wind.speed, ember: .6 });
     for (let n = acc(whirl, 'e', 20 * grow, dt); n > 0; n--) emitEmber(whirl.x + (Math.random() - .5), y0 + 1 + Math.random() * 4, whirl.z + (Math.random() - .5), 4);
   }
 
+  // Burning ground is one sheet of fire (world/flame, kind 'field'): each cell shows its part, and what burns at a corner is
+  // shared by the four cells that meet there, so the fire runs on from cell to cell without a seam and thins out at its rim.
+  const field = new Map(), corner = new Map(), cellKey = (x, z) => (x + 32768) * 65536 + z + 32768;
+  const strengthOf = c => Math.min(1, c.t / 1.2) * (c.t > c.dur - 1.5 ? Math.max(0, (c.dur - c.t) / 1.5) : 1) * (c.kind === 'litter' ? 1.05 : c.kind === 'snow' ? .4 : .92);
+  const rough = (x, z) => { const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return h - Math.floor(h); };
+  function cornerPower(x, z) {
+    const k = cellKey(x, z); let v = corner.get(k);
+    if (v === undefined) {
+      const sum = (field.get(cellKey(x - 1, z - 1)) || 0) + (field.get(cellKey(x, z - 1)) || 0) + (field.get(cellKey(x - 1, z)) || 0) + (field.get(cellKey(x, z)) || 0);
+      // It breathes: some spots flare up while others sink, slowly and never the same.
+      const own = rough(x, z), breath = .84 + .16 * Math.sin(time * (.9 + own * 1.4) + own * 40);
+      v = Math.min(1.15, sum * .5) * (.72 + own * .42) * breath; corner.set(k, v);
+    }
+    return v;
+  }
+  const _corners = [0, 0, 0, 0], cornerHeights = new Map();
+  const cornerY = (x, z) => { const k = cellKey(x, z); let h = cornerHeights.get(k); if (h === undefined) { if (cornerHeights.size > 4000) cornerHeights.clear(); cornerHeights.set(k, h = groundY(x * CELL, z * CELL)); } return h; };
+  function burnGround(cam) {
+    field.clear(); corner.clear();
+    for (const c of sim.active) { const f = strengthOf(c); if (f > .02) field.set(cellKey(c.cx, c.cz), f); }
+    const seen = new Set(), blowX = wind.x * wind.speed * .5, blowZ = wind.z * wind.speed * .5;
+    for (const c of sim.active) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const cx = c.cx + dx, cz = c.cz + dz, k = cellKey(cx, cz); if (seen.has(k)) continue; seen.add(k);
+      _corners[0] = cornerPower(cx, cz); _corners[1] = cornerPower(cx + 1, cz); _corners[2] = cornerPower(cx, cz + 1); _corners[3] = cornerPower(cx + 1, cz + 1);
+      const most = Math.max(..._corners); if (most < .12) continue;
+      const a = cornerY(cx, cz), b = cornerY(cx + 1, cz), d = cornerY(cx, cz + 1), e = cornerY(cx + 1, cz + 1);
+      fire.put('field', (cx + .5) * CELL, (a + b + d + e) / 4 - .05, (cz + .5) * CELL, CELL / 24, { power: most, corners: _corners, flip: (cx & 1) + (cz & 1) * 2, slopeX: (b + e - a - d) / (2 * CELL), slopeZ: (d + e - a - b) / (2 * CELL), leanX: blowX, leanZ: blowZ, smoke: .8, glow: .13 * most });
+    }
+  }
+  const branchesOf = t => t.branches ??= Array.from({ length: Math.min(16, Math.round(6 + t.height * .9)) }, (_, i) => {
+    const h = (i + .15 + Math.random() * .6) / Math.min(16, Math.round(6 + t.height * .9)), crown = h > .36, a = i * 2.4 + Math.random(), r = crown ? t.radius * (.35 + Math.random() * .4) * (1 - ((h - .38) / .62) ** 2 * .55) : .16;
+    return { h, crown, x: t.x + Math.cos(a) * r, y: t.base + h * t.height - (crown ? .35 : .1), z: t.z + Math.sin(a) * r, phase: Math.random(), flip: Math.floor(Math.random() * 8), rate: .95 + Math.random() * .25, kind: crown ? 'pyre' : 'blaze', voxel: crown ? .075 + Math.min(.03, t.radius * .008) * (.5 + Math.random() * .5) : .055 };
+  });
+
   function emitFire(dt, camera) {
-    const cam = camera.position, occ = flames.live / FLAMES, scale = Math.max(.15, 1 - occ * 1.1);
+    const cam = camera.position, blowX = wind.x * wind.speed, blowZ = wind.z * wind.speed;
+    let plumes = 0;
+    burnGround(cam);
     for (const c of sim.active) {
       const d2 = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2, near = d2 < NEAR * NEAR;
       const f = Math.min(1, c.t / 1.2) * (c.t > c.dur - 1.5 ? Math.max(0, (c.dur - c.t) / 1.5) : 1);
       if (!near) {
-        // Far fires are only seen as plumes.
-        for (let n = acc(c, 's', (c.kind === 'snow' ? 0 : .35) * f, dt); n > 0; n--) emitSmoke(c.x + (Math.random() - .5) * 2, groundY(c.x, c.z) + 1, c.z + (Math.random() - .5) * 2, 1.4 + Math.random(), 1.4, 6);
+        if (c.kind !== 'snow' && (c.cx * 3 + c.cz) % 4 === 0 && plumes < 24) { plumes++; const own = rough(c.cx, c.cz); fire.put('plume', c.x + blowX, groundY(c.x, c.z) + 1.1, c.z + blowZ, .22, { phase: own, flip: Math.floor(own * 97) % 8, rate: .7, smoke: f, leanX: blowX * 4, leanZ: blowZ * 4, ember: .5 }); }
         continue;
       }
       const tall = c.kind === 'litter' ? 1.2 : c.kind === 'snow' ? .35 : 1;
-      // Flames lean uphill (heat rises along the slope), like the fire does. Read once per cell.
-      const lean = c.lean ??= { x: (groundY(c.x - 1, c.z) - groundY(c.x + 1, c.z)) * -.45, z: (groundY(c.x, c.z - 1) - groundY(c.x, c.z + 1)) * -.45 };
-      for (let n = acc(c, 'f', 18 * f * scale * (c.kind === 'snow' ? .5 : 1), dt); n > 0; n--) {
-        const x = c.x + (Math.random() - .5) * CELL, z = c.z + (Math.random() - .5) * CELL;
-        emitFlame(x, groundY(x, z) + .04, z, .2 + .08 * tall, (1 + Math.random() * .9) * tall * (.5 + f * .5), lean, .55);
-      }
-      for (let n = acc(c, 's', (c.kind === 'snow' ? 0 : .55) * f, dt); n > 0; n--) emitSmoke(c.x + (Math.random() - .5) * 1.6, groundY(c.x, c.z) + .9 * tall, c.z + (Math.random() - .5) * 1.6, .38 + Math.random() * .3, .9, 3.2);
+      // Every few cells a real column of smoke stands over the flames.
+      if (c.kind !== 'snow' && (c.cx * 3 + c.cz) % 5 === 0 && plumes < 10) { plumes++; const own = rough(c.cx, c.cz); fire.put('plume', c.x + blowX * .4, groundY(c.x, c.z) + .7 * tall, c.z + blowZ * .4, .13, { phase: own, flip: Math.floor(own * 97) % 8, smoke: .8 * f, leanX: blowX * 2.2, leanZ: blowZ * 2.2, ember: .7 }); }
+      for (let n = acc(c, 's', (c.kind === 'snow' ? 0 : .55) * f, dt); n > 0; n--) emitSmoke(c.x + (Math.random() - .5) * 1.6, groundY(c.x, c.z) + 1.1 * tall, c.z + (Math.random() - .5) * 1.6, .07 + Math.random() * .09, 1.1, 3.2);
       for (let n = acc(c, 'e', .5 * f, dt); n > 0; n--) emitEmber(c.x + (Math.random() - .5) * CELL, groundY(c.x, c.z) + .5, c.z + (Math.random() - .5) * CELL, 1.6);
       if (c.kind === 'snow') for (let n = acc(c, 'w', 1.4 * f, dt); n > 0; n--) onSteam(c.x, c.z, 1);
     }
@@ -182,7 +205,7 @@ export function createWildfire({ scene, world, sound = () => {} }) {
       if (t.state === 3) {
         // A burnt tree gives off a last thin smoke for half a minute, then stands cold.
         t.cool = (t.cool || 0) + dt;
-        if (t.cool < 30 && Math.random() < dt * .6 && (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2 < 45 * 45) emitSmoke(t.x, t.base + t.height * .6, t.z, .6, .7, 3);
+        if (t.cool < 30 && Math.random() < dt * .6 && (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2 < 45 * 45) emitSmoke(t.x, t.base + t.height * .6, t.z, .2, .7, 3);
         continue;
       }
       const d2 = (t.x - cam.x) ** 2 + (t.z - cam.z) ** 2, near = d2 < NEAR * NEAR;
@@ -192,16 +215,15 @@ export function createWildfire({ scene, world, sound = () => {} }) {
       const activity = t.state === 1 ? (t.progress < 1 ? 1 : Math.max(.15, 1 - t.age * .9)) : .12 * (1 - t.age);
       const top = Math.min(1, Math.max(t.o1 + w1, w2 ? t.o2 + w2 : 0));
       // The plume: a column of dark smoke over the burning part of the crown, seen from afar.
-      for (let n = acc(t, 's', (near ? 3 : 1.2) * activity, dt); n > 0; n--) emitSmoke(t.x + (Math.random() - .5) * t.radius, t.base + top * t.height + .4, t.z + (Math.random() - .5) * t.radius, .35 + Math.random() * .45, 1.8 + Math.random(), 6.5);
+      for (let n = acc(t, 's', (near ? 3 : 1.2) * activity, dt); n > 0; n--) emitSmoke(t.x + (Math.random() - .5) * t.radius, t.base + top * t.height + .4, t.z + (Math.random() - .5) * t.radius, .1 + Math.random() * .16, 1.8 + Math.random(), 6.5);
       if (!near) continue;
-      for (let n = acc(t, 'f', (9 + t.height * 2.2) * Math.min(1.8, t.radius / 2.2) * activity * scale, dt); n > 0; n--) {
-        // Flames sit along the moving front of an ignition point (above and below it), not over the whole tree.
-        const second = w2 > 0 && Math.random() < .45, o = second ? t.o2 : t.o1, w = second ? w2 : w1;
-        const yf = Math.min(1, Math.max(0, o + (Math.random() < .5 ? -1 : 1) * w * (.5 + Math.random() * .5))), y = yf * t.height;
-        const crown = yf > .38, r = crown ? t.radius * Math.sqrt(Math.random()) * (1 - ((yf - .38) / .62) ** 2 * .55) : .22;
-        const a = Math.random() * 6.28;
-        emitFlame(t.x + Math.cos(a) * r, t.base + y, t.z + Math.sin(a) * r, crown ? .2 : .14, (1.1 + Math.random() * 1.3) * (crown ? 1.25 : 1), { x: 0, z: 0 }, crown ? .55 : .4);
+      // Each branch burns while the front of an ignition point passes it, not the whole tree at once.
+      for (const b of branchesOf(t)) {
+        const d = Math.min(Math.abs(b.h - t.o1) - w1, w2 > 0 ? Math.abs(b.h - t.o2) - w2 : 9);
+        const power = Math.max(0, Math.min(1, .15 - d * 3.5)) * Math.min(1, activity * 1.1);
+        if (power > .06) fire.put(b.kind, b.x, b.y, b.z, b.voxel, { power, phase: b.phase, flip: b.flip, rate: b.rate, leanX: blowX * (b.crown ? .7 : .25), leanZ: blowZ * (b.crown ? .7 : .25), glow: .4 * power });
       }
+      fire.put('plume', t.x + blowX * .6, t.base + top * t.height * .92, t.z + blowZ * .6, .11 + t.radius * .03, { phase: t.seed, flip: Math.floor(t.seed * 8), smoke: Math.min(1, activity + .15), leanX: blowX * 3.4, leanZ: blowZ * 3.4, ember: .8 * activity });
       for (let n = acc(t, 'e', 5 * activity, dt); n > 0; n--) emitEmber(t.x + (Math.random() - .5) * t.radius * 1.6, t.base + Math.random() * top * t.height, t.z + (Math.random() - .5) * t.radius * 1.6, 3);
       for (let n = acc(t, 'a', 3 * activity * (t.age + .3), dt); n > 0; n--) emitAsh(t.x + (Math.random() - .5) * t.radius * 2, t.base + t.height * (.4 + Math.random() * .6), t.z + (Math.random() - .5) * t.radius * 2);
     }
@@ -229,14 +251,6 @@ export function createWildfire({ scene, world, sound = () => {} }) {
   }
   function updateParticles(dt) {
     const gust = [wind.x * wind.speed, wind.z * wind.speed];
-    updatePool(flames, dt, (b, i, k) => {
-      if (b.orbit) { b.orbit.a += b.orbit.w * dt; b.orbit.r *= 1 + dt * .35; b.p.x = b.orbit.x + Math.cos(b.orbit.a) * b.orbit.r; b.p.z = b.orbit.z + Math.sin(b.orbit.a) * b.orbit.r; b.p.y += b.v.y * dt; }
-      else { b.swirl += dt * 9; b.v.y += dt * .9; b.v.x += Math.cos(b.swirl) * dt * .3 + gust[0] * dt * .25; b.v.z += Math.sin(b.swirl) * dt * .3 + gust[1] * dt * .25; b.p.addScaledVector(b.v, dt); }
-      // Flames are upright tongues of blocks, thin and tall, burning down from yellow to deep red.
-      const grow = k > .72 ? .6 + (1 - k) * 1.45 : Math.max(.18, k * 1.4), sz = b.size * grow;
-      flames.mesh.setMatrixAt(i, _m.compose(b.p, _q.setFromEuler(_e.set(0, b.swirl * .5, 0)), _s.set(sz * .85, sz * (1.05 + (1 - k) * .55), sz * .85)));
-      flames.mesh.setColorAt(i, rampColor(Math.pow(k, 1.8)).multiplyScalar(.58 * Math.min(1, k * 2.6)));
-    });
     updatePool(embers, dt, (b, i, k) => {
       b.swirl += dt * 6; b.v.x += Math.cos(b.swirl) * dt * 1.1 + gust[0] * dt * .6; b.v.z += Math.sin(b.swirl) * dt * 1.1 + gust[1] * dt * .6; b.v.y -= dt * (b.brand ? 3.2 : .5);
       b.p.addScaledVector(b.v, dt);
@@ -281,7 +295,7 @@ export function createWildfire({ scene, world, sound = () => {} }) {
   }
 
   // ── Light and sound: the three nearest blazes light their surroundings; a roar and crackling by how much burns nearby.
-  const anchors = Array.from({ length: 3 }, () => { const o = new THREE.Object3D(); o.position.set(0, -2000, 0); root.add(o); world.lights?.follow(o, { color: 0xff7a2a, intensity: 3.4, distance: 15 }); return o; });
+  const anchors = Array.from({ length: 3 }, () => { const o = new THREE.Object3D(); o.position.set(0, -2000, 0); root.add(o); o.userData = { release: world.lights?.follow(o, { color: 0xff7a2a, intensity: 3.4, distance: 15 }) }; return o; });
   function updateLights(camera) {
     const cam = camera.position, spots = [];
     for (const t of sim.trees.values()) if (t.state === 1) spots.push({ d: Math.hypot(t.x - cam.x, t.z - cam.z), x: t.x, y: t.base + t.height * .55, z: t.z });
@@ -290,7 +304,13 @@ export function createWildfire({ scene, world, sound = () => {} }) {
     // Spread the lights: skip spots within 8 m of one already chosen.
     const chosen = [];
     for (const s of spots) { if (chosen.length >= 3) break; if (chosen.every(o => Math.hypot(o.x - s.x, o.z - s.z) > 8)) chosen.push(s); }
-    anchors.forEach((a, i) => { const s = chosen[i]; if (s) a.position.set(s.x, s.y, s.z); else a.position.set(0, -2000, 0); });
+    anchors.forEach((a, i) => {
+      const s = chosen[i], light = a.userData.release?.light; if (!s) { a.position.set(0, -2000, 0); return; }
+      // The more burns round a light, the farther it reaches.
+      const mass = spots.reduce((n, o) => n + (Math.hypot(o.x - s.x, o.z - s.z) < 7 ? 1 : 0), 0);
+      a.position.set(s.x, s.y + Math.min(1.6, mass * .12), s.z);
+      if (light) { light.userData.base = 5 + Math.min(26, mass * 2.4); light.distance = 13 + Math.min(17, mass * 1.6); }
+    });
   }
   function updateSound(dt, camera) {
     try {
@@ -320,17 +340,19 @@ export function createWildfire({ scene, world, sound = () => {} }) {
     const a = .35 + Math.sin(time * .05) * .6 + Math.sin(time * .021) * .3;
     wind.x = Math.cos(a); wind.z = Math.sin(a) * .6; wind.speed = .55 + Math.sin(time * .11) * .25 + Math.sin(time * .37) * .1;
     recentre(camera.position.x, camera.position.z);
-    sim.step(dt);
+    sim.step(dt); fire.begin();
     emitFire(dt, camera);
     updateWhirl(dt, camera);
     updateParticles(dt);
     sinceLights += dt; if (sinceLights > .4) { sinceLights = 0; updateLights(camera); }
     burnWrite += dt; if (burnWrite > .18) { burnWrite = 0; flushBurnMap(); }
+    // Firelight never stands still.
+    anchors.forEach((a, i) => { const light = a.userData.release?.light; if (light?.userData.base) light.intensity = light.userData.base * (.86 + .1 * Math.sin(time * 9.1 + i * 2) + .08 * Math.sin(time * 21.7 + i * 5)); });
     updateSound(dt, camera);
   }
   function reset() {
-    sim.reset(); resetBurnMap(); afterglow.length = 0; whirl = null;
-    for (const P of [flames, embers, smoke, ash, steam]) { for (const b of P.items) b.life = 0; for (let i = 0; i < P.items.length; i++) P.mesh.setMatrixAt(i, P.hidden); P.mesh.instanceMatrix.needsUpdate = true; }
+    fire.begin(); sim.reset(); resetBurnMap(); afterglow.length = 0; whirl = null;
+    for (const P of [embers, smoke, ash, steam]) { for (const b of P.items) b.life = 0; for (let i = 0; i < P.items.length; i++) P.mesh.setMatrixAt(i, P.hidden); P.mesh.instanceMatrix.needsUpdate = true; }
     anchors.forEach(a => a.position.set(0, -2000, 0));
   }
   return {
@@ -339,6 +361,6 @@ export function createWildfire({ scene, world, sound = () => {} }) {
     ignite: (point, opts) => sim.ignite(point.x, point.z, opts),
     extinguish: (x, z, r) => { const n = sim.extinguish(x, z, r); if (n) sound('slosh'); return n; },
     heatAt: (x, z) => sim.heatAt(x, z), steam: onSteam, treesNear: (x, z, r) => canopiesNear(x, z, r),
-    state: () => ({ ...sim.state(), flames: flames.live, smoke: smoke.live, embers: embers.live, whirl: !!whirl, burnMap: burnState(), wind: { ...wind } }),
+    state: () => ({ ...sim.state(), flames: fire.count, smoke: smoke.live, embers: embers.live, whirl: !!whirl, burnMap: burnState(), wind: { ...wind } }),
   };
 }

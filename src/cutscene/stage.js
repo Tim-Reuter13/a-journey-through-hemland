@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createFlameVolumes } from '../world/flame/volumes.js';
 import { placeTree } from '../world/trees.js';
 import { propClone, placePlant } from '../world/props.js';
 
@@ -117,8 +118,8 @@ function prop(group, name, x, z, ry, s = 1) {
   return p;
 }
 
-// Pixel flames: emissive boxes that rise and shrink on a loop; their light flickers with them.
-function campfire(group) {
+// The game's own voxel fire (world/flame), played by the film's clock; its light flickers with it.
+function campfire(group, scene) {
   const fire = new THREE.Group(); fire.position.copy(FIRE); group.add(fire);
   const wood = new THREE.MeshLambertMaterial({ color: 0x2a1a10 }), ash = new THREE.MeshLambertMaterial({ color: 0x1b1916 });
   for (let i = 0; i < 5; i++) {
@@ -129,26 +130,19 @@ function campfire(group) {
     const a = i / 9 * Math.PI * 2, stone = new THREE.Mesh(new THREE.BoxGeometry(.28, .2, .28), ash);
     stone.position.set(Math.cos(a) * .72, .08, Math.sin(a) * .72); stone.rotation.y = a * 1.7; stone.receiveShadow = true; fire.add(stone);
   }
-  const hot = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, .78, .38).multiplyScalar(2.2), fog: false }),
-    warm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, .42, .1).multiplyScalar(1.8), fog: false });
-  const random = rng(3), flames = [];
-  for (let i = 0; i < 12; i++) {
-    const s = .1 + random() * .15, m = new THREE.Mesh(new THREE.BoxGeometry(s, s * 1.6, s), i < 4 ? hot : warm);
-    m.userData.flame = { s, x: (random() - .5) * .38, z: (random() - .5) * .38, period: .45 + random() * .5, phase: random() };
-    fire.add(m); flames.push(m);
-  }
+  const flames = createFlameVolumes(scene, { capacity: 4 }), burning = flames.channel();
   const light = new THREE.PointLight(0xff8a3d, 40, 18, 1.6); light.position.set(0, .8, 0); light.castShadow = true;
   light.shadow.mapSize.set(512, 512); light.shadow.bias = -.002; fire.add(light);
   let level = 1;
   return {
     light, flames,
     setLevel(v) { level = v; },
-    update(t) {
-      for (const m of flames) {
-        const f = m.userData.flame, ph = ((t / f.period + f.phase) % 1), k = (1 - ph) * level;
-        m.position.set(f.x + Math.sin(t * 7 + f.phase * 20) * .04, .22 + ph * (.5 + f.s) * level, f.z + Math.cos(t * 6 + f.phase * 13) * .04);
-        m.scale.setScalar(Math.max(.001, k)); m.rotation.y = f.phase * 6 + t;
-      }
+    update(t, camera) {
+      burning.begin();
+      burning.put('pyre', FIRE.x, FIRE.y + .08, FIRE.z, .044, { power: level, leanX: .1 + Math.sin(t * .8) * .06, leanZ: Math.cos(t * .6) * .06, glow: 1 });
+      burning.put('blaze', FIRE.x + .16, FIRE.y + .06, FIRE.z - .1, .032, { power: level, phase: .4, flip: 3, rate: 1.1 });
+      burning.put('plume', FIRE.x + .1, FIRE.y + .9, FIRE.z, .075, { smoke: .5 * level, leanX: 1.1, leanZ: .3, ember: .6 });
+      flames.seek(t); flames.commit(camera, 0);
       light.intensity = (34 + 12 * Math.sin(t * 13.1) * Math.sin(t * 7.3 + 1) + 5 * Math.sin(t * 23.7)) * level;
     },
   };
@@ -199,7 +193,7 @@ export function buildStage(base) {
   prop(group, 'burned_hut', -24, -13, .35);
   prop(group, 'woodpile', 1.5, 3.9, .3);
   prop(group, 'sacks', 2.4, 2.3, -1.9);
-  const fire = campfire(group);
+  const fire = campfire(group, scene);
   const fog = mist(group);
   const sun = new THREE.DirectionalLight(0xffb070, 3.4);
   sun.position.copy(SUN_DIR).multiplyScalar(60); sun.target.position.set(0, 0, 0);
@@ -210,5 +204,6 @@ export function buildStage(base) {
   const sky = new THREE.HemisphereLight(0xb4c0cf, 0x5b4a39, 1.55); scene.add(sky);
   // cool bounce from the east, so faces turned from the sun are dark but never black
   const fill = new THREE.DirectionalLight(0x8ea2bf, .7); fill.position.set(40, 30, 25); scene.add(fill);
+  fire.flames.light(sky, sun);
   return { scene, group, fire, fog, sun, sky, circle };
 }

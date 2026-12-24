@@ -538,7 +538,7 @@ function leaveCave({ teleport = true, at = null } = {}) {
   const cave = inCave; if (!cave) return;
   saveCaveState(cave);
   goblins.despawn(g => g.cave === cave.id);
-  inCave = null; delete game.flags.in_cave;
+  inCave = null; delete game.flags.in_cave; cave.douse();
   world.setUnderground(0); caveLamp?.(); caveLamp = null;
   if (teleport) {
     fade.style.opacity = '1';
@@ -2291,6 +2291,7 @@ function animate(now) {
   firstPerson.setPack(access.fpPose());
   if(hands){firstPerson.update(dt,player,camera,combat.action,combat.guarding,bowView,handLight(dt),combat.melee.bladeOf('player',simAlpha));const slosh=firstPerson.sloshCue();if(slosh>.25&&elapsed-lastSlosh>.18){lastSlosh=elapsed;combat.effects.sound('slosh');}}
   aimZoom();
+  world.flames.light(world.ambient, world.sun, world.sun.target.position); world.flames.commit(camera, visualDt);
   // Behind a full-screen menu the world stands still: the last frame stays on screen and the GPU rests.
   if (!['skills', 'lockpick', 'pickpocket', 'spellbook'].includes(game.modal)) graphics.render(scene,camera,hands?firstPerson.render:null); profile.mark('render');
   graphics.update(rawDt);
@@ -2339,9 +2340,9 @@ function fireHazards() {
     if (performance.now() - fireWarned > 6000) { fireWarned = performance.now(); toast('DU STEHST IN FLAMMEN!', 1400); }
   }
 }
-combat.effects.warm(true); combat.spellFx.warm(true); combat.spellcraft.warm(true);
+world.flames.warm(true); combat.effects.warm(true); combat.spellFx.warm(true); combat.spellcraft.warm(true);
 graphics.compile(scene, camera);
-combat.effects.warm(false); combat.spellFx.warm(false); combat.spellcraft.warm(false);
+world.flames.warm(false); combat.effects.warm(false); combat.spellFx.warm(false); combat.spellcraft.warm(false);
 nextFrame(animate);
 
 // ── Physics: carrying, corpses, kicking props.

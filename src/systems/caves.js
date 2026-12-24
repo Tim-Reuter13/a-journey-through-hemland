@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fitFlame, NO_FLAMES } from '../world/flame/volumes.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAVES, CAVE_CELL, CAVE_STOREY } from '../data/goblins/caves.js';
 import { boxGeometry } from '../art/blocks.js';
@@ -46,7 +47,7 @@ function rng(seed) { let s = seed >>> 0; return () => { s += 0x6D2B79F5; let t =
  * lights; physics: addStaticColliders. Returns the caves with build(id) (once, lazily), nav and interactions.
  */
 export function createCaves({ scene, world, physics, mouths }) {
-  const built = new Map();
+  const built = new Map(), fire = (world.flames ?? NO_FLAMES).channel(), flamePoint = new THREE.Vector3();
 
   function build(id) {
     if (built.has(id)) return built.get(id);
@@ -157,6 +158,7 @@ export function createCaves({ scene, world, physics, mouths }) {
     const byId = new Map(plan.entities.map(e => [e.id, e]));
     const things = [], interact = [], animated = [];
     let posternAt = null;
+    const flames = [];
     const solid = (m, w, h, d, x, y, z, ry = 0, name = 'cave prop') => { const mesh = new THREE.Mesh(boxGeometry(w, h, d), typeof m === 'string' ? pixelMaterial(m) : m); mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.name = name; group.add(mesh); return mesh; };
     const pm = (name, tint, emissive = 0) => pixelMaterial(name, { tint, emissive });
     // The wall next to a cell (for torches and levers): direction toward the nearest rock.
@@ -175,7 +177,7 @@ export function createCaves({ scene, world, physics, mouths }) {
       const named = style.props && name in style.props ? style.props[name] : name, b = named && propBounds(named, Math.round(ry / (Math.PI / 2)) * Math.PI / 2); if (!b) return;
       collide(x + (b.minX + b.maxX) / 2, z + (b.minZ + b.maxZ) / 2, (b.maxX - b.minX) / 2 * shrink, (b.maxZ - b.minZ) / 2 * shrink, y, y + b.height, { surface: 'wood' });
     };
-    const flameAt = (x, y, z, size) => { const flame = solid(pm('ember', 0xffb060, 1.8), size, size * 1.15, size, x, y, z, .4); animated.push({ kind: 'flame', mesh: flame, t: random() * 9 }); return flame; };
+    const flameAt = (x, y, z, size) => { const flame = new THREE.Object3D(); flame.name = 'cave flame'; flame.position.set(x, y - size * .55, z); group.add(flame); flames.push({ at: flame, fit: fitFlame(size, size * 2.1), seed: random(), size }); return flame; };
     /** Is a spot on open floor with nothing of the plan's on it? */
     const taken = new Set(plan.entities.map(e => `${e.level},${e.x},${e.y}`));
     const free2 = (x, z, y) => { const [i, j] = cellOf(x, z), L = levelOf(y); return FLAT.has(raw(L, i, j)) && !taken.has(`${L},${i},${j}`) && !secretAt(L, i, j); };
@@ -485,11 +487,21 @@ export function createCaves({ scene, world, physics, mouths }) {
       return r;
     }
 
+    // Torches, fires and braziers: voxel flames (world/flame/volumes.js); the still air of the cave only stirs them.
+    let burning = 0;
+    function burnFlames(dt) {
+      burning += dt; fire.begin();
+      flames.forEach((f, i) => {
+        if (!f.at.visible) return;
+        f.at.getWorldPosition(flamePoint);
+        fire.put(f.fit.kind, flamePoint.x, flamePoint.y, flamePoint.z, f.fit.voxel, { phase: f.seed, flip: i * 5 % 8, rate: .85 + f.seed * .25, leanX: Math.sin(burning * .9 + i) * .05 * f.size, leanZ: Math.cos(burning * .7 + i) * .05 * f.size, glow: Math.min(1, .5 + f.size) });
+      });
+    }
     // ── Per step: gates lifting, secrets sinking, flames, pillars turning, plates, traps.
     function update(dt, player, hurt) {
+      burnFlames(dt);
       for (const a of animated) {
         if (a.kind === 'gate') { const g = a.gate; g.lift += ((g.closed ? 0 : 1) - g.lift) * Math.min(1, dt * 2.5); g.bars.position.y = levelY(g.e.level) + g.lift * 4.4; g.col.disabled = g.lift > .5; }
-        else if (a.kind === 'flame') { if (!a.mesh.visible) continue; a.t += dt; const f = Math.floor(a.t * 9); a.mesh.scale.set(1 + (f % 3) * .1, 1 + ((f * 7) % 4) * .08, 1); a.mesh.rotation.y = (f % 2) * .4; }
         else if (a.kind === 'secret') { a.s.sinking = Math.min(1, a.s.sinking + dt * .5); a.s.rock.position.y -= dt * .5 * 6; if (a.s.sinking >= 1) a.s.rock.visible = false; }
         else if (a.kind === 'pillar') { const p = a.pillar; if (p.turn > 0) { p.turn = Math.max(0, p.turn - dt * 3); p.col.rotation.y += dt * 3 * Math.PI / 2; if (p.turn === 0) p.faces.forEach(f => f.material = pixelMaterial('clothLinen', { tint: SYMBOL[p.e.symbols[p.index]], emissive: .35 })); } }
       }
@@ -514,7 +526,7 @@ export function createCaves({ scene, world, physics, mouths }) {
       else setOpen(e.id); }
       for (const [gid] of groups) check(gid);
     }
-    const cave = { id, index, plan, base, group, nav, levels, levelY, spawnAt, spawnYaw, exitAt, walkOut, nearest, use, update, restore, opened, state, colliders, posternAt,
+    const cave = { id, index, douse: () => fire.begin(), plan, base, group, nav, levels, levelY, spawnAt, spawnYaw, exitAt, walkOut, nearest, use, update, restore, opened, state, colliders, posternAt,
       fires: () => things.filter(t => t.kind === 'fire').map(t => t.at), goblins: plan.entities.filter(e => e.type === 'goblin' || e.type === 'chief').map(e => ({ ...e, at: at(e), patrol: e.patrol?.map(([px, py]) => v3(cx(px), levelY(e.level), cz(py))) })),
       cages: () => things.filter(t => t.kind === 'cage'),
       softAt: (x, z, y) => { const [i, j] = cellOf(x, z); const L = levelOf(y); return char(L, i, j) === ',' ? 'mud' : char(L, i, j) === '~' ? null : null; },

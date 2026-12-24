@@ -6,6 +6,7 @@ import { createCollisionWorld, collidersFrom, surfaceOf } from './navigation.js'
 import { buildFarTerrain, buildWater, markNearChunk } from './terrain.js';
 import { createWater } from './water.js';
 import { createFires } from './fire.js';
+import { createFlameVolumes } from './flame/volumes.js';
 import { createHeightfield } from './heightfield.js';
 import { createChunkStreamer } from './chunks.js';
 import { createChimneySmoke } from './smoke.js';
@@ -245,7 +246,9 @@ export function createWorld(scene) {
   // The dense city merges into bigger cells: far fewer draw calls, still culled by district.
   const batching = [village, ...siteGroups].map(g => batchScenery(g, keep, /kronwacht/.test(g.name) ? 176 : 64));
   scene.updateMatrixWorld(true);
-  const fires = createFires(scene, fireSources.map(sprite => { const p = sprite.getWorldPosition(new THREE.Vector3()); return { sprite, outdoors: !indoorAt(p.x, p.z) }; }));
+  // The voxel fires of the whole land and of the caves below it (flame/volumes.js); main.js hands them to the GPU each frame.
+  const flames = createFlameVolumes(scene);
+  const fires = createFires(scene, fireSources.map(sprite => { const p = sprite.getWorldPosition(new THREE.Vector3()); return { sprite, outdoors: !indoorAt(p.x, p.z) }; }), flames);
 
   // Scenery avoids the village core, houses and every authored site.
   const occupied = (x, z) => houses.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 6) ||
@@ -267,7 +270,7 @@ export function createWorld(scene) {
   // Every placed light becomes an anchor of the fixed-size pool, so the light count never changes.
   const placed = []; scene.traverse(o => { if (o.isPointLight) placed.push(o); });
   // Everything of the land above: hidden (and not updated) while you are down in a cave, far below nothing of it shows.
-  const surfaceRoots = scene.children.filter(o => !o.isLight && o.name !== 'Living sky');
+  const surfaceRoots = scene.children.filter(o => !o.isLight && o.name !== 'Living sky' && o !== flames.root);
   let underground = false;
   const lights = createLightPool(scene);
   for (const light of placed) lights.adopt(light);
@@ -282,7 +285,7 @@ export function createWorld(scene) {
     atmosphere.update(dt, hour, camera, focus); mark('atmosphere');
     if (underground) { lights.update(camera.position); mark('rest'); return; }
     streamer.update(focus); mark('streamer');
-    wind.value += dt; water.update(dt, focus); fires.update(dt, camera);
+    wind.value += dt; water.update(dt, focus); fires.update(dt, camera, focus);
     for (const g of siteGroups) { const s = g.userData.cull; if (s) g.visible = cullPoint.copy(s.center).distanceTo(focus) < s.radius + 700; }
     for (const fn of updaters) fn(dt, hour, focus);
     mark('sites');
@@ -308,7 +311,7 @@ export function createWorld(scene) {
     .map(r => r.points.filter(([x, z]) => Math.hypot(x, z) < 140).map(([x, z]) => at(x, z))).filter(r => r.length > 1);
   return {
     stashChest: stash, siteActions, syncSites: (flags,animate=false) => siteStateViews.forEach(apply => apply(flags,animate)),
-    lights, fires, profile, navBlocked, water: waters, supportAt: (x, z, radius, y) => collision.supportAt(x, z, radius, y), heightAt: walkHeightAt, terrainHeightAt: heightAt, groundAt, field, routePoints, colliders: collision.colliders, segmentBlocked: collision.segmentBlocked,
+    lights, fires, flames, profile, navBlocked, water: waters, supportAt: (x, z, radius, y) => collision.supportAt(x, z, radius, y), heightAt: walkHeightAt, terrainHeightAt: heightAt, groundAt, field, routePoints, colliders: collision.colliders, segmentBlocked: collision.segmentBlocked,
     // What a struck point is made of: 'stone', 'wood', 'soft', or 'earth' for open ground.
     surfaceAt: point => collision.colliderAt(point.x, point.z, point.y)?.surface ?? 'earth',
     collidersNear: (x, z, r) => collision.near(x, z, r),

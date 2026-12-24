@@ -234,7 +234,7 @@ export function createFilm({ renderer, onExit }) {
     film.fill.target.position.copy(camera.position).addScaledVector(_view, 6);
     film.fill.intensity = .9 * (1 - THREE.MathUtils.smoothstep(t, 110, 119) * .6);
     if (api.override) { camera.position.fromArray(api.override.pos); camera.fov = api.override.fov ?? 40; camera.updateProjectionMatrix(); camera.lookAt(new THREE.Vector3().fromArray(api.override.look)); }
-    stage.fire.update(t); stage.fire.setLevel(t < 79 ? 1 : Math.max(.35, 1 - (t - 79) / 30));
+    stage.fire.setLevel(t < 79 ? 1 : Math.max(.35, 1 - (t - 79) / 30)); stage.fire.update(t, camera);
     stage.fog.material.uniforms.uTime.value = t;
     film.fx.update(t, th / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
     film.fx.embers.material.uniforms.uLevel.value = stage.fire.light.intensity / 36;
