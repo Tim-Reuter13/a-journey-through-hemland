@@ -103,7 +103,14 @@ Asset URLs must go through `import.meta.env.BASE_URL`, never a leading `/`. Mobi
 - src/world/flame/ — all fire of the game: fluid.js (a small 3D fluid simulation per kind of flame, baked in a worker into loops,
   tests/flame.test.js), volumes.js (draws them as ray-marched voxels; owners list their flames each frame on a channel, main.js calls
   light() and commit()). A wildfire is ONE connected `field`, never many small fires; burning creatures wear `man`/`beast`.
-- src/characters/hair/ — hair and beards of single strands: styles.js (pure: locks as chains of boxes), physics.js (pure: weight, wind,
+  systems/wildfire.js: `strikeTree` sets a hit tree alight at once, a fireball on the ground burns one spot; a body burns as long as its mark.
+- src/systems/wayfare.js — life between the towns, near the wanderer only: loot and holders of the small places, people on the road (KINDS),
+  bounty boards. Pure data in data/hemland/wayplaces.js (kinds, finds, bounties, flags as bitmask strings; tests/wayfare.test.js), models in
+  world/sites/wayplaces.js. The positions in wayplaceTable.js are made by scripts/lay_wayplaces.mjs; their ORDER is part of saves, so only
+  append. data/hemland/countryfolk.js: people of the village, inn and farms (`folk: true`, talk through wayfare.folkTalk).
+  Test bridge: `wayfare()` → `spawnGroup(kind)`, `state()`, `markers()`, `dismissAll()`.
+- Site builders (world/sites/*.js) also get `addGroup(label, range)` (own cull range) and `clearing(x, z, r)` (keeps trees away).
+- src/characters/hair/ — hair and beards of thick pixel-textured locks: styles.js (pure: locks as chains of boxes), physics.js (pure: weight, wind,
   head and shoulders), hair.js (instanced mesh, runs itself from onBeforeRender; the Blockbench hair stands in beyond 22 m). A new style
   needs an entry in styles.js as well as the modelled part. Wind: hairWind, set in main.js.
 - src/systems/sceneMatrices.js — patches three.js: matrices are only remade on change and hidden branches are skipped by the renderer's

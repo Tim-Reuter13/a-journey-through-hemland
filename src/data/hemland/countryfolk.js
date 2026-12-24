@@ -13,7 +13,7 @@ export const COUNTRYFOLK = [
     lines: ['Hast du schon mal jemanden totgemacht? Tut das weh?', 'Ich hab einen Goblin gesehen. Der hat mich auch gesehen.'] },
   { id: 'svea', name: 'Svea', role: 'KIND', job: 'child', at: 'village', nth: 2, body: 'female', armor: 'leinenkleid', tint: '#7a3a3a', scale: .68,
     lines: ['Mama sagt, der Himmel brennt nicht wirklich.', 'Ich zähle die Krähen. Heute sind es mehr als Leute.'] },
-  { id: 'veit', name: 'Veit', role: 'ALTER SOLDAT', job: 'townsfolk', at: 'village', nth: 1, body: 'male', armor: 'reisekleidung', tint: '#4a4a44', head: 'kapuze',
+  { id: 'veit', name: 'Veit', role: 'ALTER SOLDAT', job: 'townsfolk', at: 'village', nth: 1, body: 'male', armor: 'reisekleidung', tint: '#4a4a44', head: null, beard: 'full', hairColor: 7,
     lines: ['Ich stand am Königsbruch. Danach hat man uns Helden genannt, damit keiner fragt.', 'Halt die Klinge vorn und das Gewicht hinten. Der Rest ist Glück, und das vererbt sich nicht.'] },
   { id: 'rutger_h', name: 'Rutger', role: 'FUHRMANN', job: 'townsfolk', at: 'inn', nth: 0, body: 'male', armor: 'lederwams', tint: '#5a4f40', head: null,
     lines: ['Früher fuhr ich zu sechst in der Kolonne. Jetzt trinke ich mit fünf leeren Stühlen.', 'Marta schenkt gut ein, wenn man nicht nach Soren fragt.'] },
@@ -39,7 +39,7 @@ export function createCountryfolk(interiors, sites) {
     if (!homes.length) return;
     const home = homes[f.nth % homes.length], beds = home.pois.filter(p => p.kind === 'bed'), bed = beds[i % Math.max(1, beds.length)] || home.pois[i % home.pois.length];
     people.push({ id: f.id, name: f.name, role: f.role, job: f.job, folk: true, home: home.house, range: 60, scale: f.scale || .97 + (i % 4) * .02, x: bed.x, z: bed.z, facing: 0, trust: 0, mood: 'ruhig', memories: [], lines: f.lines,
-      look: { appearance: { name: f.name, body: f.body, build: ['normal', 'slim', 'strong'][i % 3], skin: i % 5, hair: HAIR[f.body][(i * 7) % 4], hairColor: (i * 5) % 8, eyes: i % 5, face: ['calm', 'weathered', 'stern', 'soft'][i % 4], ...(f.body === 'male' && f.job !== 'child' ? { beard: ['full', 'stubble', 'moustache', 'short'][i % 4] } : {}) },
+      look: { appearance: { name: f.name, body: f.body, build: ['normal', 'slim', 'strong'][i % 3], skin: i % 5, hair: HAIR[f.body][(i * 7) % 4], hairColor: f.hairColor ?? (i * 5) % 8, eyes: i % 5, face: ['calm', 'weathered', 'stern', 'soft'][i % 4], ...(f.body === 'male' && f.job !== 'child' ? { beard: f.beard ?? ['full', 'stubble', 'moustache', 'short'][i % 4] } : {}) },
         equipment: { armor: f.armor, feet: 'lederschuhe', ...(f.head ? { head: f.head } : {}) }, extras: [], tints: { shirt: f.tint, tunic: f.tint, dress: f.tint, hood: f.tint } } });
   });
   return people;
