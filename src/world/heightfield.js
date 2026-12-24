@@ -81,7 +81,9 @@ export function createHeightfield() {
   function allow(x, z) {
     let k = 1;
     for (let i = 0; i < siteList.length; i++) {
-      const s = siteList[i], d = siteDistance(s, x, z);
+      const s = siteList[i], far = siteReach[i] + (s.halfX ? Math.max(s.halfX, s.halfZ) : s.radius);
+      if (Math.abs(x - s.x) > far || Math.abs(z - s.z) > far) continue;
+      const d = siteDistance(s, x, z);
       if (d < siteReach[i]) k = Math.min(k, .12 + .88 * ss(s.blend * .5, siteReach[i], d));
     }
     const road = nearest(calmBuckets, x, z);
@@ -136,6 +138,8 @@ export function createHeightfield() {
   function shaped(x, z) {
     let h = natural(x, z);
     for (const s of siteList) {
+      const far = s.blend + (s.halfX ? Math.max(s.halfX, s.halfZ) : s.radius);
+      if (Math.abs(x - s.x) > far || Math.abs(z - s.z) > far) continue;
       const d = siteDistance(s, x, z);
       if (d > s.blend) continue;
       const w = 1 - ss(0, s.blend, d);

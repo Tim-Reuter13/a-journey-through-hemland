@@ -194,7 +194,7 @@ export const ACTIONS = [
     score: (b, s) => .4 + b.traits.suspicion * .2 + b.traits.courage * .1 - b.emotion.fear * .3,
     plan(b, s) { go(b, s.target.clone(), 1.7, { pose: s.dist < 2.5 ? 'search' : null }); } },
   // Territorial: warn first, then warn again; a bow kept on them past the last warning starts a fight.
-  { id: 'warn', minTime: 1.5, when: (b, s, ctx) => b.hostility === 'territorial' && !ctx.truce && s.sees && (s.trueDist < AI.warn.halt || s.aimed || s.aimedAtAlly),
+  { id: 'warn', minTime: 1.5, when: (b, s, ctx) => b.hostility === 'territorial' && !(ctx.truce && (!b.group || b.group === 'camp')) && s.sees && (s.trueDist < AI.warn.halt || s.aimed || s.aimedAtAlly),
     score: (b, s) => .64 + b.traits.discipline * .15 + (s.aimed || s.aimedAtAlly ? .3 : 0),
     plan(b, s, ctx) {
       go(b, null, 0, { face: ctx.player.position, pose: 'warn' });
