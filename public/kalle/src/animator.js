@@ -49,7 +49,7 @@ export class Animator {
   mkHand(s) { return { s, S: s > 0 ? 'L' : 'R', tgt: null, w: 0, wT: 0, rate: 3.2, loc: V(s * 0.25, -0.5, 0.1), pole: V(s * 0.5, -0.4, -1), n: null, curl: 0.35, curlT: 0.35, twist: 0, speed: 9 }; }
 
   // ── Handziele: {frame:'world'|Knochen|'yaw', p, n (Handflächenrichtung), pole, curl}
-  setHand(S, tgt, rate = 3.2) { const h = this.hands[S]; if (tgt) { if (h.w < 0.02) h.fresh = true; h.tgt = tgt; h.wT = 1; h.rate = tgt.speed >= 20 ? rate : Math.min(rate, 4.2); } else { h.wT = 0; h.rate = Math.min(h.rate, 2.8); } } // beim Loslassen bleibt das alte Ziel, bis das Gewicht ausgeblendet ist
+  setHand(S, tgt, rate = 3.2) { const h = this.hands[S]; if (this.noHand?.[S]) tgt = null; if (tgt) { if (h.w < 0.02) h.fresh = true; h.tgt = tgt; h.wT = 1; h.rate = tgt.speed >= 20 ? rate : Math.min(rate, 4.2); } else { h.wT = 0; h.rate = Math.min(h.rate, 2.8); } } // beim Loslassen bleibt das alte Ziel, bis das Gewicht ausgeblendet ist
   freeHands() { this.setHand('L', null); this.setHand('R', null); }
 
   setMode(m, fade = 0.3) {
@@ -135,7 +135,7 @@ export class Animator {
       relOf('thigh' + S); relOf('shin' + S); relOf('foot' + S);
     }
     // Feste Dinge in Armreichweite sammeln: eigener Körper, Wände, Gegenstände
-    { const c = t.chest.p, get = n => real ? B[n] : t[n]; this.body = this.body || {}; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarmL', 'uarmR', 'farmL', 'farmR', 'shinL', 'shinR']) this.body[n] = bodyShape(n, get); this.around = []; for (const s of this.world.statics) { if (s.c.distanceTo(c) > s.R + 1.15) continue; this.around.push(statShape(s)); } for (const b of this.world.bodies) if (b.group !== 'npc' && b.enabled && !b.held && !b.noTouch && b.p.distanceTo(c) < 1.2 + b.radius) this.around.push(propShape(b)); }
+    { const c = t.chest.p, get = n => real ? B[n] : t[n]; this.body = this.body || {}; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarmL', 'uarmR', 'farmL', 'farmR', 'shinL', 'shinR']) this.body[n] = bodyShape(n, get); this.around = []; for (const s of this.world.statics) { if (s.c.distanceTo(c) > s.R + 1.15) continue; this.around.push(statShape(s)); } for (const b of this.world.bodies) if (b.group !== 'npc' && b.enabled && !b.held && !b.noTouch && b.kind !== 'schwert' && b.p.distanceTo(c) < 1.2 + b.radius) this.around.push(propShape(b)); }
     // Arme: erst der, auf den eventuell die andere Hand greift
     const first = this.hands.L.tgt && /arm|hand/.test(this.hands.L.tgt.frame || '') ? 'R' : 'L';
     this.armDone = null; for (const S of [first, first === 'L' ? 'R' : 'L']) { this.arm(S, dt, O, br, chain, relOf); this.armDone = S; }
@@ -220,7 +220,7 @@ export class Animator {
     const off = V(lat * 0.024 * m * (1 - run * 0.6) + wg * 0.055 + noise(T * 0.55, 11) * 0.008 * sway, 0, noise(T * 0.6, 12) * 0.009 * sway - this.torso.x * 0.1 * (1 - mb) - (this.hipBackS = lerp(this.hipBackS || 0, this.hipBack || 0, 1 - Math.exp(-dt * 6))));
     { const w = (13 - 3 * (this.load || 0)) * (1 - 0.42 * clamp(-this.sink / 0.16, 0, 1)), z = 0.5; this.sinkV += (-this.sink * w * w - 2 * z * w * this.sinkV) * dt; this.sink = clamp(this.sink + this.sinkV * dt, -0.34, 0.03); if (this.sink <= -0.34 || this.sink >= 0.03) this.sinkV *= 0.2; }
     // Schwerpunkt über den Füßen halten: Arm nach vorn, Kiste vor dem Bauch oder ein Bein in der Luft verschieben die Hüfte
-    { const c = V(); let M = 0; for (const n of NAMES) { const b = this.B[n]; c.addScaledVector(b.p, b.mass); M += b.mass; } if (this.carryProp) { c.addScaledVector(this.carryProp.p, this.carryProp.mass); M += this.carryProp.mass; } c.multiplyScalar(1 / M); const st = this.feet.filter(f => f.planted && !f.raise && !(f.rs > 0.02)), g = V(); if (st.length && !this.fly && !this.man) { for (const f of st) g.addScaledVector(V(0, 0, 0.035).applyAxisAngle(Y, f.yaw).add(f.pos), 1 / st.length); g.sub(c).applyQuaternion(Ry.clone().conjugate()); this.comErr = Math.hypot(g.x, g.z); const l = 1 - mb; this.com.x = clamp(this.com.x + (g.x + (st.length > 1 ? wg * 0.055 : 0)) * 1.6 * dt * l, -0.07, 0.07); this.com.z = clamp(this.com.z + g.z * 1.6 * dt * l, -0.13, 0.09); } this.com.multiplyScalar(1 - Math.min(1, dt * (0.25 + mb * 6))); off.x += this.com.x; off.z += this.com.z; }
+    { const c = V(); let M = 0; for (const n of NAMES) { const b = this.B[n]; if (b.lost) continue; c.addScaledVector(b.p, b.mass); M += b.mass; } if (this.carryProp) { c.addScaledVector(this.carryProp.p, this.carryProp.mass); M += this.carryProp.mass; } c.multiplyScalar(1 / M); const st = this.feet.filter(f => f.planted && !f.raise && !(f.rs > 0.02)), g = V(); if (st.length && !this.fly && !this.man) { for (const f of st) g.addScaledVector(V(0, 0, 0.035).applyAxisAngle(Y, f.yaw).add(f.pos), 1 / st.length); g.sub(c).applyQuaternion(Ry.clone().conjugate()); this.comErr = Math.hypot(g.x, g.z); const l = 1 - mb; this.com.x = clamp(this.com.x + (g.x + (st.length > 1 ? wg * 0.055 : 0)) * 1.6 * dt * l, -0.07, 0.07); this.com.z = clamp(this.com.z + g.z * 1.6 * dt * l, -0.13, 0.09); } this.com.multiplyScalar(1 - Math.min(1, dt * (0.25 + mb * 6))); off.x += this.com.x; off.z += this.com.z; }
     const bob = lerp(-Math.cos(2 * ph) * 0.017, Math.cos(2 * (ph - mid)) * -0.035, run) * m;
     const pl = lm === 'L' ? this.phase : (this.phase + 0.5) % 1, dip = lv * m * (pl < stance ? Math.sin(Math.PI * pl / stance) : 0);
     O.P.copy(off).applyQuaternion(Ry).add(this.pos); O.P.y = this.groundY + (this.fly ? this.fly.y : 0) + 0.953 + bob - 0.02 * run - this.crouch * 0.42 - this.slump * 0.012 - Math.abs(wg) * 0.012 - dip * 0.05 - stag * 0.06 + br * 0.002 + this.sink;
@@ -304,17 +304,19 @@ export class Animator {
     } else h.pn = 0;
     if (!real) this.untangle(S, sh, t[U].q, t[F].q, dt);
     // Aufstützen: Handgelenk abknicken, die Handfläche liegt flach auf der Fläche
-    let fl = 0, fn = null, hq = null; if (!real && tgt && w > 0.3) { if (h.tgt?.flat && h.w > 0.3 && n0) { fl = ss((h.w - 0.3) / 0.6); fn = n0; } else if (a.key && !(this.keys?.contact?.[S === 'L' ? 0 : 1] > 0.5)) { let d = tgt.y - this.world.heightAt(tgt.x, tgt.z, tgt.y + 0.03); const q = V(0, 1, 0), o = V(); for (const b of this.around) { const e = b.dist(tgt, o); if (e < d) { d = e; q.copy(o); } } if (d < 0.1) { fl = (1 - ss((d - 0.05) / 0.05)) * ss((a.key.w - 0.3) / 0.6); fn = q.negate(); } } }
+    let fl = 0, fn = null, hq = null; if (!real && tgt && w > 0.3) { if (h.tgt?.flat && h.w > 0.3 && n0) { fl = ss((h.w - 0.3) / 0.6); fn = n0; } else if (h.tgt?.hq && h.w > 0.2) { fl = -1; } else if (a.key && !(this.keys?.contact?.[S === 'L' ? 0 : 1] > 0.5)) { let d = tgt.y - this.world.heightAt(tgt.x, tgt.z, tgt.y + 0.03); const q = V(0, 1, 0), o = V(); for (const b of this.around) { const e = b.dist(tgt, o); if (e < d) { d = e; q.copy(o); } } if (d < 0.1) { fl = (1 - ss((d - 0.05) / 0.05)) * ss((a.key.w - 0.3) / 0.6); fn = q.negate(); } } }
+    if (fl < 0) { // Hand wird vollständig geführt: Drehung vorgegeben, Handgelenk und Unterarm teilen sie auf
+      fl = 0; hq = h.tgt.hq().clone().premultiply(qy(this.yaw)); const z = V(0, 0, 1).applyQuaternion(hq).applyQuaternion(t[F].q.clone().conjugate()); tw = Math.hypot(z.x, z.z) > 0.3 ? clamp(Math.atan2(z.x, z.z), -1.9, 1.9) : h.twist; h.fq = ss((h.w - 0.2) / 0.5); } else h.fq = 0;
     h.fl = lerp(h.fl || 0, fl, 1 - Math.exp(-dt * 14)); if (fn) (h.fn = h.fn || V()).copy(fn);
     if (h.fl > 0.02 && h.fn && !real) {
       const lo = V(0, -1, 0).applyQuaternion(t[F].q), hc = V(0, -LEN.fa - LEN.ha, 0).applyQuaternion(t[F].q).add(V(0, -LEN.ua, 0).applyQuaternion(t[U].q)).add(sh), hd = lo.clone().addScaledVector(h.fn, -lo.dot(h.fn)); if (hd.lengthSq() < 0.02) hd.copy(V(0, 0, 1).applyQuaternion(base.q)).addScaledVector(h.fn, -V(0, 0, 1).applyQuaternion(base.q).dot(h.fn)); hd.normalize(); hd.lerp(lo, 1 - h.fl).normalize();
       const pol = V(0, -1, 0).applyQuaternion(t[U].q); this.ik(sh, hc.addScaledVector(hd, -LEN.ha), LEN.ua, LEN.fa, pol, 1, t[U].q, t[F].q);
       const Yh = hd.clone().negate(), Xh = h.fn.clone().multiplyScalar(-s).addScaledVector(Yh, h.fn.dot(Yh) * s).normalize(); if (Xh.lengthSq() > 0.5) { hq = new Quaternion(); basis(Xh, hd, hq); const z = V(0, 0, 1).applyQuaternion(hq).applyQuaternion(t[F].q.clone().conjugate()); tw = lerp(tw, clamp(Math.atan2(z.x, z.z), -1.9, 1.9), h.fl); }
     }
-    h.twist += (tw - h.twist) * (1 - Math.exp(-dt * 10));
+    h.twist += (tw - h.twist) * (1 - Math.exp(-dt * (h.fq ? 24 : 10)));
     t[U].p.copy(OFF[U].b).applyQuaternion(t[U].q).add(sh); const el = OFF[F].a.clone().applyQuaternion(t[U].q).add(t[U].p);
     t[F].q.multiply(new Quaternion().setFromAxisAngle(Y, h.twist * 0.55)); t[F].p.copy(OFF[F].b).applyQuaternion(t[F].q).add(el);
-    chain(H, qe(0, h.twist * 0.45, (h.tgt?.bend || 0) * -s * h.w)); if (hq) t[H].q.slerp(hq, h.fl); relOf(U); relOf(F); relOf(H);
+    chain(H, qe(0, h.twist * 0.45, (h.tgt?.bend || 0) * -s * h.w)); if (hq) t[H].q.slerp(hq, h.fq || h.fl); relOf(U); relOf(F); relOf(H);
     h.curl += (h.curlT - h.curl) * (1 - Math.exp(-dt * 12));
   }
 
@@ -363,7 +365,7 @@ export class Animator {
       const up = clamp((t['farm' + S].p.y - t['uarm' + S].p.y + 0.12) * 4, 0, 1) * this.eff[S]; this.tired[S] = clamp(this.tired[S] + dt * (up > 0.3 && !(kw > 0.5) ? 0.05 * up : -0.14), 0, 1); // hochgehaltene Arme werden schwer
     }
     for (const n of NAMES) {
-      const b = B[n], x = t[n], s = this.str[n] * this.tone; b.tp1.copy(x.p); b.tq1.copy(x.q);
+      const b = B[n], x = t[n], s = this.str[n] * this.tone * (b.weak ?? 1); b.tp1.copy(x.p); b.tq1.copy(x.q);
       if (b.tp0.distanceToSquared(b.tp1) > 0.16) { b.tp0.copy(b.tp1); b.tq0.copy(b.tq1); }
       b.tv.subVectors(b.tp1, b.tp0).multiplyScalar(idt); rotVec(q.copy(b.tq1).multiply(b.tq0.clone().conjugate()), b.tw).multiplyScalar(idt);
       let gp = 0, gr = 0;
@@ -375,6 +377,7 @@ export class Animator {
       }
       const arm = /^(uarm|farm|hand)/.test(n), e = arm ? this.eff[n.slice(-1)] : 1, ti = arm ? this.tired[n.slice(-1)] : 0; if (arm) { gp *= e * e; gr *= e; }
       b.gp = gp; b.gr = gr; b.gscale = 1 - c * (keys ? 1 : 0.92) * (arm ? e * (1 - 0.22 * ti) : 1); b.adamp = c > 0.01 && !(arm && e < 0.6) ? 1.2 : 0.35;
+      if (b.lost) { b.gp = b.gr = 0; b.gscale = 1; b.adamp = 0.5; const j = this.rag.joints[n]; if (j) { j.k = 0.6; j.maxT = 1.5; j.damp = 5; j.follow = 0; j.r0.copy(this.rel[n]); j.r1.copy(this.rel[n]); } continue; }
       const j = this.rag.joints[n];
       if (j) { j.r0.copy(j.r1); j.r1.copy(this.rel[n]); if (j.r0.dot(j.r1) < 0) j.r1.set(-j.r1.x, -j.r1.y, -j.r1.z, -j.r1.w); j.k = j.k0 * s * (c > 0 ? 1 : 0.5) + 0.5; j.maxT = j.maxT0 * (0.03 + s * (c > 0 ? 1 : 0.55)); j.damp = lerp(4, j.damp0, s); j.follow = s > 0.3 ? 1 : 0; if (arm && c > 0) { const k = PASSIVE[n.slice(0, 4)] * (0.6 + 0.4 * s); j.k = lerp(k, j.k, e * e); j.damp = lerp(PASSIVE_D[n.slice(0, 4)], j.damp, e); j.follow *= lerp(0.55, 1, e); } }
     }
@@ -383,7 +386,7 @@ export class Animator {
   // Finger schließen sich nur so weit, bis sie etwas berühren
   fingers(dt) {
     const B = this.B, w = V(), n0 = V(), k14 = 1 - Math.exp(-dt * 22);
-    for (const S of ['L', 'R']) { const h = this.hands[S], o = S === 'L' ? 'R' : 'L', hb = B['hand' + S]; h.sh = []; if (!this.body) continue; const real = n => B[n], add = n => { if (B[n].p.distanceTo(hb.p) < 0.42) h.sh.push(bodyShape(n, real)); }; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarm' + o, 'farm' + o, 'shinL', 'shinR', 'hand' + o]) add(n); for (const a of this.around) if (a.dist(hb.p, n0) < 0.16) h.sh.push(a); for (const b of this.world.bodies) if (b.group !== 'npc' && b.held && b.p.distanceTo(hb.p) < 0.2 + b.radius) { h.sh.push(propShape(b)); if (b.handles) h.sh.push(handleShape(b)); } }
+    for (const S of ['L', 'R']) { const h = this.hands[S], o = S === 'L' ? 'R' : 'L', hb = B['hand' + S]; h.sh = []; if (!this.body) continue; const real = n => B[n], add = n => { if (B[n].p.distanceTo(hb.p) < 0.42) h.sh.push(bodyShape(n, real)); }; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarm' + o, 'farm' + o, 'shinL', 'shinR', 'hand' + o]) add(n); for (const a of this.around) if (a.dist(hb.p, n0) < 0.16) h.sh.push(a); for (const b of this.world.bodies) if (b.group !== 'npc' && b.held && b.kind !== 'schwert' && b.p.distanceTo(hb.p) < 0.2 + b.radius) { h.sh.push(propShape(b)); if (b.handles) h.sh.push(handleShape(b)); } }
     const hit = (h, hb, x, y, z, r) => { w.set(x, y, z).applyQuaternion(hb.q).add(hb.p); for (const q of h.sh) if (q.dist(w, n0) < r) return true; return false; }, R = 0.0085;
     for (const f of this.human.fingers) {
       const h = this.hands[f.S], s = h.s, c = h.curl, n = noise(this.time * 0.6, 40 + (f.i === 'T' ? 5 : f.i) + s) * 0.07, hb = B['hand' + f.S];

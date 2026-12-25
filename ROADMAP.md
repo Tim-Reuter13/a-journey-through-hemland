@@ -624,3 +624,9 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] **No clipping** (owner's request): shaped solid surfaces (`src/solid.js`) that arms, legs and fingers avoid, flat palms when supporting. Measured: from up to 21 cm
   down to mostly 0–3 cm; fingers at the head and hands on the crate and ball remain the largest. His own back is hard or impossible to reach.
 - [x] **Crates** (owner's request): grips the handles, lifts from the legs, carries, stacks, pushes the heavy one; picks the ball up with both hands and throws it.
+- [x] **Damage model** (owner's request): 16 body parts with bones that crack and break, 18 organs and arteries with consequences (blood, pulse, oxygen, fainting, death),
+  limbs, head and torso can be cut anywhere: the mesh is split at the plane and closed with a cut face, pieces are physical and can be cut again. X-ray view. "Heilen" restores all.
+- [x] **Blood** (owner's request): ballistic drops, stains shaped by impact angle, runs on walls, growing pools, stains on skin, cloth and blades, drying. `src/blood.js`.
+- [x] **Swords and an enemy** (owner's request): rack with four swords, second person with the same body and rules, duels with wind-up, parry, dodge and mercy.
+  A blade only lands where it passed. Tools: finger blade (swipe), hammer; grenade. Checked with about 50 simulated duels. Open: frame rate with two people on the owner's phone.
+- Correction to the weight entry: the weaker finger pull (heavier to lift) only works since this update.

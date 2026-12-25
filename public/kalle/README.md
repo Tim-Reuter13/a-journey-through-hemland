@@ -13,6 +13,10 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/senses.js` | Umgebung spüren: Wand streifen, vor Aufprall abstützen, an Kanten balancieren |
 | `src/solid.js` | Feste Oberflächen von Körper, Welt und Dingen; Arme, Beine und Finger weichen ihnen aus |
 | `src/parcours.js` | Hindernisparcours: Aufbau, eine Bewegungstechnik je Hindernis, Üben, Bestzeit |
+| `src/damage.js` | Schadensmodell: Knochenbrüche, Organe, Kreislauf, Abtrennen (Mesh wird an der Ebene geteilt), Röntgenblick |
+| `src/blood.js` | Blut: Tropfen, Flecken nach Aufprallwinkel, Läufer, Lachen, Trocknen |
+| `src/sword.js` | Schwerter, Ständer, Griff, Klingenprüfung (trifft nur, wo die Klinge durchging) |
+| `src/combat.js` | Duell: Hiebe, Parade, Abstand, Reaktionen auf Verletzungen; gilt für Kalle und den Gegner |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
 | `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
 

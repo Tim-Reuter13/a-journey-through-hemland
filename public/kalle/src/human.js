@@ -54,11 +54,11 @@ for (const S of ['L', 'R']) {
 
 // Kugelgelenke: Mittelrichtung (Elternraum, linke Seite), Öffnungswinkel, Drehung um die eigene Achse
 const CONES = { uarm: [[0.7, -0.2, 0.68], 1.9, -2.1, 0.96], thigh: [[0.22, -0.55, 0.8], 1.47, -0.72, 0.8] };
-export function buildRagdoll(world, at = V(0, 0, 0)) {
+export function buildRagdoll(world, at = V(0, 0, 0), id = 'kalle') {
   const b = {}, joints = {};
   for (const n of NAMES) {
     const B = BONES[n];
-    b[n] = world.add(new Body({ name: n, group: 'npc', pos: B.c.clone().add(at).toArray(), half: B.h, mass: B.m, inertiaScale: B.i || 1, spheres: B.s, friction: n.startsWith('foot') ? 1 : 0.6, adamp: 1.2 }));
+    b[n] = world.add(new Body({ name: n, group: 'npc', pos: B.c.clone().add(at).toArray(), half: B.h, mass: B.m, inertiaScale: B.i || 1, spheres: B.s, friction: n.startsWith('foot') ? 1 : 0.6, adamp: 1.2 })); b[n].human = id;
   }
   for (const n in JOINTS) {
     const [par, jn, k, maxT, damp, lim] = JOINTS[n];
@@ -78,7 +78,7 @@ export function buildRagdoll(world, at = V(0, 0, 0)) {
 }
 
 // ───────────────────────────── Mesh ─────────────────────────────
-const C = {
+const PAL = {
   skin: 0xd19a78, skinD: 0xb97f60, stub: 0xa98169, lip: 0xb06a5c, tee: 0xe0a52e, teeD: 0xc98f22, jean: 0x46608a, jeanD: 0x394f73,
   belt: 0x3a2a20, shoe: 0xc23b2e, sole: 0xf0ece2, sock: 0xe8e4da, hair: 0x4a3324, buckle: 0xb9b2a2,
 };
@@ -89,8 +89,8 @@ const ARM_D = [V(Math.sin(A), -Math.cos(A), 0), V(-Math.sin(A), -Math.cos(A), 0)
 const HL = [[0, 1.7265], [0.3, 1.729], [0.62, 1.7335], [0.85, 1.722], [1.02, 1.7], [1.14, 1.668], [1.3, 1.648], [1.5, 1.652], [1.62, 1.689], [1.95, 1.689], [2.12, 1.64], [2.4, 1.607], [Math.PI, 1.6]];
 export function hairline(x, z) { const a = Math.atan2(Math.abs(x) / 0.075, (z + 0.004) / 0.095); let i = 0; while (i < HL.length - 2 && a > HL[i + 1][0]) i++; const t = Math.min(1, Math.max(0, (a - HL[i][0]) / (HL[i + 1][0] - HL[i][0]))); return HL[i][1] + (HL[i + 1][1] - HL[i][1]) * t; }
 
-export function buildHuman() {
-  const boneNames = [...NAMES, 'jaw'];
+export function buildHuman(look = {}) {
+  const C = { ...PAL, ...look };
   const bones = {}, list = [];
   const mk = n => { const o = new THREE.Bone(); o.name = n; bones[n] = o; list.push(o); return o; };
   const root = new THREE.Group();
@@ -117,9 +117,11 @@ export function buildHuman() {
     a.position.set(-s * 0.006, 0.045, 0.034); a.rotation.set(-0.65, 0, -s * 0.15); h.add(a); b.position.set(0, -0.045, 0); a.add(b);
     FING.push({ S, i: 'T', a, b, l1: 0.045, l2: 0.034, r: 0.0118 });
   }
+  // untere Hälfte der Röhrenknochen: bewegt sich mit, bis der Knochen bricht oder durchtrennt wird
+  const HALF = {}; for (const S of ['L', 'R']) for (const k of ['uarm', 'farm', 'thigh', 'shin']) { const n = k + S, o = mk(n + 'x'); o.position.copy(bones[n].position); o.quaternion.copy(bones[n].quaternion); root.add(o); HALF[n] = { p: bones[n].position.clone(), qi: bones[n].quaternion.clone().conjugate() }; }
   root.updateMatrixWorld(true);
 
-  const pos = [], col = [], si = [], sw = [], sk = [], ax = [];
+  const pos = [], col = [], si = [], sw = [], sk = [], ax = [], hv = V(0, 0, 0);
   const idx = n => list.indexOf(bones[n]);
   const c3 = new THREE.Color();
   const sm = THREE.MathUtils.smoothstep;
@@ -128,7 +130,7 @@ export function buildHuman() {
     let cloth = 0; if (tee) cloth = w.some(o => String(o[0]).startsWith('uarm') && o[1] > 0.7) ? sm(at, 0.07, 0.18) * 0.75 : sm(1.17 - p.y, 0, 0.19); else if (c === C.jeanD && p.y < 0.2) cloth = 0.35;
     ax.push(cloth, stub ? 1 : 0, p.y > 1.56 && w[0][0] === 'head' && !p.nose ? sm(p.y - hairline(p.x, p.z), -0.006, 0.01) : 0); if (stub) c = C.skin;
     pos.push(p.x, p.y, p.z); c3.set(c); col.push(c3.r, c3.g, c3.b); sk.push(skin ? 1 : 0);
-    const a = w.slice(0, 4), i = [0, 0, 0, 0], ww = [0, 0, 0, 0]; let t = 0;
+    const a = []; for (const [n, x] of w) { const H = HALF[n]; if (!H) { a.push([n, x]); continue; } const t = sm(hv.copy(p).sub(H.p).applyQuaternion(H.qi).y, -0.03, 0.03); if (t > 0) a.push([n, x * t]); if (t < 1) a.push([n + 'x', x * (1 - t)]); } a.length = Math.min(4, a.length); const i = [0, 0, 0, 0], ww = [0, 0, 0, 0]; let t = 0;
     a.forEach(([n, x], k) => { i[k] = typeof n === 'number' ? n : idx(n); ww[k] = x; t += x; });
     si.push(...i); sw.push(...ww.map(x => x / t));
   };
@@ -260,6 +262,7 @@ export function buildHuman() {
   geo.setAttribute('aSkin', new THREE.Float32BufferAttribute(sk, 1)); geo.setAttribute('aX', new THREE.Float32BufferAttribute(ax, 3));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+  geo.setAttribute('aBl', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
   geo.computeVertexNormals();
   { // Gesicht weicher schattieren als die Kleidung: Facetten bleiben sichtbar, aber ohne harte Streifen
     const p = geo.attributes.position, n = geo.attributes.normal, m = new Map(), key = i => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
@@ -267,12 +270,12 @@ export function buildHuman() {
     const v = V(0, 0, 0); for (let i = 0; i < p.count; i++) if (face(i)) { const s = m.get(key(i)); v.copy(s).normalize().lerp(V(n.getX(i), n.getY(i), n.getZ(i)), 0.25).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
   }
 
-  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: new THREE.Color(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: V(0, 0, 0) }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 } };
+  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: new THREE.Color(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: V(0, 0, 0) }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 } };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uni);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSkin; attribute vec3 aX; varying vec3 vB, vX; varying float vS; uniform float uBr,uBe,uNos,uFlut,uT; uniform vec3 uCloth;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      vB = position; vS = aSkin; vX = aX;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSkin; attribute vec3 aX; attribute vec2 aBl; varying vec2 vBl; varying vec3 vB, vX; varying float vS; uniform float uBr,uBe,uNos,uFlut,uT; uniform vec3 uCloth;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vB = position; vS = aSkin; vX = aX; vBl = aBl;
       { // Atmung: Brustkorb hebt und weitet sich, Bauch wölbt sich vor, Nasenflügel weiten sich
         float tr = 1.-smoothstep(.15,.215,abs(position.x)); vec3 od = normalize(vec3(position.x*.55,0.,position.z+.0001)); float fr = .45+.55*smoothstep(-.08,.1,position.z);
         float ch = exp(-pow((position.y-1.36)/.085,2.)), be = exp(-pow((position.y-1.13)/.075,2.)); transformed += od*(uBr*ch + uBe*be*smoothstep(-.02,.09,position.z))*fr*tr; transformed.y += uBr*.45*smoothstep(1.2,1.42,position.y)*(1.-smoothstep(1.46,1.5,position.y))*tr;
@@ -280,7 +283,7 @@ export function buildHuman() {
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed += uCloth*aX.x; { float rp = sin(uT*8.5+position.x*34.+position.y*27.)*.6+sin(uT*13.+position.z*41.)*.4; transformed += normalize(vec3(uCloth.x,0.,uCloth.z)+vec3(1e-4))*rp*aX.x*uFlut; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vB, vX; varying float vS; uniform float uScalp,uStub,uWet,uSweat; uniform vec3 uHairC; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed;
+      varying vec3 vB, vX; varying vec2 vBl; varying float vS; float gBlood = 0.; uniform float uScalp,uStub,uWet,uSweat; uniform vec4 uC[12]; uniform vec3 uHairC; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed;
       float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -294,14 +297,16 @@ export function buildHuman() {
         if(uW[i].w<=0.) continue;
         vec3 d = vB-uW[i].xyz; float r = uW[i].w;
         float drip = d.y<0. ? 1.+uI[i].w*(.6+1.6*n3(vec3(vB.x*95.,0.,vB.z*95.))) : 1.;
-        float l = length(vec3(d.x,d.y/drip,d.z));
+        float l = length(vec3(d.x,d.y/drip,d.z)); if(uC[i].w>0.){ vec3 e=d-uC[i].xyz*clamp(dot(d,uC[i].xyz),-uC[i].w,uC[i].w); float le=length(e); l=min(l+r*.35,length(vec3(e.x,e.y/drip,e.z))*1.7); float gap=smoothstep(.0055,.0025,le+(nz-.5)*.002); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.05,.04),gap); }
         float br = smoothstep(r*1.5,r*.2,l+nz*r*.5)*uI[i].y;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.24,.12,.27), br*.6*vS);
         float bl = smoothstep(r,r*.72,l+(nz-.5)*r*.9)*uI[i].x;
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.33,.012,.012),vec3(.13,.004,.006),smoothstep(r*.7,0.,l)), bl*.94);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.33,.012,.012),vec3(.13,.004,.006),smoothstep(r*.7,0.,l)), bl*.94); gBlood=max(gBlood,bl); if(uC[i].w>0.){ vec3 e=d-uC[i].xyz*clamp(dot(d,uC[i].xyz),-uC[i].w,uC[i].w); float le=length(e)+(nz-.5)*.0018; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.10,.002,.004),vec3(.60,.16,.12),smoothstep(.0015,.0048,le)),smoothstep(.0068,.005,le)*(1.-uI[i].z)); }
         if(uI[i].z>0.){ float a=abs(dot(d,normalize(vec3(sign(uW[i].x)*step(.2,abs(uW[i].x))*-.84,1.,0.)))); float bd=step(a,.034*uI[i].z)*step(length(d),.16);
           vec3 bc=vec3(.86,.83,.76)*(.86+.14*step(.5,fract(a*70.))); bc=mix(bc,vec3(.45,.03,.03),smoothstep(.034,.012,length(d))*.7); diffuseColor.rgb=mix(diffuseColor.rgb,bc,bd); }
-      }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .3, clamp(uWet*.8 + uSweat*vS*(.35+.65*n3(vB*140.)),0.,1.));');
+      }
+      if(vBl.x>.01){ float q=n3(vB*48.)*.5+n3(vB*130.)*.32+n3(vec3(vB.x*210.,vB.y*26.,vB.z*210.))*.3, k=smoothstep(1.06-vBl.x*1.05,1.16-vBl.x*1.05,q+.12); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.34,.012,.012),vec3(.13,.004,.006),smoothstep(.5,.95,vBl.x)*.8+.2*q),k*.95); gBlood=max(gBlood,k); }
+      if(vBl.y>.01){ float q=n3(vB*150.); diffuseColor.rgb*=mix(1.,.62+.75*q,vBl.y); gBlood=max(gBlood,vBl.y*(.6+.4*q)); }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .16, gBlood*.85); roughnessFactor = mix(roughnessFactor, .3, clamp(uWet*.8 + uSweat*vS*(.35+.65*n3(vB*140.)),0.,1.));');
   };
   const mesh = new THREE.SkinnedMesh(geo, mat);
   const skel = new THREE.Skeleton(list);
@@ -311,7 +316,7 @@ export function buildHuman() {
 
   // Bindematrizen der Physikknochen (für Wundpositionen)
   const bindPos = (n, local) => local.clone().applyQuaternion(bones[n].userData.bq).add(bones[n].userData.bp);
-  for (const n of NAMES) { bones[n].userData.bq = bones[n].quaternion.clone(); bones[n].userData.bp = bones[n].position.clone(); }
+  for (const n of [...NAMES, ...Object.keys(HALF).map(k => k + 'x')]) { bones[n].userData.bq = bones[n].quaternion.clone(); bones[n].userData.bp = bones[n].position.clone(); }
 
   // Stichproben auf der Kopfhaut (Position, Normale, Dichte) für das Haarsystem
   const sample = (a, b, dens) => { const f = a * (HR.length - 1.001), i = Math.floor(f), u = f - i, g = b * SEG, k = Math.floor(g) % SEG, v = g - Math.floor(g), k2 = (k + 1) % SEG; const p = hg[i][k].p.clone().lerp(hg[i][k2].p, v).lerp(hg[i + 1][k].p.clone().lerp(hg[i + 1][k2].p, v), u), e1 = hg[i][k2].p.clone().sub(hg[i][k].p), e2 = hg[i + 1][k].p.clone().sub(hg[i][k].p), n = V(p.x / 0.0062, (p.y - 1.665) / 0.0148, (p.z + 0.002) / 0.0101).normalize(); return { p, n, d: Math.min(1, e1.length() * e2.length() / 0.00052) * dens(p) }; };

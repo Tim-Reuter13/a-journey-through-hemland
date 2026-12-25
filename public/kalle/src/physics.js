@@ -30,7 +30,7 @@ export class Body {
     this.radius = 0;
     for (const s of this.spheres) this.radius = Math.max(this.radius, s.o.length() + s.r);
     this.enabled = true; this.canSleep = o.canSleep ?? false; this.asleep = false; this.sleepT = 0;
-    this.gscale = 1; this.kin = false;
+    this.gscale = 1; this.kin = false; this.human = null; this.piece = 0; this.lost = false; this.owner = null;
     // Weltantrieb ("Gleichgewichtskraft"), vom Animator gesetzt
     this.tp0 = this.p.clone(); this.tp1 = this.p.clone(); this.tv = new Vector3();
     this.tq0 = this.q.clone(); this.tq1 = this.q.clone(); this.tw = new Vector3();
@@ -171,7 +171,7 @@ export class World {
       }
       for (let j = i + 1; j < B.length; j++) {
         const c = B[j]; if (!c.enabled || (b.asleep && c.asleep)) continue;
-        if (b.group === c.group && b.group === 'npc' && (!this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
+        if (b.human && b.human === c.human && (b.piece !== c.piece ? this.time < (this.cutT || 0) : !this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
         if (b.ignore === c || c.ignore === b || (b.ignoreNpc && c.group === 'npc') || (c.ignoreNpc && b.group === 'npc') || (b.ignoreArms && c.isArm) || (c.ignoreArms && b.isArm)) continue;
         const RR = b.radius + c.radius + 0.08 + (b.v.length() + c.v.length()) * dt;
         if (b.p.distanceToSquared(c.p) > RR * RR) continue;
@@ -205,10 +205,10 @@ export class World {
       const ld = 1 - b.ldamp * h, ad = 1 - b.adamp * h; b.v.multiplyScalar(ld); b.w.multiplyScalar(ad);
       b.p.addScaledVector(b.v, h); rotate(b, b.w.x * h, b.w.y * h, b.w.z * h);
     }
-    for (const j of this.joints) this.joint(j, h, s);
+    for (const j of this.joints) if (!j.off) this.joint(j, h, s);
     if (this.grab) this.solveGrab(h);
     for (const g of this.grips) this.solveGrip(g, h);
-    for (let it = 0; it < 4; it++) { let any = false; for (const j of this.joints) if (j.hot) { any = true; this.constrain(j); } if (!any) break; } // gesperrte Gelenke nachziehen, bis die Sperre hält
+    for (let it = 0; it < 4; it++) { let any = false; for (const j of this.joints) if (j.hot && !j.off) { any = true; this.constrain(j); } if (!any) break; } // gesperrte Gelenke nachziehen, bis die Sperre hält
     const P = this.pairs;
     for (let i = 0; i < P.length; i += 2) this.pair(P[i], P[i + 1], h);
     for (const b of B) if (b.enabled && !b.asleep && !b.kin) this.statContacts(b, h);
@@ -221,7 +221,7 @@ export class World {
       const vl = b.v.lengthSq(); if (vl > 900) b.v.multiplyScalar(30 / Math.sqrt(vl));
       const wl = b.w.lengthSq(); if (wl > 1600) b.w.multiplyScalar(40 / Math.sqrt(wl));
     }
-    for (const j of this.joints) { // Gelenkdämpfung
+    for (const j of this.joints) { if (j.off) continue; // Gelenkdämpfung
       const a = j.a, b = j.b, d = tV[0].copy(b.w).sub(a.w);
       if (j.k > 0) d.sub(tV[1].copy(b.tw).sub(a.tw).multiplyScalar(j.follow));
       const l = d.length(); if (l < 1e-5) continue;
@@ -311,7 +311,7 @@ export class World {
   }
 
   pair(a, b, h) {
-    if (a.group === 'npc' && b.group === 'npc') { const k = this.selfPairs.get(a.name + '|' + b.name); if (k !== undefined) this.sphPart(a, b, k, h); else this.sphPart(b, a, this.selfPairs.get(b.name + '|' + a.name), h); return; }
+    if (a.human && a.human === b.human && a.piece === b.piece) { const k = this.selfPairs.get(a.name + '|' + b.name); if (k !== undefined) this.sphPart(a, b, k, h); else this.sphPart(b, a, this.selfPairs.get(b.name + '|' + a.name), h); return; }
     if (a.isBox && !b.isBox) { const t = a; a = b; b = t; }
     if (b.isBox) {
       this.sphBox(a, b, h); if (a.isBox) this.sphBox(b, a, h);
