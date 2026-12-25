@@ -1,0 +1,20 @@
+# Kalle – NPC-Labor
+
+Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als statische Seite (GitHub Pages).
+
+| Datei | Aufgabe |
+|---|---|
+| `src/physics.js` | XPBD-Starrkörper-Solver: Gelenke mit Grenzen, Muskeln, Reibung, Kisten, Ball |
+| `src/human.js` | Skelett, Ragdoll (16 Körper), prozedurales Mesh, Gesicht, Wund-Shader |
+| `src/animator.js` | Wunschhaltung: Gang mit festen Füßen, IK, Atmung, Gewicht, Blick, Gesten |
+| `src/npc.js` | Reflexe: Treffer, Taumeln, Fallen, Abfangen, Aufstehen, Bluten, Humpeln |
+| `src/brain.js` | Bedürfnisse, Gefühle, Entscheidungen; Handlungen als abbrechbare Generatoren |
+| `src/world.js` | Szene, Gegenstände, Wegfindung |
+| `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
+
+Lokal: `python3 -m http.server` und `http://localhost:8000/` öffnen. `?test=1` hält die Schleife an, dann steuert `window.KALLE`
+(`step()`, `draw(1, 1/60)`, `npc`, `brain`) die Simulation von Hand.
+
+Neue Handlung: Generator-Methode in `brain.js` schreiben, in `do()` eintragen, optional in `decide()` gewichten und in `main.js` einen Knopf geben.
+
+three.js r180 liegt unter `vendor/` (MIT, siehe `vendor/THREE-LICENSE.txt`).

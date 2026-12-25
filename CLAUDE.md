@@ -124,6 +124,9 @@ Asset URLs must go through `import.meta.env.BASE_URL`, never a leading `/`. Mobi
   sessions can change set, cameras, light and sound but not the motion. `__FILM__.seek(t)/pause()/debug()` for checks.
   How the Animation Studio works (text → Wan 2.2 video → RGB MoCap → FBX/GLB, and the bake onto Hemland rigs):
   docs/ANIMATION_STUDIO.md; copies of its scripts in tools/animation-studio/ (the running copy lives on the owner's PC).
+- public/kalle/ — the NPC-Labor (main menu → NPC-Labor): "Kalle", a stand-alone three.js page without build step and without any
+  tie to the game code. Active ragdoll on its own XPBD solver, needs, feelings, pain, touch tools; see its README. It has its own art
+  style (smooth low poly, not Blockbench) and is meant to move into a repository of its own.
 - art/blockbench/ — models and characters built in Blockbench via MCP (needs the local Blockbench app; not available
   in cloud sessions). Exports land in public/models.
 

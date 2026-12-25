@@ -1,0 +1,199 @@
+// Kalle: Körper + Reflexe. Hier liegt alles, was "von selbst" passiert –
+// Treffer spüren, taumeln, fallen, sich abfangen, aufstehen, bluten, humpeln, Wunden halten.
+// Was er *will*, steht in brain.js.
+import { Vector3, Quaternion, MathUtils } from 'three';
+import { buildHuman, buildRagdoll, BONES, NAMES } from './human.js';
+import { Animator, qy, noise, angDiff, PAR } from './animator.js';
+import { Brain } from './brain.js';
+
+const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp;
+const DE = { pelvis: 'Hüfte', spine: 'Bauch', chest: 'Brust', head: 'Kopf', uarm: 'Oberarm', farm: 'Unterarm', hand: 'Hand', thigh: 'Oberschenkel', shin: 'Schienbein', foot: 'Fuß' };
+export const boneDE = n => { const S = n.slice(-1), k = /[LR]$/.test(n) ? n.slice(0, -1) : n; return (k !== n ? (S === 'L' ? 'linke' + (k === 'hand' ? ' ' : 'r ') : 'rechte' + (k === 'hand' ? ' ' : 'r ')) : '') + DE[k]; };
+const NEIGH = n => NAMES.filter(m => PAR[m] === n || PAR[n] === m);
+
+const SUPINE = (y = 0) => [
+  { t: 0, p: [0, 0.115 + y, 0], pr: [-1.5, 0, 0], c: [0, 0, 0], h: [0.1, 0], fl: [0.12, y, 0.88, -1.1], fr: [-0.12, y, 0.88, -1.1], hl: [0.32, 0.05 + y, -0.12], hr: [-0.32, 0.05 + y, -0.12], hw: [1, 1], kl: [0.2, 1, 0.2], kr: [-0.2, 1, 0.2], el: [1, 0.3, -0.4], er: [-1, 0.3, -0.4] },
+  { t: 0.75, p: [0, 0.12 + y, 0], pr: [-0.8, 0, 0.06], c: [0.65, 0, 0], h: [0.45, 0], fl: [0.13, y, 0.64, -0.15], fr: [-0.13, y, 0.7, -0.3], hl: [0.33, 0.04 + y, -0.36], hr: [-0.33, 0.04 + y, -0.36], el: [0.8, 0.4, -1], er: [-0.8, 0.4, -1] },
+  { t: 1.35, p: [0, 0.14 + y, 0.04], pr: [-0.12, 0, 0.05], c: [0.5, 0, 0], h: [0.05, 0], fl: [0.14, y, 0.42, 0], fr: [-0.14, y, 0.46, 0], hl: [0.32, 0.04 + y, -0.2], hr: [-0.18, 0.55 + y, 0.36], er: [-1, 0.1, -0.2] },
+  { t: 1.95, p: [0.02, 0.36 + y, 0.2], pr: [0.6, 0, 0], c: [0.55, 0, 0], h: [-0.45, 0], fl: [0.14, y, 0.32, 0], fr: [-0.14, y, 0.36, 0], hl: [0.34, 0.05 + y, 0.1], hr: [-0.16, 0.54 + y, 0.5], kl: [0.5, 0.2, 1], kr: [-0.5, 0.2, 1] },
+  { t: 2.45, p: [0, 0.63 + y, 0.3], pr: [0.7, 0, 0], c: [0.4, 0, 0], h: [-0.35, 0], hl: [0.16, 0.5 + y, 0.44], hr: [-0.16, 0.52 + y, 0.46] },
+  { t: 3.1, p: [0, 0.94 + y, 0.33], pr: [0.05, 0, 0], c: [0.05, 0, 0], h: [0, 0], fr: [-0.12, y, 0.36, 0], hw: [0, 0] }];
+const PRONE = [
+  { t: 0, p: [0, 0.12, 0], pr: [1.5, 0, 0], c: [-0.05, 0, 0], h: [-0.2, 0.3], fl: [0.1, 0.02, -0.84, 1.2], fr: [-0.1, 0.02, -0.84, 1.2], hl: [0.3, 0.05, 0.42], hr: [-0.3, 0.05, 0.42], hw: [1, 1], kl: [0.3, -1, 0.1], kr: [-0.3, -1, 0.1], el: [1, 0.7, -0.4], er: [-1, 0.7, -0.4] },
+  { t: 0.7, p: [0, 0.2, -0.06], pr: [1.2, 0, 0], c: [-0.4, 0, 0], h: [-0.5, 0], fl: [0.12, 0.02, -0.74, 1.1], fr: [-0.12, 0.02, -0.74, 1.1], hl: [0.27, 0.05, 0.45], hr: [-0.27, 0.05, 0.45] },
+  { t: 1.25, p: [0, 0.47, -0.14], pr: [1.15, 0, 0], c: [0.05, 0, 0], h: [-0.4, 0], fl: [0.12, 0.02, -0.6, 1.15], fr: [-0.12, 0.02, -0.6, 1.15], kl: [0.1, -0.3, 1], kr: [-0.1, -0.3, 1], hl: [0.24, 0.05, 0.46], hr: [-0.24, 0.05, 0.46] },
+  { t: 1.9, p: [0, 0.52, 0], pr: [0.65, 0, 0], c: [0.25, 0, 0], h: [-0.45, 0], fl: [0.14, 0, 0.3, 0], fr: [-0.11, 0.02, -0.46, 1.0], kl: [0.3, 0.3, 1], hl: [0.15, 0.55, 0.36], hr: [-0.26, 0.05, 0.44] },
+  { t: 2.45, p: [0, 0.73, 0.12], pr: [0.6, 0, 0], c: [0.2, 0, 0], h: [-0.4, 0], fr: [-0.11, 0, -0.16, 0.5], hr: [-0.17, 0.6, 0.3] },
+  { t: 3.1, p: [0, 0.94, 0.2], pr: [0.05, 0, 0], c: [0.05, 0, 0], h: [0, 0], fl: [0.1, 0, 0.26, 0], fr: [-0.1, 0, 0.16, 0], hw: [0, 0] }];
+export { SUPINE };
+
+export class NPC {
+  constructor(ctx) {
+    Object.assign(this, ctx); // scene, phys, world, fx, sound
+    this.human = buildHuman(); this.scene.add(this.human.mesh);
+    this.rag = buildRagdoll(this.phys); this.B = this.rag.b;
+    this.anim = new Animator(this.phys, this.rag, this.human);
+    this.state = 'up'; this.stateT = 0; this.held = { L: null, R: null }; this.carry = null;
+    this.wounds = []; this.pain = {}; this.injury = {}; for (const n of NAMES) { this.pain[n] = 0; this.injury[n] = 0; }
+    this.blood = 1; this.stun = 0; this.out = false; this.balance = 1; this.shock = 0; this.blinkT = 2; this.blink = 0; this.footBlood = [0, 0]; this.offT = 0; this.alive = 0;
+    this.anim.onStep = (f, v) => { this.sound.step(v); if (this.fx.nearBlood(f.pos)) this.footBlood[f.s > 0 ? 0 : 1] = 1; const i = f.s > 0 ? 0 : 1; if (this.footBlood[i] > 0.15) { this.fx.print(f.pos, f.yaw, this.footBlood[i]); this.footBlood[i] *= 0.72; } };
+    this.brain = new Brain(this);
+    this.place(V(0, 0, 0.5), 0.2);
+  }
+  place(pos, yaw) {
+    const q = qy(yaw); this.anim.setMode('stand', 0); this.anim.fade = 0; this.anim.resetFeet(pos, yaw); this.anim.ctrl = 1; this.state = 'up';
+    for (const n of NAMES) { const b = this.B[n]; b.p.copy(BONES[n].c).applyQuaternion(q).add(this.anim.pos); b.q.copy(q); b.v.set(0, 0, 0); b.w.set(0, 0, 0); for (const k of ['pp', 'lp', 'tp0', 'tp1']) b[k].copy(b.p); for (const k of ['pq', 'lq', 'tq0', 'tq1']) b[k].copy(b.q); }
+  }
+  get headPos() { return this.B.head.p; }
+  get totalPain() { let s = 0; for (const n of NAMES) s += this.pain[n]; return s; }
+  get conscious() { return !this.out; }
+
+  // ── Treffer ──
+  // kind: schubs | schlag | schuss | schmerz | sturz | ding
+  hurt(bone, point, sev, kind, dir = V()) {
+    const b = this.B[bone]; this.pain[bone] = Math.min(1.6, this.pain[bone] + sev); this.injury[bone] = Math.min(1, this.injury[bone] + (kind === 'schmerz' ? 0 : sev * (kind === 'schuss' ? 0.7 : 0.3)));
+    const local = b.toLocal(point, V()); let w = null;
+    if (sev > 0.12) {
+      const n = local.clone(); if (!/head|pelvis|spine|chest/.test(bone)) n.y = 0; if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize();
+      w = this.wounds.find(o => o.bone === bone && o.local.distanceTo(local) < 0.07);
+      if (!w) { if (this.wounds.length >= 12) { const i = this.wounds.findIndex(o => o.kind === 'schmerz'); this.wounds.splice(Math.max(0, i), 1); } w = { bone, local, n, sev: 0, bleed: 0, stain: 0, bruise: 0, drip: 0, band: 0, age: 0, kind, dropT: 0 }; this.wounds.push(w); }
+      w.sev = Math.min(1.3, w.sev + sev); w.age = 0; w.pain = Math.min(1.5, (w.pain || 0) + sev); w.t = this.phys.time; w.kind = kind === 'schmerz' && w.bleed > 0 ? w.kind : kind;
+      if (kind === 'schuss') { w.bleed = Math.min(1.2, w.bleed + 0.75); w.band = 0; } else if (kind !== 'schmerz') { w.bruise = Math.min(1, w.bruise + sev * 0.9); if (sev > 0.5 || (bone === 'head' && sev > 0.35)) { w.bleed = Math.min(1, w.bleed + sev * 0.45); } }
+    }
+    // Schock lähmt die getroffene Stelle kurz
+    const s = this.anim.str; s[bone] = Math.min(s[bone], Math.max(0.05, 0.5 - sev * 0.5)); for (const m of NEIGH(bone)) s[m] = Math.min(s[m], 0.75 - sev * 0.35);
+    this.shock = Math.min(1.5, this.shock + sev);
+    if (bone === 'head' && kind !== 'schmerz' && sev > 0.75) this.knockout(2.5 + sev * 3, 'k.o.');
+    this.brain.feelPain(bone, sev, kind, w, dir); return w;
+  }
+  hit(bone, point, J, sev, kind) { // Impuls + Schmerz
+    const b = this.B[bone]; if (this.anim.mode === 'keys' && this.state !== 'up') { /* beim Aufstehen getroffen */ }
+    if (kind === 'schubs') { for (const [n, k] of [[bone, 0.4], ['chest', 0.3], ['pelvis', 0.2], ['spine', 0.1]]) this.B[n].impulse(J.clone().multiplyScalar(k), n === bone ? point : null); }
+    else b.impulse(J, point);
+    const j = J.length(); if (sev > 0) this.hurt(bone, point, sev, kind, J.clone().normalize());
+    if (this.state === 'up') {
+      const A = this.anim, leg = /thigh|shin|foot/.test(bone);
+      A.vel.x += J.x / 75 * 0.95; A.vel.z += J.z / 75 * 0.95; A.shoved = Math.min(1.3, 0.2 + j / 110);
+      this.balance = Math.max(0.12, this.balance - j / 260 - sev * 0.25 - (leg ? sev * 0.35 : 0));
+      if (A.mode === 'keys' && (j > 45 || sev > 0.45)) this.fall('treffer');
+      else if (leg && sev > 0.5 && Math.random() < 0.35 + sev * 0.45) this.fall('bein');
+      else if (A.vel.length() > 2.6 + 1.6 * this.balance) this.fall('schubs');
+    } else if (this.state === 'rising' && (j > 25 || sev > 0.3)) this.fall('treffer');
+  }
+  knockout(t, why) { this.out = true; this.stun = Math.max(this.stun, t); this.outWhy = why; this.fall('ohnmacht'); this.brain.onKO(); }
+
+  fall(why) {
+    if (this.state === 'falling' || this.state === 'down') { if (this.state === 'down') this.stateT = Math.min(this.stateT, 0.2); return; }
+    const A = this.anim, v = A.vel.clone(); this.brain.interrupt('fall'); this.dropAll();
+    this.ghost(false); A.setMode('limp'); A.ctrl = 0; this.state = 'falling'; this.stateT = 0; this.stillT = 0; this.fallWhy = why; this.fallDir = v.lengthSq() > 0.05 ? v.normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); A.freeHands(); A.look.w = 0.5; A.weightT = 0; A.feet.forEach(f => { f.raise = 0; });
+    if (!this.out) this.sound.voice(Math.random() < 0.5 ? 'oh' : 'uff', 0.7);
+  }
+
+  update(dt) {
+    const A = this.anim, B = this.B; this.stateT += dt; this.alive += dt;
+    this.balance = Math.min(this.maxBalance(), this.balance + dt * 0.45); this.shock = Math.max(0, this.shock - dt * 0.5);
+    this.physiology(dt); this.brain.update(dt);
+    if (this.state === 'up') this.upright(dt); else if (this.state === 'falling') this.falling(dt); else if (this.state === 'down') this.lying(dt); else if (this.state === 'rising') this.rising(dt);
+    // Muskelkraft erholt sich
+    const tone = this.out ? 0.02 : 0.35 + 0.65 * clamp(this.blood * 1.5 - 0.45, 0, 1); A.tone += (tone - A.tone) * (1 - Math.exp(-dt * (this.out ? 9 : 2.5)));
+    for (const n of NAMES) { const mx = this.state === 'falling' ? 0.55 : this.state === 'down' ? 0.42 : 1 - this.injury[n] * 0.35; A.str[n] += (mx - A.str[n]) * (1 - Math.exp(-dt * (A.str[n] > mx ? 8 : 3.2))); }
+    A.limp.L = clamp((this.pain.thighL + this.pain.shinL + this.pain.footL) * 0.8 + (this.injury.thighL + this.injury.shinL + this.injury.footL) * 0.5, 0, 1); A.limp.R = clamp((this.pain.thighR + this.pain.shinR + this.pain.footR) * 0.8 + (this.injury.thighR + this.injury.shinR + this.injury.footR) * 0.5, 0, 1);
+    A.accel = lerp(2.2, 6.5, this.balance) * (1 - 0.4 * Math.max(A.limp.L, A.limp.R));
+    A.update(dt); this.heldItems(dt);
+  }
+  maxBalance() { return clamp(1 - Math.max(this.anim.limp.L, this.anim.limp.R) * 0.35 - (1 - this.blood) * 0.7 - this.brain.need.muede * 0.15, 0.15, 1); }
+
+  // Nach dem Physikschritt: Körper führt, Wille folgt
+  post(dt) {
+    const A = this.anim, B = this.B; this.offT = Math.max(0, this.offT - dt);
+    if (this.state === 'up') {
+      const e = V().subVectors(B.pelvis.p, B.pelvis.tp1); const ey = e.y; e.y = 0; const l = e.length();
+      if (A.mode === 'stand') { if (l > 0.025) { A.pos.addScaledVector(e, 0.16); A.vel.addScaledVector(e, Math.min(1.2, l * 5) * 0.55); } }
+      const up = V(0, 1, 0).applyQuaternion(B.chest.q), upT = V(0, 1, 0).applyQuaternion(B.chest.tq1), tilt = up.angleTo(upT);
+      if (l > 0.42 || ey < -0.3 || tilt > 1.05) this.lostT = (this.lostT || 0) + dt; else this.lostT = 0;
+      if (this.lostT > 0.07) this.fall('gleichgewicht');
+      if (A.mode === 'stand') { const sp = V().subVectors(A.vel, A.want).length(); if (sp > 3.1 + 1.4 * this.balance) this.fall('schwung');
+        for (const f of A.feet) { const b = B['foot' + f.S]; if (!f.planted && b.wallHit && A.vel.length() > 0.9 && b.touching !== 'world' && Math.random() < 0.05) { this.brain.say('Ups!', 1); A.lean.addScaledVector(A.vel, 0.12); this.balance *= 0.6; } } }
+    }
+    for (const n of NAMES) { // Aufpralle spüren
+      const b = B[n]; if (b.impact < 1.6) continue; const by = b.impactBy;
+      if (by && by.group === 'npc') continue; if (by && (by.held || by.ignoreNpc)) continue; const foot = n.startsWith('foot'); if (this.state === 'up' && (foot || /farm|hand/.test(n)) && (!by || (by.mass < 3 && !(by.thrown > 0)))) continue; if (this.state === 'up' && foot && by) continue;
+      const m = by ? by.mass : 30, i = b.impact, now = this.phys.time; if (b.lastImp && now - b.lastImp < 0.25) continue; b.lastImp = now;
+      const sev = clamp((i - (by ? 1.8 : 2.4)) * (by ? 0.035 + Math.min(m, 12) * 0.012 : 0.1) * (n === 'head' ? 1.7 : foot || n.startsWith('hand') ? 0.5 : 1), 0, 1); if (i > 1.5) this.sound.thud(i * (foot ? 0.4 : 1));
+      if (!by && i > 2.4) this.fx.puff(b.impactP, 3, 0.05);
+      if (this.state === 'up' && by) { A.vel.addScaledVector(b.impactN, Math.min(2, i * Math.min(m, 25) / 75)); this.brain.startle(by, i); }
+      if (sev > 0.04) this.hurt(n, b.impactP.clone(), sev, by ? 'ding' : 'sturz', b.impactN);
+    }
+  }
+
+  upright(dt) { const A = this.anim; A.ctrl += (clamp(0.25 + this.balance, 0, 1) - A.ctrl) * (1 - Math.exp(-dt * 5)); if (this.out) this.fall('ohnmacht'); if (this.blood < 0.42) this.knockout(9, 'Blutverlust'); }
+
+  falling(dt) {
+    const A = this.anim, B = this.B, c = B.chest, v = c.v, d = V(v.x, 0, v.z); if (d.length() < 0.35) d.copy(this.fallDir); d.normalize();
+    const f = V(0, 0, 1).applyQuaternion(c.q), back = f.dot(d) < -0.25; A.spineFK.set(back ? 0.55 : 0.1, 0, 0); A.headAddT.set(back ? 0.6 : -0.45, 0, 0); A.legFK.L = [0.55, 0.8, 0.12]; A.legFK.R = [0.35, 0.95, 0.12];
+    if (!this.out && c.p.y > 0.22) { // sich mit den Armen abfangen
+      const r = V(-d.z, 0, d.x); for (const S of ['L', 'R']) { const s = S === 'L' ? 1 : -1, side = Math.sign(r.dot(V(s, 0, 0).applyQuaternion(c.q))) || s; const g = this.phys.heightAt(c.p.x + d.x * 0.4, c.p.z + d.z * 0.4, c.p.y); A.setHand(S, { frame: 'world', p: c.p.clone().addScaledVector(d, 0.42).addScaledVector(r, side * 0.2).setY(Math.max(g + 0.04, c.p.y - 0.52)), n: V(0, -1, 0), curl: 0, speed: 16 }, 7); }
+    } else A.freeHands();
+    if (c.v.length() < 0.55 && B.pelvis.v.length() < 0.55) this.stillT += dt; else this.stillT = 0;
+    if ((this.stillT > 0.35 && this.stateT > 0.5) || this.stateT > 7) { this.state = 'down'; this.stateT = 0; A.headAddT.set(0, 0, 0); this.downFor = this.brain.downTime(); if (!this.out && this.shock > 0.25) this.sound.voice('stoehn', 0.7); }
+  }
+  lying(dt) {
+    const A = this.anim, p = clamp(this.totalPain, 0, 2), T = this.phys.time; A.look.w = 0.7;
+    if (this.out) { A.freeHands(); A.spineFK.set(0.05, 0, 0); A.legFK.L = [0.15, 0.25, 0.15]; A.legFK.R = [0.1, 0.35, 0.15]; this.stateT = 0; return; }
+    const k = clamp(p * 0.8, 0, 1), wr = Math.sin(T * 1.7) * 0.2 * k; A.spineFK.set(0.15 + k * 0.5 + wr, noise(T * 0.6, 1) * 0.35 * k, noise(T * 0.5, 2) * 0.3 * k); A.legFK.L = [0.35 + k * 0.9 + wr, 0.6 + k * 1.0 - wr, 0.1]; A.legFK.R = [0.25 + k * 0.7 - wr, 0.5 + k * 1.1 + wr, 0.12];
+    if (this.stateT > this.downFor && this.B.pelvis.v.length() < 0.7 && !this.phys.grab) this.rise();
+  }
+  rise() {
+    const A = this.anim, B = this.B, f = V(0, 0, 1).applyQuaternion(B.chest.q), up = V(0, 1, 0).applyQuaternion(B.pelvis.q), supine = f.y > -0.1; let d = supine ? up.clone().negate() : up.clone(); d.y = 0; if (d.lengthSq() < 0.02) d.set(0, 0, 1);
+    const yaw = Math.atan2(d.x, d.z), pos = B.pelvis.p.clone(); pos.y = this.phys.heightAt(pos.x, pos.z, pos.y + 0.1); A.freeHands(); for (const n of NAMES) { A.t[n].q.copy(B[n].q); A.t[n].p.copy(B[n].p); }
+    A.playKeys({ pos, yaw }, supine ? SUPINE() : PRONE, { speed: clamp(1.15 - this.totalPain * 0.3 - (1 - this.blood) * 0.6 - this.brain.need.muede * 0.25, 0.45, 1.2), fade: 0.7 }); this.riseKeys = supine; this.state = 'rising'; this.stateT = 0; A.ctrl = 0.05; if (this.totalPain > 0.3) this.sound.voice('uff', 0.5);
+  }
+  rising(dt) {
+    const A = this.anim, B = this.B; A.ctrl += (1 - A.ctrl) * (1 - Math.exp(-dt * 2.6)); A.look.w = 0.8; if (this.out) { this.fall('ohnmacht'); return; }
+    if (A.keys && !A.keys.done) { const e = B.pelvis.p.distanceTo(B.pelvis.tp1); if (e > 0.4 && this.stateT > 0.8) { this.badT = (this.badT || 0) + dt; if (this.badT > 0.6) { this.badT = 0; this.fall('nochmal'); return; } } else this.badT = 0; return; }
+    this.stand(); this.brain.onStand();
+  }
+  ghost(on) { for (const n of NAMES) this.B[n].noStat = on; } // beim Klettern führen die Keyframes, nicht die Wandkollision
+  // Von einer Keyframe-Haltung zurück in den freien Stand
+  stand() { this.ghost(false); const A = this.anim, K = A.keys; if (K) { const c = K.cur || A.evalKeys(K), R = qy(K.frame.yaw), p = V(c.p[0], 0, c.p[2]).applyQuaternion(R).add(K.frame.pos); p.y = K.frame.pos.y + Math.max(0, c.p[1] - 0.95); const yaw = K.frame.yaw, loc = [c.fl, c.fr].map(a => { const w = V(a[0], 0, a[2]).sub(V(c.p[0], 0, c.p[2])); return [w.x, 0, w.z]; }); A.setMode('stand', 0.35); A.resetFeet(p, yaw, loc); } else A.setMode('stand', 0.35); this.state = 'up'; this.stateT = 0; A.look.w = 1; }
+
+  // ── Körperhaushalt ──
+  physiology(dt) {
+    const now = this.phys.time; if (this.stun > 0) { this.stun -= dt; if (this.stun <= 0) { this.out = false; this.brain.onWake(); if (this.blood < 0.5) this.blood = 0.5; } }
+    let bleed = 0;
+    this.wounds.forEach(w => {
+      w.age += dt; const held = this.brain.holding === w ? 0.35 : 1; w.pain = Math.max(w.sev * (w.band ? 0.06 : 0.16), (w.pain || 0) - dt * 0.055 * (w.band ? 2 : 1)); if (w.kind === 'schmerz' || w.sev < 0.35) { w.sev = Math.max(0, w.sev - dt * 0.03); }
+      if (w.bleed > 0) { const r = w.bleed * held * (w.band ? 0.05 : 1); bleed += r; w.stain = Math.min(1, w.stain + dt * r * 0.9 * (1 - w.stain * 0.6)); w.drip = Math.min(1, w.drip + dt * r * 0.12); w.bleed = Math.max(0, w.bleed - dt * (this.out ? 0.09 : 0.012) * (w.band ? 6 : 1)); w.dropT -= dt * r * 5; if (w.dropT < 0 && !w.band) { w.dropT = 0.5 + Math.random(); const b = this.B[w.bone], p = b.toWorld(w.local, V()); this.fx.drop(p, b.velAt(p, V()).multiplyScalar(0.6), 0.008); if (this.state === 'down') { const y = this.phys.heightAt(p.x, p.z, p.y + 0.1); if (p.y - y < 0.25) this.fx.spot(p.x, p.z, y, 0.045 * Math.sqrt(r + 0.2)); } } }
+    });
+    this.wounds = this.wounds.filter(w => w.sev > 0.02 || w.stain > 0.05 || w.band);
+    this.blood = clamp(this.blood - bleed * dt * 0.0065 + (bleed < 0.05 ? dt * 0.006 : 0), 0.2, 1);
+    for (const n of NAMES) { let base = 0; for (const w of this.wounds) if (w.bone === n) base = Math.max(base, w.pain * 0.55); this.pain[n] = Math.max(base, this.pain[n] - dt * 0.11); if (!this.wounds.some(w => w.bone === n && w.sev > 0.3 && !w.band)) this.injury[n] = Math.max(0, this.injury[n] - dt * 0.012); }
+    const U = this.human.uni; U.uPale.value = clamp((1 - this.blood) * 1.5, 0, 1); U.uRed.value += ((this.brain.emo.wut * 0.8 + this.brain.need.warm * 0.4) - U.uRed.value) * dt * 2;
+    for (let i = 0; i < 12; i++) { const w = this.wounds[i], a = U.uW.value[i], b = U.uI.value[i]; if (!w || (w.stain < 0.01 && w.bruise < 0.05 && !w.band)) { a.w = 0; continue; } const p = this.human.bindPos(w.bone, w.local); a.set(p.x, p.y, p.z, 0.022 + 0.05 * Math.sqrt(w.stain) + 0.018 * w.bruise * (w.stain < 0.05 ? 1.4 : 0)); b.set(this.fx.blood ? Math.min(1, w.stain * 2.5) : 0, w.bruise, w.band, w.drip * 1.6); }
+  }
+  heal() { for (const w of this.wounds) { w.bleed = 0; } this.wounds = []; for (const n of NAMES) { this.pain[n] = 0; this.injury[n] = 0; this.anim.str[n] = 1; } this.blood = 1; this.shock = 0; this.balance = 1; if (this.out) { this.stun = 0.01; } this.handBlood = null; }
+
+  // ── Dinge in Händen ──
+  grabItem(S, b) { if (!b || b.held || !b.enabled) return false; b.held = this; b.wake(); b.enabled = false; b.ignoreNpc = true; this.held[S] = b; return true; }
+  release(S, vel) { const b = this.held[S]; if (!b) return null; this.held[S] = null; const h = this.B['hand' + S]; b.held = null; b.enabled = true; b.asleep = false; b.sleepT = 0; b.v.copy(vel || h.v); b.w.set(0, 0, 0); b.lp.copy(b.p); b.lq.copy(b.q); this.later(0.35, () => { if (!b.held) b.ignoreNpc = false; }); return b; }
+  carryItem(b) { if (!b || !b.enabled) return false; this.carry = b; b.held = this; b.ignoreNpc = true; b.wake(); b.canSleep = false; this.carryQ = this.B.chest.q.clone().conjugate().multiply(b.q); this.carryT = 0; b.tp1.copy(b.p); b.tq1.copy(b.q); return true; }
+  dropCarry(vel) { const b = this.carry; if (!b) return null; this.carry = null; b.held = null; b.gp = b.gr = 0; b.gscale = 1; b.canSleep = true; b.wake(); if (vel) b.v.copy(vel); this.later(0.5, () => { if (!b.held) b.ignoreNpc = false; }); return b; }
+  dropAll() { this.release('L'); this.release('R'); this.dropCarry(); }
+  later(t, f) { (this.timers = this.timers || []).push({ t, f }); }
+  itemLoc(S, b) { const s = S === 'L' ? 1 : -1; return { p: b.kind === 'verbandskasten' ? V(0, -0.17, 0) : V(-s * (0.018 + b.half.x), -0.035, 0.01), q: b.kind === 'flasche' ? new Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2) : new Quaternion() }; }
+  heldItems(dt) {
+    this.timers = (this.timers || []).filter(o => (o.t -= dt) > 0 || (o.f(), false));
+    for (const S of ['L', 'R']) { const b = this.held[S]; if (!b) continue; const h = this.B['hand' + S]; b.lp.copy(b.p); b.lq.copy(b.q); const o = this.itemLoc(S, b); b.p.copy(o.p).applyQuaternion(h.q).add(h.p); b.q.copy(h.q).multiply(o.q); }
+    const b = this.carry; if (b) { this.carryT += dt; const c = this.anim.t.chest, k = clamp(this.carryT / 0.8, 0, 1), big = b.half.x > 0.2; b.tp0.copy(b.tp1); b.tq0.copy(b.tq1); const g = (this.carryPos || V(0, big ? -0.22 : -0.12, big ? 0.42 : 0.33)).clone().applyQuaternion(c.q).add(c.p); b.tp1.lerp(g, 1 - Math.exp(-dt * (3 + k * 12))); const tq = big ? qy(this.anim.yaw + Math.round(0)) : c.q.clone(); b.tq1.slerp(tq, 1 - Math.exp(-dt * 6)); b.tv.subVectors(b.tp1, b.tp0).divideScalar(dt); b.tw.set(0, 0, 0); b.gp = 32; b.gr = 26; b.amax = 160; b.almax = 900; b.gscale = 0; if (b.p.distanceTo(b.tp1) > 0.55) { this.dropCarry(); this.brain.say('Mist, verloren!', 1.4); } }
+  }
+
+  // ── Rendern ──
+  render(a, dt) {
+    const H = this.human, B = this.B; for (const n of NAMES) { const b = B[n], o = H.bones[n]; o.position.lerpVectors(b.lp, b.p, a); o.quaternion.slerpQuaternions(b.lq, b.q, a); }
+    const br = Math.sin(this.anim.breath) * this.anim.breathDepth; H.bones.chest.scale.set(1 + br * 0.008, 1, 1 + br * 0.022); H.bones.spine.scale.set(1 - br * 0.002, 1, 1 + br * 0.01);
+    H.mesh.updateMatrixWorld(true);
+    for (const S of ['L', 'R']) { const b = this.held[S]; if (!b) continue; const o = H.bones['hand' + S], loc = this.itemLoc(S, b); b.mesh.position.copy(loc.p).applyQuaternion(o.quaternion).add(o.position); b.mesh.quaternion.copy(o.quaternion).multiply(loc.q); }
+    // Lidschlag
+    this.blinkT -= dt; if (this.blinkT < 0) { this.blinkT = 1.2 + Math.random() * 4.5 - this.brain.emo.angst; this.blink = 1; } this.blink = Math.max(0, this.blink - dt * 7); const f = H.face; f.target.blink = this.out ? 1 : Math.sin(Math.min(1, this.blink) * Math.PI); f.update(dt, this.anim.look.eyeY, this.anim.look.eyeP, 1 + this.brain.emo.angst * 0.5 + clamp(this.totalPain, 0, 1) * 0.3);
+  }
+}
