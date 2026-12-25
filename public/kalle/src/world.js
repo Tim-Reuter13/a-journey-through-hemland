@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Body } from './physics.js';
 import { buildParcours } from './parcours.js';
+import { buildSwords } from './sword.js';
 
 export const lam = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, ...o });
 export const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
@@ -64,7 +65,7 @@ export function buildWorld(scene, phys) {
   // Radio
   { const r = new THREE.Group(), x = -5.6, z = 5.4; add(box(0.5, 0.42, 0.4, woodD), x, 0.21, z); r.add(box(0.44, 0.24, 0.14, lam(0x2c3438))); for (const s of [-1, 1]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 12), lam(0xe0a52e)); sp.rotation.x = Math.PI / 2; sp.position.set(s * 0.12, -0.02, 0.075); r.add(sp); } const h = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 5, 10, Math.PI), metal); h.position.y = 0.11; r.add(h); r.traverse(o => { o.castShadow = true; }); r.position.set(x, 0.54, z); r.rotation.y = Math.PI * 0.75; scene.add(r); W.radio = r; W.spots.radio = { pos: new THREE.Vector3(x + 1.5, 0, z - 1.4), look: new THREE.Vector3(x, 0.5, z), yaw: Math.PI * 0.75 }; phys.addStatic([x, 0.33, z], [0.27, 0.33, 0.22], { tag: 'radio', walk: false }); }
 
-  buildParcours(W, scene, phys);
+  buildParcours(W, scene, phys); buildSwords(W, scene, phys);
   // ── bewegliche Dinge ──
   const corners = (h, r) => { const o = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) o.push([i * (h[0] - r), j * (h[1] - r), k * (h[2] - r), r]); return o; };
   const prop = (kind, mesh, o) => { mesh.traverse(m => { m.castShadow = m.receiveShadow = true; }); scene.add(mesh); const b = phys.add(new Body({ name: kind, canSleep: true, ...o })); b.mesh = mesh; b.kind = kind; b.home = { p: b.p.clone(), q: b.q.clone() }; if (o.small) b.small = true; W.props.push(b); return b; };
@@ -100,7 +101,7 @@ export function buildWorld(scene, phys) {
     const out = []; let cur = [a.x, a.z], i = 0; while (i < pts.length) { let j = pts.length - 1; while (j > i && !W.clear(cur[0], cur[1], pts[j][0], pts[j][1], 0.24, ign)) j--; out.push(pts[j]); cur = pts[j]; i = j + 1; }
     if (!blocked(goal[0], goal[1], 0.12, ign)) out.push(goal); return out;
   };
-  W.reset = () => { for (const b of W.props) { b.enabled = true; b.mesh.visible = true; b.p.copy(b.home.p); b.q.copy(b.home.q); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.wake(); b.gp = b.gr = 0; b.gscale = 1; b.held = null; b.ignoreNpc = false; b.mesh.scale.setScalar(1); if (b.fill != null) b.fill = 1; if (b.bites != null) b.bites = 0; } };
+  W.reset = () => { for (const b of W.props) { if (b.kind === 'schwert') { if (b.held) b.held.release(b.held.held.L === b ? 'L' : 'R'); W.homeSword(b); b.mesh.visible = true; continue; } b.enabled = true; b.mesh.visible = true; b.p.copy(b.home.p); b.q.copy(b.home.q); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.wake(); b.gp = b.gr = 0; b.gscale = 1; b.held = null; b.ignoreNpc = false; b.mesh.scale.setScalar(1); if (b.fill != null) b.fill = 1; if (b.bites != null) b.bites = 0; } };
   // Dinge, die aus der Welt fallen, zurückholen
   W.tidy = () => { for (const b of W.props) if (b.enabled && (Math.abs(b.p.x) > 13 || b.p.z < -13 || b.p.z > 27 || b.p.y < -2 || !isFinite(b.p.x))) { b.p.set((Math.random() - 0.5) * 3, 1.2, 4); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.wake(); } };
   return W;

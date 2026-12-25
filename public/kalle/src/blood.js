@@ -1,0 +1,61 @@
+// Blut als Flüssigkeit: Tropfen fliegen ballistisch mit Luftwiderstand, hinterlassen je nach Aufprallwinkel runde oder
+// langgezogene Flecken, laufen an Wänden herunter, sammeln sich zu Lachen und trocknen vom Rand her dunkel ein.
+import * as THREE from 'three';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, UP = V(0, 1, 0), HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V(), S = V(), X = V(), Yv = V(), Z = V(), T = V(), lq = V();
+
+export class Blood {
+  constructor(scene, phys, low) {
+    this.phys = phys; this.on = true; this.people = []; this.cell = new Map(); this.nd = low ? 340 : 520; this.di = 0; this.t = 0; this.ns = low ? 420 : 640; this.si = 0; this.stat = []; this.statT = 0; this.drops = Array.from({ length: this.nd }, () => ({ on: false, p: V(), v: V(), s: 0, age: 0 }));
+    this.dm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x7a0506, roughness: 0.12, metalness: 0.05 }), this.nd); for (let i = 0; i < this.nd; i++) this.dm.setMatrixAt(i, HIDE); this.dm.frustumCulled = false; this.dm.castShadow = true; scene.add(this.dm);
+    const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); this.iA = new THREE.InstancedBufferAttribute(new Float32Array(this.ns * 4), 4); this.iB = new THREE.InstancedBufferAttribute(new Float32Array(this.ns * 2), 2); g.setAttribute('iA', this.iA); g.setAttribute('iB', this.iB); this.u = { uNow: { value: 0 }, uRain: { value: 0 } };
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, this.u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iA; attribute vec2 iB; varying vec2 vU; varying vec4 vA; varying vec2 vBB;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vU=vec2(position.x,-position.z); vA=iA; vBB=iB;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec2 vU; varying vec4 vA; varying vec2 vBB; uniform float uNow,uRain; float gThick, gDry;
+        float hh(vec2 p){ p=fract(p*vec2(.1031,.11369)+vA.x*.137); p+=dot(p,p.yx+19.19); return fract((p.x+p.y)*p.x*37.7); }
+        float nn(vec2 x){ vec2 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x),f.y); }
+        float shape(vec2 p){ float r=length(p), a=atan(p.y,p.x), k=vA.z; vec2 c=vec2(cos(a),sin(a));
+          if(k<.5){ // Spritzer: Kern mit Zacken und Nebentropfen
+            float R=.42+.12*nn(c*1.7+3.)+.3*pow(nn(c*6.5+9.),4.); float d=R-r; vec2 q=p*4.5, ce=floor(q); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=ce+vec2(x,y), o=vec2(hh(g),hh(g+7.3)); float l=length((g+.5)/4.5), rr=step(.62,hh(g+3.1))*(.05+.2*hh(g+5.7))*step(l,.93)*smoothstep(1.05,.45,l); d=max(d,(rr-length(q-g-.2-.6*o))/4.5); } return d; }
+          if(k<1.5){ float R=.84+.13*(nn(c*1.4+2.)-.5)+.06*(nn(c*4.+5.)-.5); return R-r; } // Lache
+          if(k<2.5){ // Läufer an der Wand: oben der Fleck, darunter Bahnen
+            vec2 q=vec2(p.x*vBB.x,p.y); float top=1.-vBB.y*1.1, d=vBB.y*.62-length(vec2(q.x/ max(vBB.x,.01)*vBB.y,p.y-top)); d+=.12*vBB.y*(nn(c*4.)-.5); for(int i=0;i<3;i++){ float f=float(i), x=(hh(vec2(f,2.))-.5)*.9, len=mix(.35,1.9,hh(vec2(f,8.)))*vA.w, w=.075+.05*hh(vec2(f,4.)); x+=.04*sin(p.y*7.+f*4.); float e=top-len; float y=clamp(p.y,e,top); float ww=w*(p.y<e+.09?1.35:.8); d=max(d,ww-length(vec2(p.x-x,(p.y-y)*2.))); } return d*.8; }
+          float y=p.y*.5+.5, w=.42*pow(sin(3.1416*pow(clamp(y,0.,1.),.62)),.8)*(1.-.55*y); float d=(w-abs(p.x+.05*sin(p.y*5.+vA.x)))*step(-.93,p.y)*step(p.y,.9); // Schweif
+          vec2 q=vec2(p.x*3.,p.y*6.), ce=floor(q); for(int j=-1;j<=1;j++){ vec2 g=ce+vec2(0,j); if(g.y>1.&&abs(g.x+.5)<2.){ float rr=step(.5,hh(g))*(.1+.18*hh(g+2.)); d=max(d,(rr-length((q-g-.5)*vec2(1.,.6)))/6.); } } return d; }`)
+        .replace('#include <color_fragment>', `
+          float dd=shape(vU), aa=smoothstep(0.,.035,dd); if(aa<.02) discard; float age=(uNow-vA.y); gDry=clamp(age/(vA.z>.5&&vA.z<1.5?95.:38.),0.,1.)*(1.-uRain); float ed=smoothstep(.0,.16,dd); gDry=clamp(gDry*1.35-ed*.35*(1.-gDry),0.,1.); gThick=vA.z>.5&&vA.z<1.5?smoothstep(0.,.2,dd):smoothstep(0.,.3,dd)*.8;
+          vec3 wet=mix(vec3(.36,.012,.010),vec3(.115,.003,.005),gThick), dry=mix(vec3(.17,.035,.018),vec3(.075,.014,.010),smoothstep(.0,.05,dd)*.4+.6*(1.-ed)); diffuseColor=vec4(mix(wet,dry,gDry),aa*mix(.96,.9,gDry)*vA.w0);`.replace('vA.w0', '1.'))
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.22,.07,gThick), .82, gDry);')
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n { vec3 dpx=dFdx(-vViewPosition), dpy=dFdy(-vViewPosition); float hx=dFdx(gThick), hy=dFdy(gThick); vec3 r1=cross(dpy,normal), r2=cross(normal,dpx); float det=dot(dpx,r1); vec3 gr=sign(det)*(hx*r1+hy*r2); normal=normalize(abs(det)*normal-.0065*(1.-gDry)*gr); }'); };
+    this.sm = new THREE.InstancedMesh(g, mat, this.ns); this.sm.frustumCulled = false; this.sm.receiveShadow = true; this.sm.renderOrder = 1; for (let i = 0; i < this.ns; i++) this.sm.setMatrixAt(i, HIDE); scene.add(this.sm); this.a = Array.from({ length: this.ns }, (_, i) => ({ on: false, i, p: V(), n: V(0, 1, 0), d: V(0, 0, 1) }));
+  }
+  drop(p, v, s = 0.009) { if (!this.on) return; const d = this.drops[this.di = (this.di + 1) % this.nd]; d.on = true; d.p.copy(p); d.v.copy(v); d.s = s * (0.42 + R() * 0.6); d.age = 0; }
+  // Fächer aus Tropfen: wenige große, viele feine
+  spray(p, dir, n, sp = 2, spread = 0.5, s = 0.009) { for (let i = 0; i < n; i++) { const f = R(), k = f < 0.25 ? 1.3 : 0.55; T.set(R() - 0.5, R() - 0.35, R() - 0.5).multiplyScalar(spread * 2).add(dir).multiplyScalar(sp * (0.35 + R() * 0.9) * (f < 0.25 ? 0.8 : 1.15)); this.drop(p, T, s * k); } }
+  mark(p, n, kind, sx, sy, dir) {
+    const o = this.a[this.si = (this.si + 1) % this.ns]; o.on = true; o.p.copy(p); o.n.copy(n); o.d.copy(dir || V(R() - 0.5, R() - 0.5, R() - 0.5)); o.kind = kind; o.sx = sx; o.sy = sy; o.k = kind === 1 ? 0.35 : 0.55; o.K = 1; o.t = this.t; o.run = 0; o.runT = kind === 2 ? 0.35 + R() * 0.65 : 0; this.iA.setXYZW(o.i, R() * 40, this.t, kind, 0); this.iB.setXY(o.i, sx / sy, Math.min(0.5, sx / sy)); this.iA.needsUpdate = this.iB.needsUpdate = true; o.dirty = true; return o;
+  }
+  hit(d, n, y) { // Tropfen trifft Fläche: Winkel bestimmt die Form
+    const sp = d.v.length(), c = Math.abs(d.v.dot(n)) / (sp || 1), r = d.s * (2.7 + Math.min(2.2, sp * 0.42)); T.copy(d.v).addScaledVector(n, -d.v.dot(n)); if (Math.abs(n.y) < 0.6) { const big = d.s > 0.0075 && R() < 0.55; if (big) { const L = r * (3 + R() * 5); lq.copy(d.p); lq.y -= L - r * 1.1; this.mark(lq, n, 2, r * 1.3, L, UP); } else this.mark(d.p, n, c < 0.55 ? 3 : 0, r * 1.1, r * (c < 0.55 ? Math.min(3.4, 1 / Math.max(0.28, c)) : 1.1), T.clone()); return; }
+    if (this.merge(d.p.x, d.p.z, y, r)) return; const key = Math.floor(d.p.x / 0.085) * 4096 + Math.floor(d.p.z / 0.085), c0 = this.cell.get(key) || 0; this.cell.set(key, c0 + 1); if (c0 >= 4) { this.cell.set(key, 0); this.pool(d.p.x, d.p.z, y, 0.034); return; } if (c < 0.6 && sp > 1.2) this.mark(d.p, n, 3, r * 0.95, r * Math.min(3.6, 1.1 / Math.max(0.28, c)), T.clone()); else this.mark(d.p, n, 0, r * 1.5, r * 1.5);
+  }
+  merge(x, z, y, r) { for (const o of this.a) if (o.on && o.kind === 1 && Math.abs(o.p.y - y) < 0.05) { const l = Math.hypot(o.p.x - x, o.p.z - z); if (l < o.sx * o.k * 0.8) { o.sx = o.sy = Math.min(0.75, Math.sqrt(o.sx * o.sx + r * r * 0.55)); o.dirty = true; this.wet(o); return true; } } return false; }
+  wet(o) { if (this.t - o.t > 4) { o.t = this.t; this.iA.setY(o.i, this.t - 2); this.iA.needsUpdate = true; } }
+  pool(x, z, y, r) { if (!this.on) return; for (const o of this.a) if (o.on && o.kind === 1 && Math.abs(o.p.y - y) < 0.05 && Math.hypot(o.p.x - x, o.p.z - z) < Math.max(0.09, o.sx * o.k * 0.75)) { const l = Math.min(0.75, Math.sqrt(o.sx * o.sx + r * r * 1.3)), s = 0.12; o.p.x += (x - o.p.x) * s * r / l; o.p.z += (z - o.p.z) * s * r / l; o.sx = o.sy = l; o.dirty = true; this.wet(o); return; } this.mark(P.set(x, y, z), UP, 1, r * 1.5, r * 1.5); }
+  near(p) { for (const o of this.a) if (o.on && o.kind < 2 && o.sx * o.k > 0.055 && Math.abs(o.p.y - p.y) < 0.08 && this.t - o.t < 60 && Math.hypot(o.p.x - p.x, o.p.z - p.z) < o.sx * o.k * 0.8 + 0.04) return true; return false; }
+  update(dt, rain = 0) {
+    this.t += dt; this.u.uNow.value = this.t; this.u.uRain.value = rain * 0.7; let any = false, box = null; const g = this.phys.gravity;
+    if ((this.statT -= dt) < 0) { this.statT = 0.25; const c = V(); let k = 0; for (const d of this.drops) if (d.on) { c.add(d.p); k++; } if (k) { c.multiplyScalar(1 / k); this.stat = this.phys.statics.filter(s => s.half.y > 0.12 && s.c.distanceTo(c) < s.R + 4); } }
+    for (let i = 0; i < this.nd; i++) {
+      const d = this.drops[i]; if (!d.on) { if (d.was) { this.dm.setMatrixAt(i, HIDE); d.was = false; any = true; } continue; } d.age += dt; const sp = d.v.length(); d.v.multiplyScalar(1 - Math.min(0.2, dt * (0.1 + sp * 0.0011 / d.s))); d.v.y += g * dt; const px = d.p.x, py = d.p.y, pz = d.p.z; d.p.addScaledVector(d.v, dt); if (this.phys.wind.x) d.v.addScaledVector(this.phys.wind, dt * 0.6);
+      const y = this.phys.heightAt(d.p.x, d.p.z, py + 0.03); if (d.p.y < y + 0.003) { d.on = false; d.p.y = y; this.hit(d, UP, y); } else {
+        for (const s of this.stat) { lq.copy(d.p).sub(s.c).applyQuaternion(s.qi); if (Math.abs(lq.x) < s.half.x + 0.003 && Math.abs(lq.y) < s.half.y && Math.abs(lq.z) < s.half.z + 0.003) { const ax = s.half.x - Math.abs(lq.x), az = s.half.z - Math.abs(lq.z), n = ax < az ? V(Math.sign(lq.x), 0, 0) : V(0, 0, Math.sign(lq.z)); if (ax < az) lq.x = Math.sign(lq.x) * (s.half.x + 0.003); else lq.z = Math.sign(lq.z) * (s.half.z + 0.003); d.p.copy(lq).applyQuaternion(s.q).add(s.c); d.on = false; this.hit(d, n.applyQuaternion(s.q), 0); break; } }
+        if (d.on && d.age > 0.07 && (i + (this.fr | 0)) % 2 === 0) for (const n of this.people) { if (!n.active || n.B.chest.p.distanceToSquared(d.p) > 1.7) continue; let hit = null; for (const m in n.B) { const b = n.B[m]; if (b.p.distanceToSquared(d.p) < b.radius * b.radius) { for (const s of b.spheres) { S.copy(s.o).applyQuaternion(b.q).add(b.p); if (S.distanceToSquared(d.p) < s.r * s.r) { hit = b; break; } } if (hit) break; } } if (hit) { n.dmg.stain(hit.name, hit.toLocal(d.p, V()), 0.02 + d.s * 2.5, 0.4 + d.s * 22); d.on = false; break; } }
+      }
+      const l = 1 + Math.min(4.5, sp * 0.62); M.compose(d.p, Q.setFromUnitVectors(UP, sp > 0.01 ? P.copy(d.v).normalize() : UP), S.set(d.s / Math.sqrt(l) * 1.1, d.s * l * 0.8, d.s / Math.sqrt(l) * 1.1)); this.dm.setMatrixAt(i, M); d.was = true; any = true;
+    } this.fr = ((this.fr || 0) + 1) % 1000; if (any) this.dm.instanceMatrix.needsUpdate = true;
+    let sp = false; for (const o of this.a) { if (!o.on) continue; if (o.K - o.k > 0.004) { o.k += (o.K - o.k) * Math.min(1, dt * (o.kind === 1 ? 0.55 : 14)); o.dirty = true; } if (o.kind === 2 && o.run < o.runT) { o.run = Math.min(o.runT, o.run + dt * (0.55 - 0.4 * o.run / o.runT)); this.iA.setW(o.i, o.run); this.iA.needsUpdate = true; } if (!o.dirty) continue; o.dirty = false; Z.copy(o.d).addScaledVector(o.n, -o.d.dot(o.n)); if (Z.lengthSq() < 1e-6) Z.set(1, 0, 0).addScaledVector(o.n, -o.n.x); Z.normalize(); X.crossVectors(Z, o.n).normalize(); Yv.copy(o.n); const k = o.kind === 2 ? 1 : o.k; M.makeBasis(X.multiplyScalar(o.sx * k), Yv, Z.multiplyScalar(-o.sy * k)); M.setPosition(P.copy(o.p).addScaledVector(o.n, 0.0035 + (o.i % 97) * 0.00002 + (o.kind === 1 ? 0 : 0.0015))); this.sm.setMatrixAt(o.i, M); sp = true; } if (sp) this.sm.instanceMatrix.needsUpdate = true;
+  }
+  clean() { this.cell.clear(); for (const o of this.a) { o.on = false; this.sm.setMatrixAt(o.i, HIDE); } this.sm.instanceMatrix.needsUpdate = true; for (const d of this.drops) d.on = false; }
+}

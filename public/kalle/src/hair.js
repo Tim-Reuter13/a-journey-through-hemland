@@ -20,6 +20,7 @@ export const STYLES = {
 export const COLORS = [['Braun', 0x3a2415, 0x6b4a31], ['Blond', 0x7d5a2c, 0xd9b36c], ['Schwarz', 0x0b0a0c, 0x22202a], ['Rot', 0x5a1e0c, 0xb5501e], ['Grau', 0x4d4c4e, 0xa9a8a6], ['Türkis', 0x0c4a52, 0x2fc0b4]];
 
 export class Hair {
+  show(on) { this.mesh.visible = on; }
   constructor(human, scene, world, low) {
     Object.assign(this, { human, world, low }); this.max = low ? 3000 : 5200; this.G = 190;
     const n = J * this.G; this.x = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.r = new Float32Array(n * 3); this.sl = new Float32Array(this.G); this.st = new Float32Array(this.G * J); this.on = 0;

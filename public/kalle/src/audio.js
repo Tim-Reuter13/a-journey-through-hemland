@@ -20,6 +20,10 @@ export class Sound {
   rain(on) { const c = this.ctx; if (!c) return; if (on && !this.rn) { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; b.type = 'highpass'; b.frequency.value = 1400; g.gain.value = 0; g.gain.setTargetAtTime(0.09, c.currentTime, 0.8); s.connect(b); b.connect(g); g.connect(this.out); s.start(); this.rn = { s, g }; } else if (!on && this.rn) { const r = this.rn; this.rn = null; r.g.gain.setTargetAtTime(0, c.currentTime, 0.5); r.s.stop(c.currentTime + 3); } }
   gulp() { this.tone(190, 330, 0.09, 0.09); this.tone(300, 160, 0.06, 0.1, 'sine', 0.1); }
   crunch() { for (let i = 0; i < 4; i++) this.noise(2400 + Math.random() * 1500, 1.5, 0.13, 0.04, 'bandpass', i * 0.035 + Math.random() * 0.02); }
+  crack(k = 1) { this.noise(1900, 1.4, 0.55 * k, 0.045); this.noise(700, 2.2, 0.5 * k, 0.08, 'bandpass', 0.018); this.tone(210, 90, 0.25 * k, 0.07); }
+  slice(k = 1) { k = Math.min(1.5, k); this.noise(2600, 0.9, 0.16 + 0.12 * k, 0.12); this.noise(380, 1.1, 0.3 * k, 0.17, 'lowpass', 0.03); }
+  clash(k = 1) { for (const [f, v] of [[2350, 0.16], [3710, 0.13], [5230, 0.09], [1490, 0.08]]) this.tone(f * (0.96 + Math.random() * 0.08), f * 0.985, v * k, 0.45); this.noise(5200, 0.8, 0.3 * k, 0.05); }
+  swish(k = 1) { this.noise(900 + k * 500, 0.7, 0.05 + 0.08 * k, 0.16); }
   tear() { this.noise(3200, 1.2, 0.14, 0.28); }
   // Stimme: kind = au|uff|ah|hm|oh|lach|wein|wut|gaehn|schrei|puh
   voice(kind, k = 1) {
