@@ -617,3 +617,10 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] **Body**: breathing in chest and belly with sound and sighs, blinking with lashes (double, half, on shock), cloth that lags and flaps, rain, cold, sweat.
 - [x] **Joint limits** (owner's request): human ranges for every joint, for the wished pose and in the solver, also while pulled; pulling against the stop hurts.
   Measured under rough pulling: at most about 9° of give, over 5° in 0.004 % of samples. Shoulder and hip use a cone plus twist (`limitRel` in physics.js).
+- [x] **Obstacle course** (owner's request), south of the court: tyres, hurdles, vault box, beam, posts, crawl net, monkey bars, stairs with slide, pendulum, bell.
+  One technique per obstacle; he can fail, gets up, retries, improves with practice (`skill`), best time is stored. `src/parcours.js`.
+- [x] **Weight** (owner's request): segment masses for 78 kg, loose arms are free pendulums, knees give at every step and landing, the centre of mass stays over the
+  feet, starting, stopping, turning and reaching have run-up and follow-through. Jumping is ballistic.
+- [x] **No clipping** (owner's request): shaped solid surfaces (`src/solid.js`) that arms, legs and fingers avoid, flat palms when supporting. Measured: from up to 21 cm
+  down to mostly 0–3 cm; fingers at the head and hands on the crate and ball remain the largest. His own back is hard or impossible to reach.
+- [x] **Crates** (owner's request): grips the handles, lifts from the legs, carries, stacks, pushes the heavy one; picks the ball up with both hands and throws it.

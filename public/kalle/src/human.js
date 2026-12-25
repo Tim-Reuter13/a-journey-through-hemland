@@ -17,21 +17,21 @@ for (const k of ['sh', 'el', 'wr', 'hip', 'kn', 'an']) J[k + 'R'] = V(-J[k + 'L'
 export const LEN = { ua: 0.29, fa: 0.26, ha: 0.08, th: 0.425, sh: 0.42 };
 
 const limb = (len, r, n) => Array.from({ length: n }, (_, i) => [0, len / 2 - len * (i + 0.5) / n, 0, r]);
-// name: Schwerpunkt, halbe Maße, Masse, Kugeln
+// name: Schwerpunkt, halbe Maße, Masse in kg (78 kg, Segmentanteile nach de Leva 1996), Kugeln
 export const BONES = {
-  pelvis: { c: V(0, 0.965, 0), h: [0.15, 0.09, 0.1], m: 11, s: [[0.07, -0.01, -0.005, 0.1], [-0.07, -0.01, -0.005, 0.1]] },
-  spine: { c: V(0, 1.13, 0), h: [0.14, 0.09, 0.1], m: 10, s: [[0.05, 0, 0, 0.105], [-0.05, 0, 0, 0.105]] },
-  chest: { c: V(0, 1.34, 0), h: [0.17, 0.14, 0.11], m: 17, s: [[0.08, 0.06, -0.005, 0.105], [-0.08, 0.06, -0.005, 0.105], [0.07, -0.07, 0, 0.11], [-0.07, -0.07, 0, 0.11]] },
-  head: { c: V(0, 1.665, 0.01), h: [0.08, 0.12, 0.1], m: 5, s: [[0, 0.03, -0.01, 0.092], [0, -0.05, 0.025, 0.066]] },
+  pelvis: { c: V(0, 0.965, 0), h: [0.15, 0.09, 0.1], m: 8.7, s: [[0.07, -0.01, -0.005, 0.1], [-0.07, -0.01, -0.005, 0.1]] },
+  spine: { c: V(0, 1.13, 0), h: [0.14, 0.09, 0.1], m: 12.7, s: [[0.05, 0, 0, 0.105], [-0.05, 0, 0, 0.105]] },
+  chest: { c: V(0, 1.34, 0), h: [0.17, 0.14, 0.11], m: 12.5, s: [[0.08, 0.06, -0.005, 0.105], [-0.08, 0.06, -0.005, 0.105], [0.07, -0.07, 0, 0.11], [-0.07, -0.07, 0, 0.11]] },
+  head: { c: V(0, 1.665, 0.01), h: [0.08, 0.12, 0.1], m: 5.4, s: [[0, 0.03, -0.01, 0.092], [0, -0.05, 0.025, 0.066]] },
 };
 for (const S of ['L', 'R']) {
   const x = S === 'L' ? 1 : -1;
-  BONES['uarm' + S] = { c: V(SH * x, 1.285, -0.01), h: [0.05, 0.145, 0.05], m: 2.2, i: 1.5, s: limb(0.29, 0.047, 3) };
-  BONES['farm' + S] = { c: V(SH * x, 1.01, -0.01), h: [0.042, 0.13, 0.042], m: 1.4, i: 1.8, s: limb(0.26, 0.04, 3) };
-  BONES['hand' + S] = { c: V(SH * x, 0.8, -0.01), h: [0.03, 0.085, 0.045], m: 0.6, i: 3, s: [[0, 0.02, 0, 0.034], [0, -0.055, 0, 0.026]] };
-  BONES['thigh' + S] = { c: V(HX * x, 0.7175, 0), h: [0.075, 0.2125, 0.075], m: 8.5, s: limb(0.425, 0.074, 3) };
-  BONES['shin' + S] = { c: V(HX * x, 0.295, 0), h: [0.055, 0.21, 0.055], m: 3.7, i: 1.2, s: limb(0.4, 0.052, 3) };
-  BONES['foot' + S] = { c: V(HX * x, 0.05, 0.05), h: [0.045, 0.045, 0.13], m: 1.2, i: 3, s: [[0.02, -0.02, 0.1, 0.03], [-0.02, -0.02, 0.1, 0.03], [0, -0.02, -0.09, 0.03]] };
+  BONES['uarm' + S] = { c: V(SH * x, 1.285, -0.01), h: [0.05, 0.145, 0.05], m: 2.1, i: 1.3, s: limb(0.29, 0.045, 5) };
+  BONES['farm' + S] = { c: V(SH * x, 1.01, -0.01), h: [0.042, 0.13, 0.042], m: 1.3, i: 1.4, s: limb(0.26, 0.037, 5) };
+  BONES['hand' + S] = { c: V(SH * x, 0.8, -0.01), h: [0.03, 0.085, 0.045], m: 0.5, i: 2.4, s: [[0, 0.03, 0, 0.026], [0, -0.012, 0.022, 0.022], [0, -0.012, -0.022, 0.022], [0, -0.075, 0, 0.014]] };
+  BONES['thigh' + S] = { c: V(HX * x, 0.7175, 0), h: [0.075, 0.2125, 0.075], m: 11, s: limb(0.425, 0.074, 5) };
+  BONES['shin' + S] = { c: V(HX * x, 0.295, 0), h: [0.055, 0.21, 0.055], m: 3.4, i: 1.2, s: limb(0.4, 0.054, 6) };
+  BONES['foot' + S] = { c: V(HX * x, 0.05, 0.05), h: [0.045, 0.045, 0.13], m: 1.1, i: 3, s: [[0.02, -0.02, 0.1, 0.03], [-0.02, -0.02, 0.1, 0.03], [0, -0.02, -0.09, 0.03]] };
 }
 export const NAMES = Object.keys(BONES);
 
@@ -65,11 +65,15 @@ export function buildRagdoll(world, at = V(0, 0, 0)) {
     joints[n] = world.addJoint({ name: n, a: b[par], b: b[n], la: J[jn].clone().sub(BONES[par].c), la0: J[jn].clone().sub(BONES[par].c), lb: J[jn].clone().sub(BONES[n].c), k0: k, maxT0: maxT, damp0: damp, k, maxT, damp, follow: 1, lim, r0: new THREE.Quaternion(), r1: new THREE.Quaternion() });
     const K = CONES[n.slice(0, -1)]; if (K) { const s = n.endsWith('L') ? 1 : -1; joints[n].cone = makeCone([K[0][0] * s, K[0][1], K[0][2]], K[1], s > 0 ? K[2] : -K[3], s > 0 ? K[3] : -K[2]); }
   }
-  const sp = world.selfPairs;
-  for (const S of ['L', 'R']) {
-    for (const t of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR']) { sp.add('hand' + S + '|' + t); if (t !== 'head') sp.add('farm' + S + '|' + t); }
+  // Welche Körperteile prallen aneinander ab? Wert: ab welcher Kugel (benachbarte Gelenke überlappen von Natur aus)
+  const sp = world.selfPairs, pair = (a, c, from = 0) => sp.set(a + '|' + c, from);
+  for (const [S, O] of [['L', 'R'], ['R', 'L']]) {
+    b['hand' + S].isArm = true;
+    for (const t of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR']) { pair('hand' + S, t); pair('farm' + S, t); if (!/pelvis|thigh/.test(t)) pair('uarm' + S, t, t === 'head' ? 2 : 3); }
+    pair('hand' + S, 'uarm' + O); pair('hand' + S, 'farm' + O); pair('thigh' + S, 'chest', 3); pair('thigh' + S, 'spine', 3); pair('foot' + S, 'shin' + O); pair('foot' + S, 'thigh' + O);
+    for (const n of ['hand', 'farm', 'shin']) pair(n + S, n === 'shin' ? 'thigh' + O : 'shin' + O);
   }
-  sp.add('handL|handR'); sp.add('farmL|farmR'); sp.add('thighL|thighR'); sp.add('shinL|shinR'); sp.add('footL|footR'); sp.add('shinL|footR'); sp.add('shinR|footL');
+  pair('handL', 'handR'); pair('farmL', 'farmR'); pair('farmL', 'uarmR'); pair('farmR', 'uarmL'); pair('thighL', 'thighR', 2); pair('shinL', 'shinR'); pair('footL', 'footR');
   return { b, joints };
 }
 

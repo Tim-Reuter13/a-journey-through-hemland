@@ -44,7 +44,8 @@ export class NPC {
   }
   place(pos, yaw) {
     const q = qy(yaw); this.anim.setMode('stand', 0); this.anim.fade = 0; this.anim.resetFeet(pos, yaw); this.anim.ctrl = 1; this.state = 'up';
-    for (const n of NAMES) { const b = this.B[n]; b.p.copy(BONES[n].c).applyQuaternion(q).add(this.anim.pos); b.q.copy(q); b.v.set(0, 0, 0); b.w.set(0, 0, 0); for (const k of ['pp', 'lp', 'tp0', 'tp1']) b[k].copy(b.p); for (const k of ['pq', 'lq', 'tq0', 'tq1']) b[k].copy(b.q); }
+    this.anim.eff.L = this.anim.eff.R = 0; for (const n of NAMES) { const b = this.B[n]; b.p.copy(BONES[n].c).applyQuaternion(q).add(this.anim.pos); b.q.copy(q); } this.anim.update(1 / 60);
+    for (const n of NAMES) { const b = this.B[n], x = this.anim.t[n]; b.p.copy(x.p); b.q.copy(x.q); if (this.rag.joints[n]) { const j = this.rag.joints[n]; j.r0.copy(j.r1); } b.tv.set(0, 0, 0); b.tw.set(0, 0, 0); b.v.set(0, 0, 0); b.w.set(0, 0, 0); for (const k of ['pp', 'lp', 'tp0', 'tp1']) b[k].copy(b.p); for (const k of ['pq', 'lq', 'tq0', 'tq1']) b[k].copy(b.q); }
   }
   get headPos() { return this.B.head.p; }
   get totalPain() { let s = 0; for (const n of NAMES) s += this.pain[n]; return s; }
@@ -76,7 +77,7 @@ export class NPC {
     if (this.state === 'up') {
       const A = this.anim, leg = /thigh|shin|foot/.test(bone);
       A.vel.x += J.x / 75 * 0.95; A.vel.z += J.z / 75 * 0.95; A.shoved = Math.min(1.3, 0.2 + j / 110);
-      this.balance = Math.max(0.12, this.balance - j / 260 - sev * 0.25 - (leg ? sev * 0.35 : 0));
+      if (this.carry && j > 28) this.dropCarry(); this.balance = Math.max(0.12, this.balance - j / 260 - sev * 0.25 - (leg ? sev * 0.35 : 0));
       if (A.mode === 'keys' && (j > 45 || sev > 0.45)) this.fall('treffer');
       else if (leg && sev > 0.5 && Math.random() < 0.35 + sev * 0.45) this.fall('bein');
       else if (A.vel.length() > 2.6 + 1.6 * this.balance) this.fall('schubs');
@@ -87,7 +88,7 @@ export class NPC {
   fall(why) {
     if (this.state === 'falling' || this.state === 'down') { if (this.state === 'down') this.stateT = Math.min(this.stateT, 0.2); return; }
     const A = this.anim, v = A.vel.clone(); this.brain.interrupt('fall'); this.dropAll();
-    this.ghost(false); A.setMode('limp'); A.ctrl = 0; this.state = 'falling'; this.stateT = 0; this.stillT = 0; this.fallWhy = why; this.fallDir = v.lengthSq() > 0.05 ? v.normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); A.freeHands(); A.look.w = 0.5; A.weightT = 0; A.feet.forEach(f => { f.raise = 0; });
+    this.ghost(false); A.setMode('limp'); A.ctrl = 0; this.state = 'falling'; this.stateT = 0; this.stillT = 0; this.fallWhy = why; this.fallDir = v.lengthSq() > 0.05 ? v.normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); A.freeHands(); A.look.w = 0.5; A.weightT = 0; A.man = null; A.fly = null; A.balF = 0; A.feet.forEach(f => { f.raise = 0; });
     if (!this.out) this.sound.voice(Math.random() < 0.5 ? 'oh' : 'uff', 0.7);
   }
 
@@ -101,7 +102,7 @@ export class NPC {
     const tone = this.out ? 0.02 : 0.35 + 0.65 * clamp(this.blood * 1.5 - 0.45, 0, 1); A.tone += (tone - A.tone) * (1 - Math.exp(-dt * (this.out ? 9 : 2.5)));
     for (const n of NAMES) { const mx = this.state === 'falling' ? 0.55 : this.state === 'down' ? 0.42 : 1 - this.injury[n] * 0.35; A.str[n] += (mx - A.str[n]) * (1 - Math.exp(-dt * (A.str[n] > mx ? 8 : 3.2))); }
     A.limp.L = clamp((this.pain.thighL + this.pain.shinL + this.pain.footL) * 0.8 + (this.injury.thighL + this.injury.shinL + this.injury.footL) * 0.5, 0, 1); A.limp.R = clamp((this.pain.thighR + this.pain.shinR + this.pain.footR) * 0.8 + (this.injury.thighR + this.injury.shinR + this.injury.footR) * 0.5, 0, 1);
-    A.accel = lerp(2.2, 6.5, this.balance) * (1 - 0.4 * Math.max(A.limp.L, A.limp.R));
+    A.accel = (A.shoved > 0 || A.stagger > 0.5 ? lerp(2.2, 6.5, this.balance) : lerp(1.7, A.want.length() > 2 || A.vel.length() > 2 ? 3.9 : 2.7, this.balance) * (1 - 0.35 * (A.load || 0))) * (1 - 0.4 * Math.max(A.limp.L, A.limp.R));
     A.update(dt); this.heldItems(dt);
   }
   // Jemand zieht an ihm (Finger): nachgeben, mitlaufen, umkippen oder in der Luft hängen
@@ -193,17 +194,25 @@ export class NPC {
   heal() { for (const w of this.wounds) { w.bleed = 0; } this.wounds = []; for (const n of NAMES) { this.pain[n] = 0; this.injury[n] = 0; this.anim.str[n] = 1; } this.blood = 1; this.shock = 0; this.balance = 1; if (this.out) { this.stun = 0.01; } this.handBlood = null; }
 
   // ── Dinge in Händen ──
-  grabItem(S, b) { if (!b || b.held || !b.enabled) return false; b.held = this; b.wake(); b.enabled = false; b.ignoreNpc = true; this.held[S] = b; return true; }
+  grabItem(S, b) { if (!b || b.held || !b.enabled) return false; { const h = this.B['hand' + S], qi = h.q.clone().conjugate(); b.g0 = { p: b.p.clone().sub(h.p).applyQuaternion(qi), q: qi.multiply(b.q), t: 0 }; } b.held = this; b.wake(); b.enabled = false; b.ignoreNpc = true; this.held[S] = b; return true; }
   release(S, vel) { const b = this.held[S]; if (!b) return null; this.held[S] = null; const h = this.B['hand' + S]; b.held = null; b.enabled = true; b.asleep = false; b.sleepT = 0; b.v.copy(vel || h.v); b.w.set(0, 0, 0); b.lp.copy(b.p); b.lq.copy(b.q); this.later(0.35, () => { if (!b.held) b.ignoreNpc = false; }); return b; }
-  carryItem(b) { if (!b || !b.enabled) return false; this.carry = b; b.held = this; b.ignoreNpc = true; b.wake(); b.canSleep = false; this.carryQ = this.B.chest.q.clone().conjugate().multiply(b.q); this.carryT = 0; b.tp1.copy(b.p); b.tq1.copy(b.q); return true; }
-  dropCarry(vel) { const b = this.carry; if (!b) return null; this.carry = null; b.held = null; b.gp = b.gr = 0; b.gscale = 1; b.canSleep = true; b.wake(); if (vel) b.v.copy(vel); this.later(0.5, () => { if (!b.held) b.ignoreNpc = false; }); return b; }
+  // Zweihändig halten: beide Hände sind in der Physik mit dem Gegenstand verbunden, er hat sein volles Gewicht
+  carryItem(b) {
+    if (!b || !b.enabled) return false; const B = this.B; this.carry = b; b.held = this; b.ignoreNpc = false; b.ignoreArms = true; b.wake(); b.canSleep = false; this.gripBad = 0; const G = this.phys.grips; G.length = 0;
+    for (const S of ['L', 'R']) { const s = S === 'L' ? 1 : -1, h = B['hand' + S], la = b.handles ? V(-s * 0.03, -0.042, 0) : V(-s * 0.02, -0.01, 0); let lb; if (b.handles) { const w = b.toLocal(h.p, V()); lb = V(Math.sign(w.x) * b.handles.x, b.handles.y, 0); } else { lb = b.toLocal(h.toWorld(la, V()), V()); if (b.isBall) lb.setLength(b.half.x); } G.push({ a: h, la, b, lb, maxF: b.handles ? 900 : 600 }); }
+    b.gscale = 1; return true;
+  }
+  dropCarry(vel) { const b = this.carry; if (!b) return null; this.carry = null; this.phys.grips.length = 0; this.anim.carryProp = null; this.anim.load = 0; b.held = null; b.gp = b.gr = 0; b.gscale = 1; b.canSleep = true; b.wake(); if (vel) b.v.copy(vel); this.later(0.45, () => { if (!b.held) b.ignoreArms = false; }); return b; }
   dropAll() { this.release('L'); this.release('R'); this.dropCarry(); }
   later(t, f) { (this.timers = this.timers || []).push({ t, f }); }
-  itemLoc(S, b) { const s = S === 'L' ? 1 : -1; return { p: b.kind === 'verbandskasten' ? V(0, -0.17, 0) : V(-s * (0.018 + b.half.x), -0.035, 0.01), q: b.kind === 'flasche' ? new Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2) : new Quaternion() }; }
+  itemLoc(S, b) { const o = this.itemPose(S, b), g = b.g0; if (g && g.t < 0.2) { const u = MathUtils.smoothstep(g.t, 0, 0.2); o.p.lerpVectors(g.p, o.p.clone(), u); o.q.slerpQuaternions(g.q, o.q.clone(), u); } return o; }
+  itemPose(S, b) { const s = S === 'L' ? 1 : -1; return { p: b.kind === 'verbandskasten' ? V(0, -0.17, 0) : V(-s * (0.018 + b.half.x), -0.035, 0.01), q: b.kind === 'flasche' ? new Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2) : new Quaternion() }; }
   heldItems(dt) {
     this.timers = (this.timers || []).filter(o => (o.t -= dt) > 0 || (o.f(), false));
-    for (const S of ['L', 'R']) { const b = this.held[S]; if (!b) continue; const h = this.B['hand' + S]; b.lp.copy(b.p); b.lq.copy(b.q); const o = this.itemLoc(S, b); b.p.copy(o.p).applyQuaternion(h.q).add(h.p); b.q.copy(h.q).multiply(o.q); }
-    const b = this.carry; if (b) { this.carryT += dt; const c = this.anim.t.chest, k = clamp(this.carryT / 0.8, 0, 1), big = b.half.x > 0.2; b.tp0.copy(b.tp1); b.tq0.copy(b.tq1); const g = (this.carryPos || V(0, big ? -0.22 : -0.12, big ? 0.42 : 0.33)).clone().applyQuaternion(c.q).add(c.p); b.tp1.lerp(g, 1 - Math.exp(-dt * (3 + k * 12))); const tq = big ? qy(this.anim.yaw + Math.round(0)) : c.q.clone(); b.tq1.slerp(tq, 1 - Math.exp(-dt * 6)); b.tv.subVectors(b.tp1, b.tp0).divideScalar(dt); b.tw.set(0, 0, 0); b.gp = 32; b.gr = 26; b.amax = 160; b.almax = 900; b.gscale = 0; if (b.p.distanceTo(b.tp1) > 0.55) { this.dropCarry(); this.brain.say('Mist, verloren!', 1.4); } }
+    for (const S of ['L', 'R']) { const b = this.held[S]; if (!b) continue; const h = this.B['hand' + S]; b.lp.copy(b.p); b.lq.copy(b.q); if (b.g0) b.g0.t += dt; const o = this.itemLoc(S, b); b.p.copy(o.p).applyQuaternion(h.q).add(h.p); b.q.copy(h.q).multiply(o.q); }
+    const b = this.carry, A = this.anim; A.carryProp = b; if (b) {
+      A.load += (clamp(b.mass / 20, 0, 1) - (A.load || 0)) * 0.1; b.tq0.copy(b.tq1); b.tq1.copy(qy(A.yaw + (b.yaw0 || 0))); b.tp1.copy(b.p); b.tw.set(0, 0, 0); b.gr = b.handles ? 7 : 0; b.almax = 60; b.gp = 0; const bad = this.phys.grips.some(g => g.err > 0.05); this.gripBad = bad ? this.gripBad + dt : 0; if (this.gripBad > 0.35) { this.dropCarry(); this.brain.say(['Mist, abgerutscht!', 'Zu schwer…'][Math.random() * 2 | 0], 1.4); this.brain.voice('uff', 0.6, 0.4); }
+    }
   }
 
   // ── Rendern ──

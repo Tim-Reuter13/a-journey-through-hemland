@@ -28,10 +28,11 @@ export class Senses {
   update(dt) {
     const n = this.n, A = n.anim, B = n.brain, T = n.phys.time, sp = A.vel.length(); if (n.state !== 'up' || n.out || A.mode !== 'stand') { for (const S of ['L', 'R']) if (this.t[S]) this.drop(S); this.brace = 0; this.bal += (0 - this.bal) * 0.1; A.balArms = this.bal; return; }
     // 1) Aufprall kommt: abstützen
+    if (A.man) { for (const S of ['L', 'R']) if (this.t[S]) this.drop(S); this.bal += ((A.balF || 0) - this.bal) * (1 - Math.exp(-dt * 5)); A.balArms = this.bal; return; }
     const push = A.shoved > 0 && sp > 0.55, fast = sp > 2.2; let w = null; if (sp > 0.5 && (push || fast)) { const d = A.vel.clone().normalize(); w = this.wallAhead(d, sp * 0.42 + 0.42); if (w && w.n.dot(d) > -0.35) w = null; }
     if (w) {
       const d = w.n.clone().negate(), r = V(-d.z, 0, d.x), first = !this.brace; this.brace = 0.55; this.bw = w; const fwd = V(0, 0, 1).applyAxisAngle(Y, A.yaw), back = fwd.dot(d) < -0.3;
-      for (const S of ['L', 'R']) { const s = sg(S), sd = Math.sign(r.dot(V(s, 0, 0).applyAxisAngle(Y, A.yaw))) || s, p = w.p.clone().addScaledVector(r, sd * 0.2).addScaledVector(w.n, 0.03).setY(A.groundY + (back ? 0.95 : 1.32)); if (n.held[S] || n.carry) continue; B.claim[S] = 'sinn'; A.setHand(S, { frame: 'world', p: p.clone().addScaledVector(w.n, 0.045).add(V(0, -0.04, 0)), n: V(0, -1, 0), bend: -1.25, curl: 0, pole: V(s * 0.9, -0.6, -0.2), speed: 30 }, 9); this.t[S] = { brace: 1, p }; }
+      for (const S of ['L', 'R']) { const s = sg(S), sd = Math.sign(r.dot(V(s, 0, 0).applyAxisAngle(Y, A.yaw))) || s, p = w.p.clone().addScaledVector(r, sd * 0.2).addScaledVector(w.n, 0.03).setY(A.groundY + (back ? 0.95 : 1.32)); if (n.held[S] || n.carry) continue; B.claim[S] = 'sinn'; A.setHand(S, { frame: 'world', p: p.clone().addScaledVector(w.n, 0.045).add(V(0, -0.04, 0)), n: w.n.clone().negate(), flat: true, curl: 0, pole: V(s * 0.9, -0.6, -0.2), speed: 30 }, 9); this.t[S] = { brace: 1, p }; }
       if (first) { B.blink(2); B.feel('schreck', 0.4); if (Math.random() < 0.6) B.voice('oh', 0.5, 0.5); }
       const vn = A.vel.dot(w.n), dist = w.t; if (dist < 0.62 && vn < 0) { const k = 1 - Math.exp(-dt * 13 * (0.62 - dist) / 0.3); A.vel.addScaledVector(w.n, -vn * k); if (!this.slap && dist < 0.55) { this.slap = 1; n.sound.slap(clamp(-vn, 0.3, 2)); if (w.tag === 'hecke') n.sound.rustle(1); n.balance = Math.min(1, n.balance + 0.35); A.torso.x += 0.1; B.say(['Puh, gerade noch.', 'Uff!', 'Hoppla, Wand.'][Math.random() * 3 | 0], 1.3); } }
     } else if (this.brace > 0) { this.brace -= dt; if (this.brace <= 0) { this.brace = 0; this.slap = 0; for (const S of ['L', 'R']) if (this.t[S]?.brace) this.drop(S); } }
@@ -41,7 +42,7 @@ export class Senses {
       this.cool[S] -= dt; const cur = this.t[S]; if (cur?.brace) continue; const ok = calm && this.free(S) && sp < 2.4 && (sp > 0.25 || cur || B.cur?.name === 'wand') && this.cool[S] <= 0; const q = ok ? this.probe(S) : null;
       if (!q || (q.on && sp < 0.25 && !cur)) { if (cur) { this.drop(S); this.cool[S] = 0.5; this.run[S] = 0; } continue; }
       if (!cur) { if (B.cur?.name !== 'wand' && Math.random() > 0.8) { this.cool[S] = 2.5; continue; } this.t[S] = { p: V().copy(q.p), n: q.n, tag: q.tag, d: 0 }; const me = this.t[S], s = sg(S); B.claim[S] = 'sinn';
-        A.setHand(S, { frame: 'world', p: () => me.hp, n: q.n.clone().negate(), curl: 0.07, bend: q.on ? 0 : -0.35, pole: V(s * 0.55, -0.9, -0.55), speed: 13 }, 2.6); if (Math.random() < 0.7) B.focus(() => n.B['hand' + S].p, 0.9, 2); }
+        A.setHand(S, { frame: 'world', p: () => me.hp, n: q.n.clone().negate(), curl: 0.07, flat: true, pole: V(s * 0.55, -0.9, -0.55), speed: 13 }, 2.6); if (Math.random() < 0.7) B.focus(() => n.B['hand' + S].p, 0.9, 2); }
       const me = this.t[S], mv = V(q.p.x - me.p.x, 0, q.p.z - me.p.z).length(); me.p.copy(q.p); me.n = q.n; me.d += mv; this.run[S] += dt; A.hands[S].tgt && (A.hands[S].tgt.n = q.n.clone().negate());
       me.hp = q.p.clone().addScaledVector(q.n, 0.026 + 0.006 * noise(me.d * 26, 3) + (q.tag === 'hecke' ? 0.03 * noise(me.d * 8, 5) : 0)); // kleine Unebenheiten
       const hd = n.B['hand' + S].p.distanceTo(me.hp); if (hd < 0.14 && mv > 0.002) { me.sd = (me.sd || 0) + mv; if (me.sd > (q.tag === 'hecke' ? 0.22 : 0.16)) { me.sd = 0; q.tag === 'hecke' ? n.sound.rustle(0.35) : n.sound.brush(sp); if (q.tag === 'hecke' && Math.random() < 0.4) n.fx.leaf(me.hp); } }
@@ -49,6 +50,6 @@ export class Senses {
     }
     // 3) Abgrund neben den Füßen: Arme ausbreiten, runterschauen
     let e = 0, ep = null; if (A.groundY > 0.7) for (let i = 0; i < 8; i++) { const a = i * 0.785, x = A.pos.x + Math.sin(a) * 0.42, z = A.pos.z + Math.cos(a) * 0.42; if (n.phys.heightAt(x, z, A.groundY + 0.2) < A.groundY - 0.5) { e = 1; ep = V(x, 0, z); } }
-    this.bal += (e - this.bal) * (1 - Math.exp(-dt * 4)); A.balArms = this.bal; if (e && Math.random() < dt * 0.5) B.focus(ep, 0.9, 2);
+    e = Math.max(e, A.balF || 0); this.bal += (e - this.bal) * (1 - Math.exp(-dt * 4)); A.balArms = this.bal; if (e && Math.random() < dt * 0.5) B.focus(ep, 0.9, 2);
   }
 }
