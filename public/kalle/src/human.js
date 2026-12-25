@@ -2,7 +2,7 @@
 // Grundpose: stehend, Arme hängen gerade herab, alle Knochen haben Identitätsdrehung.
 // Blick nach +Z, oben +Y, linke Körperseite = +X.
 import * as THREE from 'three';
-import { Body } from './physics.js';
+import { Body, makeCone } from './physics.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const SH = 0.183, HX = 0.095;
@@ -35,22 +35,25 @@ for (const S of ['L', 'R']) {
 }
 export const NAMES = Object.keys(BONES);
 
-// parent, Gelenk, Steifigkeit, max. Drehmoment, Dämpfung, Grenzen [x0,x1,z0,z1,twist0,twist1]
+// parent, Gelenk, Steifigkeit, max. Drehmoment, Dämpfung, Grenzen in rad [Beugung von,bis, seitlich von,bis, Drehung von,bis].
+// Ellbogen 0–149°, Knie 0–148° (nie überstreckt), Nacken ±74° Drehung, Knöchel 35° hoch / 53° runter; Schulter und Hüfte: siehe CONES.
 const JOINTS = {
   spine: ['pelvis', 'waist', 1600, 420, 40, [-0.35, 0.8, -0.4, 0.4, -0.45, 0.45]],
   chest: ['spine', 'chest', 1600, 420, 40, [-0.35, 0.7, -0.35, 0.35, -0.5, 0.5]],
-  head: ['chest', 'neck', 260, 70, 25, [-0.85, 0.95, -0.55, 0.55, -1.3, 1.3]],
+  head: ['chest', 'neck', 260, 70, 25, [-0.87, 0.8, -0.68, 0.68, -1.3, 1.3]],
 };
 for (const S of ['L', 'R']) {
   const m = (a, b) => S === 'L' ? [a, b] : [-b, -a];
   JOINTS['uarm' + S] = ['chest', 'sh' + S, 420, 110, 22, [-3.0, 1.1, ...m(-0.7, 2.7), -1.7, 1.7]];
-  JOINTS['farm' + S] = ['uarm' + S, 'el' + S, 240, 70, 18, [-2.6, 0.02, -0.06, 0.06, -1.6, 1.6]];
-  JOINTS['hand' + S] = ['farm' + S, 'wr' + S, 60, 16, 18, [-0.8, 0.8, -1.25, 1.25, -1.3, 1.3]];
+  JOINTS['farm' + S] = ['uarm' + S, 'el' + S, 240, 70, 18, [-2.6, 0, -0.03, 0.03, -1.12, 1.12]];
+  JOINTS['hand' + S] = ['farm' + S, 'wr' + S, 60, 16, 18, [-0.5, 0.5, -1.32, 1.32, -0.9, 0.9]];
   JOINTS['thigh' + S] = ['pelvis', 'hip' + S, 1500, 320, 26, [-2.3, 0.6, ...m(-0.4, 0.95), -0.8, 0.8]];
-  JOINTS['shin' + S] = ['thigh' + S, 'kn' + S, 1100, 280, 22, [-0.02, 2.6, -0.05, 0.05, -0.3, 0.3]];
-  JOINTS['foot' + S] = ['shin' + S, 'an' + S, 320, 130, 20, [-0.6, 0.9, -0.35, 0.35, -0.4, 0.4]];
+  JOINTS['shin' + S] = ['thigh' + S, 'kn' + S, 1100, 280, 22, [0, 2.58, -0.03, 0.03, -0.12, 0.12]];
+  JOINTS['foot' + S] = ['shin' + S, 'an' + S, 320, 130, 20, [-0.62, 0.92, -0.42, 0.42, -0.5, 0.5]];
 }
 
+// Kugelgelenke: Mittelrichtung (Elternraum, linke Seite), Öffnungswinkel, Drehung um die eigene Achse
+const CONES = { uarm: [[0.7, -0.2, 0.68], 1.9, -2.1, 0.96], thigh: [[0.22, -0.55, 0.8], 1.47, -0.72, 0.8] };
 export function buildRagdoll(world, at = V(0, 0, 0)) {
   const b = {}, joints = {};
   for (const n of NAMES) {
@@ -60,6 +63,7 @@ export function buildRagdoll(world, at = V(0, 0, 0)) {
   for (const n in JOINTS) {
     const [par, jn, k, maxT, damp, lim] = JOINTS[n];
     joints[n] = world.addJoint({ name: n, a: b[par], b: b[n], la: J[jn].clone().sub(BONES[par].c), la0: J[jn].clone().sub(BONES[par].c), lb: J[jn].clone().sub(BONES[n].c), k0: k, maxT0: maxT, damp0: damp, k, maxT, damp, follow: 1, lim, r0: new THREE.Quaternion(), r1: new THREE.Quaternion() });
+    const K = CONES[n.slice(0, -1)]; if (K) { const s = n.endsWith('L') ? 1 : -1; joints[n].cone = makeCone([K[0][0] * s, K[0][1], K[0][2]], K[1], s > 0 ? K[2] : -K[3], s > 0 ? K[3] : -K[2]); }
   }
   const sp = world.selfPairs;
   for (const S of ['L', 'R']) {
@@ -76,6 +80,10 @@ const C = {
 };
 const A = 0.7; // Armspreizung in der Bindepose
 const ARM_D = [V(Math.sin(A), -Math.cos(A), 0), V(-Math.sin(A), -Math.cos(A), 0)];
+
+// Haarlinie: Höhe, ab der Haare wachsen, abhängig vom Winkel (0 = Stirn, π = Nacken)
+const HL = [[0, 1.7265], [0.3, 1.729], [0.62, 1.7335], [0.85, 1.722], [1.02, 1.7], [1.14, 1.668], [1.3, 1.648], [1.5, 1.652], [1.62, 1.689], [1.95, 1.689], [2.12, 1.64], [2.4, 1.607], [Math.PI, 1.6]];
+export function hairline(x, z) { const a = Math.atan2(Math.abs(x) / 0.075, (z + 0.004) / 0.095); let i = 0; while (i < HL.length - 2 && a > HL[i + 1][0]) i++; const t = Math.min(1, Math.max(0, (a - HL[i][0]) / (HL[i + 1][0] - HL[i][0]))); return HL[i][1] + (HL[i + 1][1] - HL[i][1]) * t; }
 
 export function buildHuman() {
   const boneNames = [...NAMES, 'jaw'];
@@ -107,10 +115,14 @@ export function buildHuman() {
   }
   root.updateMatrixWorld(true);
 
-  const pos = [], col = [], si = [], sw = [], sk = [];
+  const pos = [], col = [], si = [], sw = [], sk = [], ax = [];
   const idx = n => list.indexOf(bones[n]);
   const c3 = new THREE.Color();
+  const sm = THREE.MathUtils.smoothstep;
   const vert = (p, w, c, skin) => {
+    const stub = c === C.stub, tee = c === C.tee || c === C.teeD, side = Math.abs(p.x), at = (side - SH) * Math.sin(A) + (1.43 - p.y) * Math.cos(A);
+    let cloth = 0; if (tee) cloth = w.some(o => String(o[0]).startsWith('uarm') && o[1] > 0.7) ? sm(at, 0.07, 0.18) * 0.75 : sm(1.17 - p.y, 0, 0.19); else if (c === C.jeanD && p.y < 0.2) cloth = 0.35;
+    ax.push(cloth, stub ? 1 : 0, p.y > 1.56 && w[0][0] === 'head' && !p.nose ? sm(p.y - hairline(p.x, p.z), -0.006, 0.01) : 0); if (stub) c = C.skin;
     pos.push(p.x, p.y, p.z); c3.set(c); col.push(c3.r, c3.g, c3.b); sk.push(skin ? 1 : 0);
     const a = w.slice(0, 4), i = [0, 0, 0, 0], ww = [0, 0, 0, 0]; let t = 0;
     a.forEach(([n, x], k) => { i[k] = typeof n === 'number' ? n : idx(n); ww[k] = x; t += x; });
@@ -229,31 +241,19 @@ export function buildHuman() {
   }
   for (const [r, up] of [[0, 1], [HR.length - 1, 0]]) { const c = { p: hg[r].reduce((a, v) => a.add(v.p), V(0, 0, 0)).multiplyScalar(1 / SEG), w: hg[r][0].w }; for (let k = 0; k < SEG; k++) { const a = hg[r][k], b = hg[r][(k + 1) % SEG]; up ? tri(c, b, a, C.skin) : tri(c, a, b, C.stub); } }
   // Nase
-  { const n = (x, y, z) => ({ p: V(x, y, z), w: HD });
+  { const n = (x, y, z) => { const p = V(x, y, z); p.nose = 1; return { p, w: HD }; };
     const br = n(0, 1.681, 0.0965), tip = n(0, 1.6335, 0.1225), un = n(0, 1.6235, 0.113), bL = n(0.0085, 1.679, 0.0885), bR = n(-0.0085, 1.679, 0.0885), aL = n(0.0165, 1.629, 0.094), aR = n(-0.0165, 1.629, 0.094), mL = n(0.0085, 1.634, 0.1165), mR = n(-0.0085, 1.634, 0.1165), uL = n(0.013, 1.6215, 0.093), uR = n(-0.013, 1.6215, 0.093);
     tri(br, mL, bL, C.skin); tri(br, tip, mL, C.skin); tri(bL, mL, aL, C.skin); tri(br, bR, mR, C.skin); tri(br, mR, tip, C.skin); tri(bR, aR, mR, C.skin);
     tri(tip, un, mL, C.skinD); tri(tip, mR, un, C.skinD); tri(mL, un, uL, C.skinD); tri(mL, uL, aL, C.skinD); tri(mR, uR, un, C.skinD); tri(mR, aR, uR, C.skinD); tri(un, uR, uL, C.skinD); }
   // Ohren
   for (const s of [1, -1]) {
-    const e = (x, y, z) => ({ p: V(s * x, y, z), w: HD }), o = [e(0.074, 1.688, 0.008), e(0.088, 1.69, -0.008), e(0.089, 1.672, -0.022), e(0.083, 1.648, -0.014), e(0.073, 1.637, 0.004)], i = e(0.072, 1.665, -0.004), b = e(0.07, 1.664, -0.024);
+    const e = (x, y, z) => { const p = V(s * x, y, z); p.nose = 1; return { p, w: HD }; }, o = [e(0.074, 1.688, 0.008), e(0.088, 1.69, -0.008), e(0.089, 1.672, -0.022), e(0.083, 1.648, -0.014), e(0.073, 1.637, 0.004)], i = e(0.072, 1.665, -0.004), b = e(0.07, 1.664, -0.024);
     for (let k = 0; k < 4; k++) { s > 0 ? tri(i, o[k + 1], o[k], C.skin) : tri(i, o[k], o[k + 1], C.skin); s > 0 ? tri(b, o[k], o[k + 1], C.skinD) : tri(b, o[k + 1], o[k], C.skinD); }
   }
-  // Haare: Schale über der Haarlinie, vorn mit Tolle
-  { const rnd = (i, k) => (Math.sin(i * 12.9 + (k % SEG) * 78.2) * 43758.5) % 1;
-    const hp = (i, k) => { const top = i < 4 ? 0.011 : i < 6 ? 0.006 : 0.003, p = headPt(i, k % SEG, top + Math.abs(rnd(i, k)) * 0.0045); if (p.z > 0.02 && i > 0 && i < 5) { p.z += 0.007; p.y += 0.008; } return { p, w: HD }; };
-    const line = z => z > 0.06 ? 1.722 : z > 0.028 ? 1.705 : z > -0.012 ? 1.652 : 1.6;
-    const G2 = HR.slice(0, 13).map((_, i) => Array.from({ length: SEG }, (_, k) => hp(i, k)));
-    for (let i = 0; i < 12; i++) for (let k = 0; k < SEG; k++) {
-      const k2 = (k + 1) % SEG, q = [G2[i][k], G2[i][k2], G2[i + 1][k2], G2[i + 1][k]], z = (q[0].p.z + q[1].p.z) / 2, y = (HR[i][0] + HR[i + 1][0]) / 2, L = line(z);
-      if (y < L) continue; quad(...q, C.hair);
-      const yn = i + 2 < HR.length ? (HR[i + 1][0] + HR[i + 2][0]) / 2 : 0; if (yn < L) quad(q[3], q[2], { p: headPt(i + 1, k2, -0.002), w: HD }, { p: headPt(i + 1, k, -0.002), w: HD }, C.hair);
-    }
-    const c = { p: V(0, 1.806, -0.008), w: HD }; for (let k = 0; k < SEG; k++) tri(c, G2[0][(k + 1) % SEG], G2[0][k], C.hair); }
-
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setAttribute('aSkin', new THREE.Float32BufferAttribute(sk, 1));
+  geo.setAttribute('aSkin', new THREE.Float32BufferAttribute(sk, 1)); geo.setAttribute('aX', new THREE.Float32BufferAttribute(ax, 3));
   geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
   geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
   geo.computeVertexNormals();
@@ -263,18 +263,28 @@ export function buildHuman() {
     const v = V(0, 0, 0); for (let i = 0; i < p.count; i++) if (face(i)) { const s = m.get(key(i)); v.copy(s).normalize().lerp(V(n.getX(i), n.getY(i), n.getZ(i)), 0.25).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
   }
 
-  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 } };
+  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: new THREE.Color(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: V(0, 0, 0) }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 } };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uni);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSkin; varying vec3 vB; varying float vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = position; vS = aSkin;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSkin; attribute vec3 aX; varying vec3 vB, vX; varying float vS; uniform float uBr,uBe,uNos,uFlut,uT; uniform vec3 uCloth;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      vB = position; vS = aSkin; vX = aX;
+      { // Atmung: Brustkorb hebt und weitet sich, Bauch wölbt sich vor, Nasenflügel weiten sich
+        float tr = 1.-smoothstep(.15,.215,abs(position.x)); vec3 od = normalize(vec3(position.x*.55,0.,position.z+.0001)); float fr = .45+.55*smoothstep(-.08,.1,position.z);
+        float ch = exp(-pow((position.y-1.36)/.085,2.)), be = exp(-pow((position.y-1.13)/.075,2.)); transformed += od*(uBr*ch + uBe*be*smoothstep(-.02,.09,position.z))*fr*tr; transformed.y += uBr*.45*smoothstep(1.2,1.42,position.y)*(1.-smoothstep(1.46,1.5,position.y))*tr;
+        if(position.y>1.615 && position.y<1.64 && position.z>.09) transformed.x += sign(position.x)*uNos*smoothstep(.004,.016,abs(position.x)); }`)
+      .replace('#include <skinning_vertex>', `#include <skinning_vertex>
+      transformed += uCloth*aX.x; { float rp = sin(uT*8.5+position.x*34.+position.y*27.)*.6+sin(uT*13.+position.z*41.)*.4; transformed += normalize(vec3(uCloth.x,0.,uCloth.z)+vec3(1e-4))*rp*aX.x*uFlut; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vB; varying float vS; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed;
+      varying vec3 vB, vX; varying float vS; uniform float uScalp,uStub,uWet,uSweat; uniform vec3 uHairC; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed;
       float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72,.70,.62), vS*uPale*.6);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.12,.62,.55), vS*uRed*.7);
+      { float dt1 = n3(vB*620.); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC*.9, vX.y*uStub*(.18+.6*smoothstep(.5,.75,dt1))*.8); // Bartschatten
+        diffuseColor.rgb = mix(diffuseColor.rgb, uHairC*.55, clamp(vX.z*uScalp,0.,1.)); }
+      diffuseColor.rgb *= 1.-uWet*.45*(1.-vS);
       float nz = n3(vB*70.)*.6 + n3(vB*170.)*.4;
       for(int i=0;i<12;i++){ // uW: Bindeposition+Radius, uI: Blut, Bluterguss, Verband, Laufnase
         if(uW[i].w<=0.) continue;
@@ -287,7 +297,7 @@ export function buildHuman() {
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.33,.012,.012),vec3(.13,.004,.006),smoothstep(r*.7,0.,l)), bl*.94);
         if(uI[i].z>0.){ float a=abs(dot(d,normalize(vec3(sign(uW[i].x)*step(.2,abs(uW[i].x))*-.84,1.,0.)))); float bd=step(a,.034*uI[i].z)*step(length(d),.16);
           vec3 bc=vec3(.86,.83,.76)*(.86+.14*step(.5,fract(a*70.))); bc=mix(bc,vec3(.45,.03,.03),smoothstep(.034,.012,length(d))*.7); diffuseColor.rgb=mix(diffuseColor.rgb,bc,bd); }
-      }`);
+      }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .3, clamp(uWet*.8 + uSweat*vS*(.35+.65*n3(vB*140.)),0.,1.));');
   };
   const mesh = new THREE.SkinnedMesh(geo, mat);
   const skel = new THREE.Skeleton(list);
@@ -299,15 +309,20 @@ export function buildHuman() {
   const bindPos = (n, local) => local.clone().applyQuaternion(bones[n].userData.bq).add(bones[n].userData.bp);
   for (const n of NAMES) { bones[n].userData.bq = bones[n].quaternion.clone(); bones[n].userData.bp = bones[n].position.clone(); }
 
+  // Stichproben auf der Kopfhaut (Position, Normale, Dichte) für das Haarsystem
+  const sample = (a, b, dens) => { const f = a * (HR.length - 1.001), i = Math.floor(f), u = f - i, g = b * SEG, k = Math.floor(g) % SEG, v = g - Math.floor(g), k2 = (k + 1) % SEG; const p = hg[i][k].p.clone().lerp(hg[i][k2].p, v).lerp(hg[i + 1][k].p.clone().lerp(hg[i + 1][k2].p, v), u), e1 = hg[i][k2].p.clone().sub(hg[i][k].p), e2 = hg[i + 1][k].p.clone().sub(hg[i][k].p), n = V(p.x / 0.0062, (p.y - 1.665) / 0.0148, (p.z + 0.002) / 0.0101).normalize(); return { p, n, d: Math.min(1, e1.length() * e2.length() / 0.00052) * dens(p) }; };
+  const scalp = (a, b) => sample(a, b, p => sm(p.y - hairline(p.x, p.z), -0.001, 0.006));
+  const beard = (a, b) => sample(a, b, p => p.y < 1.612 && p.z > -0.005 && !(Math.abs(p.x) < 0.03 && Math.abs(p.y - 1.5875) < 0.0095) ? 1 : p.y < 1.64 && p.z < 0.045 && p.z > 0.0 ? 0.7 : 0);
   const face = buildFace(bones.head, C);
-  return { mesh, bones, list, fingers: FING, uni, face, bindPos, tris: pos.length / 9 };
+  const setHairColor = (c0, c1) => { uni.uHairC.value.set(c0); face.hair.color.set(c0); };
+  return { scalp, beard, setHairColor, mesh, bones, list, fingers: FING, uni, face, bindPos, tris: pos.length / 9 };
 }
 
 // ───────────────────────────── Gesicht ─────────────────────────────
 function buildFace(head, C) {
   const g = new THREE.Group(); g.position.copy(BONES.head.c).negate(); head.add(g);
   const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, flatShading: true, ...o });
-  const skinM = M(C.skin), white = M(0xf4f0e8, { roughness: 0.25, flatShading: false }), hair = M(C.hair);
+  const hairM = new THREE.MeshStandardMaterial({ color: 0x3a2415, roughness: 0.55, side: THREE.DoubleSide }), skinM = M(C.skin), white = M(0xf4f0e8, { roughness: 0.25, flatShading: false });
   const eyes = [], lids = [], brows = [];
   for (const s of [1, -1]) {
     const e = new THREE.Group(); e.position.set(s * 0.0315, 1.667, 0.0735); g.add(e);
@@ -321,8 +336,12 @@ function buildFace(head, C) {
     const up = new THREE.Mesh(lg, skinM), lo = new THREE.Mesh(lg, skinM); lo.scale.y = -1; lo.material = M(C.skinD, { side: THREE.DoubleSide }); up.material = M(C.skin, { side: THREE.DoubleSide }); e.add(up, lo);
     lids.push({ up, lo });
     const b = new THREE.Group(); b.position.set(s * 0.032, 1.6905, 0.093); g.add(b);
-    const bm = new THREE.Mesh(new THREE.BoxGeometry(0.031, 0.0062, 0.007), hair), pa = bm.geometry.attributes.position;
-    for (let i = 0; i < pa.count; i++) { if (pa.getX(i) * s > 0) { pa.setZ(i, pa.getZ(i) - 0.0085); pa.setY(i, pa.getY(i) * 0.6 - 0.001); } } b.add(bm);
+    { // ~90 einzelne Härchen je Braue, innen aufrecht, außen liegend
+      const v = []; let sd = s > 0 ? 3 : 5; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 95; i++) { const u = r(), x = -0.0155 + 0.033 * u, th = (1 - u * 0.72) * 0.0036, y = (r() - 0.5) * 2 * th - 0.0022 * u * u + 0.0016 * Math.sin(u * 3), z = 0.0036 - 0.0098 * u * u - 0.0008 * r(), l = 0.0062 * (0.75 + r() * 0.5), a = 1.15 - u * 1.25 + (r() - 0.5) * 0.35, dx = Math.cos(a) * l, dy = Math.sin(a) * l * 0.8; const X = q => q * s; v.push(X(x - 0.00042), y, z, X(x + 0.00042), y - 0.0003, z, X(x + dx), y + dy, z + 0.0013 - u * 0.0018); }
+      const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); bg.computeVertexNormals(); b.add(new THREE.Mesh(bg, hairM)); }
+    for (const [l, up] of [[lids[lids.length - 1].up, 1], [lids[lids.length - 1].lo, 0]]) { // Wimpern
+      const v = [], R0 = 0.0147; for (let i = 0; i < (up ? 15 : 11); i++) { const a = 0.42 + i / (up ? 14 : 10) * (Math.PI - 0.84), L = up ? 0.0062 : 0.0032, cx = Math.cos(a), cz = Math.sin(a); v.push(cx * R0 - cz * 0.0005, 0.0002, cz * R0 + cx * 0.0005, cx * R0 + cz * 0.0005, 0.0002, cz * R0 - cx * 0.0005, cx * (R0 + L), L * (up ? -0.25 : 0.1), cz * (R0 + L)); }
+      const lg2 = new THREE.BufferGeometry(); lg2.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); lg2.computeVertexNormals(); l.add(new THREE.Mesh(lg2, hairM)); }
     brows.push({ g: b, s, y: b.position.y });
   }
   // Mund: 7 Spalten × 4 Reihen (Oberlippe außen/innen, Unterlippe innen/außen)
@@ -342,12 +361,12 @@ function buildFace(head, C) {
   const st = { blink: 0, open: 0, smile: 0, wide: 0, up: 0, lid: 0, browIn: 0, browUp: 0, pucker: 0, sneer: 0, cry: 0 };
   const cur = { ...st }; let sig = '';
   return {
-    target: st, cur, eyes,
+    target: st, cur, eyes, hair: hairM,
     update(dt, yaw, pitch, dil) {
       const k = 1 - Math.exp(-dt * 14); for (const n in st) if (n !== 'blink') cur[n] += (st[n] - cur[n]) * k; cur.blink = st.blink;
       eyes.forEach((e, i) => { e.g.rotation.set(pitch, yaw + (i ? 0.03 : -0.03), 0, 'YXZ'); e.pup.scale.setScalar(dil); });
       const cl = Math.min(1, cur.blink + Math.max(0, cur.lid)), wd = Math.max(0, -cur.lid);
-      for (const l of lids) { l.up.rotation.x = -0.36 - wd * 0.35 + cl * 1.0 + pitch * 0.45 * (1 - cl); l.lo.rotation.x = 0.62 + wd * 0.15 - cl * 0.42 - cur.smile * 0.12; }
+      for (const l of lids) { l.up.rotation.x = -0.2 - wd * 0.42 + cl * 0.86 + pitch * 0.45 * (1 - cl); l.lo.rotation.x = 0.52 + wd * 0.15 - cl * 0.34 - cur.smile * 0.12; }
       for (const b of brows) { b.g.position.y = b.y + cur.browUp * 0.007 - Math.max(0, cur.browIn) * 0.004; b.g.rotation.z = -b.s * (-cur.browIn * 0.42); b.g.position.x = b.s * (0.032 - Math.max(0, cur.browIn) * 0.003); }
       const o = cur.open, w = 0.0245 + Math.max(-0.15, cur.smile) * 0.0075 + cur.wide * 0.005 - cur.pucker * 0.011 - o * 0.002;
       const key = [o, cur.smile, w, cur.sneer].map(x => x.toFixed(3)).join(); if (key !== sig) {

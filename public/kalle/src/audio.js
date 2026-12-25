@@ -12,6 +12,11 @@ export class Sound {
   punch() { this.noise(700, 0.8, 0.5, 0.09); this.tone(130, 50, 0.5, 0.12); }
   shot() { this.noise(1200, 0.4, 0.8, 0.22, 'lowpass'); this.noise(3500, 0.6, 0.4, 0.05); this.tone(160, 40, 0.5, 0.15); }
   boom() { this.noise(180, 0.4, 1, 0.9, 'lowpass'); this.tone(70, 25, 0.9, 0.8); }
+  slap(i) { this.noise(1300, 0.7, 0.18 + i * 0.12, 0.06); this.noise(420, 0.8, 0.2 * i, 0.09); }
+  brush(v) { this.noise(3400 + Math.random() * 900, 0.8, 0.018 + Math.min(0.03, v * 0.015), 0.16); }
+  rustle(k) { for (let i = 0; i < 3; i++) this.noise(4200 + Math.random() * 2500, 0.9, 0.06 * k, 0.09, 'bandpass', i * 0.045); }
+  breath(inn, k) { const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(), d = inn ? 0.55 : 0.8; s.buffer = this.nb; s.loop = true; b.type = 'bandpass'; b.Q.value = 1.1; b.frequency.setValueAtTime(inn ? 1100 : 900, t); b.frequency.linearRampToValueAtTime(inn ? 1900 : 520, t + d); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.075 * k, t + d * 0.35); g.gain.linearRampToValueAtTime(0.0001, t + d); s.connect(b); b.connect(g); g.connect(this.out); s.start(t, Math.random() * 0.4); s.stop(t + d + 0.02); }
+  rain(on) { const c = this.ctx; if (!c) return; if (on && !this.rn) { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; b.type = 'highpass'; b.frequency.value = 1400; g.gain.value = 0; g.gain.setTargetAtTime(0.09, c.currentTime, 0.8); s.connect(b); b.connect(g); g.connect(this.out); s.start(); this.rn = { s, g }; } else if (!on && this.rn) { const r = this.rn; this.rn = null; r.g.gain.setTargetAtTime(0, c.currentTime, 0.5); r.s.stop(c.currentTime + 3); } }
   gulp() { this.tone(190, 330, 0.09, 0.09); this.tone(300, 160, 0.06, 0.1, 'sine', 0.1); }
   crunch() { for (let i = 0; i < 4; i++) this.noise(2400 + Math.random() * 1500, 1.5, 0.13, 0.04, 'bandpass', i * 0.035 + Math.random() * 0.02); }
   tear() { this.noise(3200, 1.2, 0.14, 0.28); }

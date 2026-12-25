@@ -8,13 +8,13 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 export const BOUND = { x0: -7.6, x1: 7.6, z0: -7.6, z1: 7.1 };
 
 export function buildWorld(scene, phys) {
-  const W = { props: [], spots: {}, phys, scene };
+  const W = { props: [], spots: {}, phys, scene, wind: new THREE.Vector3(), rain: 0, sunDir: new THREE.Vector3(9, 8.5, 8).normalize() };
   scene.fog = new THREE.Fog(0xf0cfa8, 26, 95);
   // Himmel
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: {}, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 p; void main(){ float h=p.y; vec3 c=mix(vec3(.97,.77,.56),vec3(.55,.76,.80),smoothstep(0.,.32,h)); c=mix(c,vec3(.22,.48,.64),smoothstep(.25,.95,h)); vec3 s=normalize(vec3(.62,.36,.55)); float d=max(dot(p,s),0.); c+=vec3(1.,.72,.4)*(pow(d,220.)*1.4+pow(d,9.)*.22); gl_FragColor=vec4(c,1.); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }' }));
-  sky.material.fragmentShader = sky.material.fragmentShader.replace('#include <tonemapping_fragment>', '\n#include <tonemapping_fragment>'); sky.renderOrder = -1; scene.add(sky);
-  scene.add(new THREE.HemisphereLight(0xcfe6ee, 0x8a7a58, 1.35));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uR: { value: 0 } }, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform float uR; varying vec3 p; void main(){ float h=p.y; vec3 c=mix(vec3(.97,.77,.56),vec3(.55,.76,.80),smoothstep(0.,.32,h)); c=mix(c,vec3(.22,.48,.64),smoothstep(.25,.95,h)); vec3 s=normalize(vec3(.62,.36,.55)); float d=max(dot(p,s),0.); c+=vec3(1.,.72,.4)*(pow(d,220.)*1.4+pow(d,9.)*.22)*(1.-uR); c=mix(c,vec3(.5,.55,.58)*(.75+.4*h),uR*.85); gl_FragColor=vec4(c,1.); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }' }));
+  sky.material.fragmentShader = sky.material.fragmentShader.replace('#include <tonemapping_fragment>', '\n#include <tonemapping_fragment>'); sky.renderOrder = -1; scene.add(sky); W.sky = sky;
+  W.hemi = new THREE.HemisphereLight(0xcfe6ee, 0x8a7a58, 1.35); scene.add(W.hemi);
   const sun = W.sun = new THREE.DirectionalLight(0xffdfb0, 3.1); sun.position.set(9, 8.5, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 10, bottom: -10, near: 1, far: 34 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.025; scene.add(sun, sun.target);
 

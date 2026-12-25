@@ -612,3 +612,8 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - Owner after the first try on the phone: "very buggy". Cause: single pictures had been checked, not motion. Fixed: arms snapped when a hand let go,
   impossible elbows halfway through gestures, limbs blocked by his own body, shoulder limit misfiring overhead, and being grabbed (he now
   stumbles along, resists, can be pulled over and lifted). Check motion with numbers (shaking per second, jolts, distance to the pose), not only pictures.
+- [x] **Hair**: strands with their own physics (190 guides, 3000–5200 visible hairs, wind, wet, collision with skull, hands and shoulders), six styles, colours, beard.
+- [x] **Senses**: trails a hand along walls and hedges, braces against a wall before hitting it, leans, guards when a blow is coming, catches and returns the ball.
+- [x] **Body**: breathing in chest and belly with sound and sighs, blinking with lashes (double, half, on shock), cloth that lags and flaps, rain, cold, sweat.
+- [x] **Joint limits** (owner's request): human ranges for every joint, for the wished pose and in the solver, also while pulled; pulling against the stop hurts.
+  Measured under rough pulling: at most about 9° of give, over 5° in 0.004 % of samples. Shoulder and hip use a cone plus twist (`limitRel` in physics.js).
