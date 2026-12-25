@@ -130,7 +130,7 @@ const WORLD = {
 };
 const need = (k, v) => () => { brain.need[k] = v; };
 const cmd = (k, e, v) => () => { brain.course = null; if (e) brain.emo[e] = v ?? 1; if (npc.out) return; if (npc.state !== 'up') { brain.say('Moment, ich lieg noch…', 1.4); return; } if (brain.cur?.prio > 3) return; brain.stop(); brain.do(k, 2); };
-const fight = () => { if (npc.dmg.dead || npc.out) { hint('Kalle kann gerade nicht kämpfen. Erst heilen.'); return; } if (!foe?.active || foe.dmg.dead) callFoe(); foe.brain.foe = npc; brain.course = null; if (npc.state === 'up' && !(brain.cur?.prio > 2)) brain.stop(); brain.foe = foe; brain.idleT = 0; };
+const fight = () => { if (npc.dmg.dead || npc.out) { hint('Kalle kann gerade nicht kämpfen. Erst heilen.'); return; } if (!foe?.active || foe.dmg.dead) callFoe(); foe.brain.foe = npc; foe.brain.gibtAuf = brain.gibtAuf = false; brain.course = null; if (npc.state === 'up' && !(brain.cur?.prio > 2)) brain.stop(); brain.foe = foe; brain.idleT = 0; };
 const heal = n => { n.heal(); n.brain.trust = Math.max(n.brain.trust, 0.6); n.brain.emo.angst = 0; n.brain.emo.trauer = 0; };
 const TABS = {
   Werkzeug: Object.entries(TOOLS).map(([k, t]) => ({ k, t: t[0], tool: true, hot: t[2] })),
@@ -192,5 +192,5 @@ function frame(t) {
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) sound.ctx?.suspend(); else sound.ctx?.resume(); });
 for (let i = 0; i < 40; i++) step();
-C.tgt.copy(npc.B.chest.p).setY(1); window.KALLE = { people, callFoe, dismissFoe, fight, get foe() { return foe; }, hitNPC, bladeMove, blade: { start() { cutP.length = 0; cutP.cur = null; } }, npc, brain, phys, W, fx, C, cam, step, draw, scene, renderer, WORLD, TABS, NAMES, V, sound, useTool: (t, e) => { tool = t; useTool(e); } };
+C.tgt.copy(npc.B.chest.p).setY(1); window.KALLE = { THREE, people, callFoe, dismissFoe, fight, get foe() { return foe; }, hitNPC, bladeMove, blade: { start() { cutP.length = 0; cutP.cur = null; } }, npc, brain, phys, W, fx, C, cam, step, draw, scene, renderer, WORLD, TABS, NAMES, V, sound, useTool: (t, e) => { tool = t; useTool(e); } };
 if (!q.has('test')) requestAnimationFrame(t => { last = t; frame(t); }); else draw(1, H); $('load').classList.add('off');
