@@ -12,6 +12,7 @@ export class Sound {
   punch() { this.noise(700, 0.8, 0.5, 0.09); this.tone(130, 50, 0.5, 0.12); }
   shot() { this.noise(1200, 0.4, 0.8, 0.22, 'lowpass'); this.noise(3500, 0.6, 0.4, 0.05); this.tone(160, 40, 0.5, 0.15); }
   boom() { this.noise(180, 0.4, 1, 0.9, 'lowpass'); this.tone(70, 25, 0.9, 0.8); }
+  bell() { for (const [f, v] of [[1180, 0.3], [2360, 0.14], [3310, 0.1], [4980, 0.05]]) this.tone(f, f * 0.997, v, 1.8); }
   slap(i) { this.noise(1300, 0.7, 0.18 + i * 0.12, 0.06); this.noise(420, 0.8, 0.2 * i, 0.09); }
   brush(v) { this.noise(3400 + Math.random() * 900, 0.8, 0.018 + Math.min(0.03, v * 0.015), 0.16); }
   rustle(k) { for (let i = 0; i < 3; i++) this.noise(4200 + Math.random() * 2500, 0.9, 0.06 * k, 0.09, 'bandpass', i * 0.045); }

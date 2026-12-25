@@ -6,6 +6,7 @@ import { Sound } from './audio.js';
 import { NPC } from './npc.js';
 import { NAMES, BONES } from './human.js';
 import { STYLES, COLORS } from './hair.js';
+import { OBST } from './parcours.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const q = new URLSearchParams(location.search);
@@ -33,7 +34,7 @@ function camera(dt) {
   for (const f of W.fades) { // verdeckt der Block die Sicht, wird er durchsichtig
     let hit = false; for (let i = 1; i < 14 && !hit; i++) { const u = i / 14, x = C.tgt.x + (cam.position.x - C.tgt.x) * u, y = C.tgt.y + (cam.position.y - C.tgt.y) * u, z = C.tgt.z + (cam.position.z - C.tgt.z) * u; hit = y < f.H + 0.05 && Math.abs(x - f.x) < f.hx + 0.05 && Math.abs(z - f.z) < f.hz + 0.02 && u > 0.12; }
     f.o += ((hit ? 0.22 : 1) - f.o) * (1 - Math.exp(-dt * 8)); for (const m of f.m) { m.opacity = f.o; m.depthWrite = f.o > 0.9; } }
-  const l = V(C.tgt.x, 0, C.tgt.z); W.sun.target.position.copy(l).multiplyScalar(0.35); W.sun.position.set(9, 8.5, 8).add(W.sun.target.position);
+  const l = V(C.tgt.x, 0, C.tgt.z); W.sun.target.position.set(Math.round(l.x * 2) / 2 * (Math.abs(l.x) > 3 ? 0.6 : 0.35), 0, l.z > 7 ? Math.round(l.z) : l.z * 0.35); W.sun.position.set(9, 8.5, 8).add(W.sun.target.position);
 }
 
 // ── Treffererkennung ──
@@ -46,7 +47,7 @@ function hitGround(e) { setRay(e); const o = ray.ray.origin, d = ray.ray.directi
 
 // ── Werkzeuge ──
 const TOOLS = {
-  hand: ['Greifen', 'Körperteil oder Gegenstand festhalten und ziehen'], schubs: ['Schubsen', 'Tipp Kalle an, um ihn wegzustoßen'], schlag: ['Schlagen', 'Tippen schlägt zu. Halten holt aus, und er sieht es kommen.', 1], schuss: ['Schießen', 'Trifft genau dort, wo du tippst. Kalle blutet.', 1], schmerz: ['Schmerz', 'Tut weh, ohne ihn zu verletzen', 1], kitzeln: ['Kitzeln', 'Vielleicht mag er dich danach wieder'], ball: ['Ball werfen', 'Tipp Kalle an. Wenn er dir traut, fängt er und wirft zurück.'], ziel: ['Hinschicken', 'Tipp auf den Boden oder den Kletterblock'] };
+  hand: ['Greifen', 'Körperteil oder Gegenstand festhalten und ziehen'], schubs: ['Schubsen', 'Tipp Kalle an, um ihn wegzustoßen'], schlag: ['Schlagen', 'Tippen schlägt zu. Halten holt aus, und er sieht es kommen.', 1], schuss: ['Schießen', 'Trifft genau dort, wo du tippst. Kalle blutet.', 1], schmerz: ['Schmerz', 'Tut weh, ohne ihn zu verletzen', 1], kitzeln: ['Kitzeln', 'Vielleicht mag er dich danach wieder'], verband: ['Verbinden', 'Tipp eine Wunde an. Am Rücken kommt er selbst nicht hin.'], ball: ['Ball werfen', 'Tipp Kalle an. Wenn er dir traut, fängt er und wirft zurück.'], ziel: ['Hinschicken', 'Tipp auf den Boden oder den Kletterblock'] };
 let tool = 'hand';
 function useTool(e) {
   if (tool === 'ziel') { const g = hitGround(e); if (g) { fx.ring(g.clone().setY(g.y + 0.05), cam, 0xf0b23a, 0.3); brain.run('befehl', brain.goTo(g), 2, 'folgt deinem Wink'); } return; }
@@ -55,6 +56,7 @@ function useTool(e) {
   if (p && (!h || p.t < h.t)) { if (tool === 'schuss') { sound.shot(); sound.knock(6); fx.puff(p.point, 4, 0.05); } else if (tool === 'schlag' || tool === 'schubs') sound.knock(5); p.body.impulse(d.clone().multiplyScalar(tool === 'schuss' ? 12 : tool === 'schmerz' || tool === 'kitzeln' ? 0 : 22 * Math.min(1, p.body.mass / 6)), p.point); return; }
   if (tool === 'schuss') { sound.shot(); C.shake = 0.03; }
   if (!h) { if (tool === 'schuss') { const g = hitGround(e); if (g) { fx.puff(g, 5, 0.05); if (g.distanceTo(npc.B.pelvis.p) < 2.5) { brain.feel('schreck', 1); brain.feel('angst', 0.5); brain.trust -= 0.1; if (npc.state === 'up') brain.do(Math.random() < 0.5 ? 'fliehen' : 'angst', 3); } } } return; }
+  if (tool === 'verband') { const w = npc.wounds.filter(w => !w.band && !w.palm).map(w => [npc.B[w.bone].toWorld(w.local, V()).distanceTo(h.point), w]).sort((a, b) => a[0] - b[0])[0]; if (!w || w[0] > 0.3) { brain.say('Da ist nichts, danke.', 1.4); return; } const o = w[1]; o.band = 1; o.bleed *= 0.1; o.pain *= 0.3; o.sev *= 0.5; npc.injury[o.bone] *= 0.4; sound.tear(); brain.helped(o); return; }
   fx.ring(h.point, cam, tool === 'schmerz' ? 0xff7a50 : 0xffffff, 0.13);
   if (tool === 'schubs') { const f = d.setY(0.05).normalize(); sound.punch(); npc.hit(h.bone, h.point, f.multiplyScalar(150 * power), 0, 'schubs'); brain.pushed(); }
   else if (tool === 'schlag') { sound.punch(); C.shake = 0.02; npc.hit(h.bone, h.point, d.multiplyScalar(34 * power), (h.bone === 'head' ? 0.5 : 0.42) * power, 'schlag'); }
@@ -99,13 +101,14 @@ const WORLD = {
   blut: ['Blut zeigen', () => { fx.blood = !fx.blood; if (!fx.blood) fx.clean(); return fx.blood; }, true],
 };
 const need = (k, v) => () => { brain.need[k] = v; };
-const cmd = (k, e, v) => () => { if (e) brain.emo[e] = v ?? 1; if (npc.out) return; if (npc.state !== 'up') { brain.say('Moment, ich lieg noch…', 1.4); return; } if (brain.cur?.prio > 3) return; brain.stop(); brain.do(k, 2); };
+const cmd = (k, e, v) => () => { brain.course = null; if (e) brain.emo[e] = v ?? 1; if (npc.out) return; if (npc.state !== 'up') { brain.say('Moment, ich lieg noch…', 1.4); return; } if (brain.cur?.prio > 3) return; brain.stop(); brain.do(k, 2); };
 const TABS = {
   Werkzeug: Object.entries(TOOLS).map(([k, t]) => ({ k, t: t[0], tool: true, hot: t[2] })),
   Körper: [['Umfallen', () => npc.fall('befehl')], ['Stolpern', cmd('stolpern')], ['Ohnmacht', () => npc.knockout(5, 'Ohnmacht')], ['Bauchweh', () => npc.hurt('spine', npc.B.spine.toWorld(V(0, 0, 0.11), V()), 0.7, 'schmerz')], ['Kopfweh', () => npc.hurt('head', npc.B.head.toWorld(V(0.05, 0.04, 0.07), V()), 0.6, 'schmerz')], ['Fuß gestoßen', () => npc.hurt('footL', npc.B.footL.toWorld(V(0, 0.02, 0.1), V()), 0.6, 'schmerz')], ['Verbinden', cmd('verbinden')], ['Heilen', () => { npc.heal(); brain.trust = Math.max(brain.trust, 0.6); brain.emo.angst = 0; brain.emo.trauer = 0; brain.say('Oh. Wie weggeblasen!', 1.8, 2); }]],
   Gefühle: [['Freude', cmd('jubeln', 'freude')], ['Wut', cmd('wut', 'wut')], ['Angst', cmd('angst', 'angst')], ['Trauer', cmd('weinen', 'trauer')], ['Ekel', cmd('ekeln', 'ekel')], ['Panik', cmd('fliehen', 'angst')]],
   Bedürfnisse: [['Durst', () => { need('durst', 1)(); cmd('trinken')(); }], ['Hunger', () => { need('hunger', 1)(); cmd('essen')(); }], ['Müde', () => { need('muede', 0.95)(); cmd('schlafen')(); }], ['Langeweile', () => { need('langweile', 1)(); brain.idleT = 0; }], ['Hitze', () => { need('warm', 1)(); if (npc.state === 'up') brain.run('macke', brain.g('brow'), 2, 'schwitzt'); }], ['Alles gut', () => { Object.assign(brain.need, { durst: 0.05, hunger: 0.05, muede: 0.05, langweile: 0.2, warm: 0 }); }]],
-  Aktionen: [['Klettern', cmd('turm')], ['Trinken', cmd('trinken')], ['Essen', cmd('essen')], ['Kiste tragen', cmd('kiste')], ['Ball schießen', cmd('ball')], ['Ball werfen', cmd('werfen')], ['Hinsetzen', cmd('sitzen')], ['Hinlegen', cmd('schlafen')], ['Tanzen', cmd('tanzen')], ['Springen', cmd('springen')], ['Winken', cmd('winken')], ['Strecken', cmd('strecken')], ['Gähnen', cmd('gaehnen')], ['Niesen', cmd('niesen')], ['Wand streifen', cmd('wand')], ['Anlehnen', cmd('anlehnen')], ['Verschnaufen', () => { brain.puste = 1; cmd('verschnaufen')(); }], ['In die Sonne', cmd('sonne')]],
+  Aktionen: [['Klettern', cmd('turm')], ['Trinken', cmd('trinken')], ['Essen', cmd('essen')], ['Kiste tragen', cmd('kiste')], ['Kiste schieben', cmd('schieben')], ['Ball schießen', cmd('ball')], ['Ball werfen', cmd('werfen')], ['Hinsetzen', cmd('sitzen')], ['Hinlegen', cmd('schlafen')], ['Tanzen', cmd('tanzen')], ['Springen', cmd('springen')], ['Winken', cmd('winken')], ['Strecken', cmd('strecken')], ['Gähnen', cmd('gaehnen')], ['Niesen', cmd('niesen')], ['Wand streifen', cmd('wand')], ['Anlehnen', cmd('anlehnen')], ['Verschnaufen', () => { brain.puste = 1; cmd('verschnaufen')(); }], ['In die Sonne', cmd('sonne')]],
+  Parcours: [['Ganzer Parcours', cmd('parcours')], ...OBST.map(o => [o.t, cmd('p:' + o.k)]), ['Abbrechen', () => { brain.course = null; brain.stop(); }], ['Übung löschen', () => { for (const k in brain.skill) brain.skill[k] = 0.35; brain.best = null; brain.saveCourse(); brain.say('Wieder Anfänger…', 1.6); }]],
   Haare: [...Object.entries(STYLES).map(([k, s]) => ({ t: s.t, style: k })), ['Farbe', () => { brain.say(npc.hair.setColor(npc.hair.colorI + 1) + '? Steht mir.', 1.6); }], { t: 'Bart', k: 'bart', fn: () => { npc.hair.beard = !npc.hair.beard; npc.hair.setStyle(npc.hair.style); return npc.hair.beard; }, on: false }, ['Durchstreichen', cmd('kaemmen')], ['Schütteln', cmd('haare')], ['Nass machen', () => { npc.wet = 1; fx.drip(npc, 20); brain.say('Spinnst du?!', 1.4); brain.feel('schreck', 0.6); }], ['Trocknen', () => { npc.wet = 0; }]],
   Welt: Object.entries(WORLD).map(([k, w]) => ({ k, t: w[0], fn: w[1], on: w[2] })),
 };
@@ -120,7 +123,7 @@ tabs(); chips(); hint('Zieh an Kalle. Wischen dreht die Kamera, zwei Finger zoom
 $('slow').onclick = () => { slow = slow === 1 ? 0.25 : 1; $('slow').setAttribute('aria-pressed', slow !== 1); };
 const near = on => { C.dist = on ? 1.15 : 4.4; $('near').setAttribute('aria-pressed', on); if (on) { C.yaw = npc.anim.yaw + 0.45; C.pitch = 0.08; } }; $('near').onclick = () => near(C.dist > 1.8);
 $('snd').onclick = () => { sound.unlock(); sound.setOn(!sound.on); $('snd').setAttribute('aria-pressed', sound.on); };
-$('reset').onclick = () => { brain.stop(); npc.dropAll(); npc.heal(); npc.out = false; npc.stun = 0; W.reset(); fx.clean(); npc.place(V(0, 0, 0.5), 0.2); npc.anim.keys = null; brain.trust = 0.7; Object.assign(brain.emo, { freude: 0.3, angst: 0, wut: 0, trauer: 0, ekel: 0, schreck: 0 }); quake = wind = rain = 0; sound.rain(false); brain.cold = false; npc.wet = npc.sweat = 0; mark.wind = mark.mond = mark.regen = mark.kalt = false; phys.gravity = -9.81; chips(); };
+$('reset').onclick = () => { brain.course = null; brain.stop(); npc.dropAll(); npc.heal(); npc.out = false; npc.stun = 0; W.reset(); fx.clean(); npc.place(V(0, 0, 0.5), 0.2); npc.anim.keys = null; brain.trust = 0.7; Object.assign(brain.emo, { freude: 0.3, angst: 0, wut: 0, trauer: 0, ekel: 0, schreck: 0 }); quake = wind = rain = 0; sound.rain(false); brain.cold = false; npc.wet = npc.sweat = 0; mark.wind = mark.mond = mark.regen = mark.kalt = false; phys.gravity = -9.81; chips(); };
 $('card').onclick = () => { const c = $('card'); c.setAttribute('aria-expanded', c.getAttribute('aria-expanded') !== 'true'); };
 if (/\/kalle\/?(index\.html)?$/.test(location.pathname)) $('home').hidden = false;
 const BARS = [['Blut', () => npc.blood, '#d8452f'], ['Durst', () => brain.need.durst, '#6fc3d2'], ['Hunger', () => brain.need.hunger, '#f0b23a'], ['Müde', () => brain.need.muede, '#a9b7d8'], ['Schmerz', () => clamp(npc.totalPain, 0, 1), '#ff7a50', 1], ['Angst', () => brain.emo.angst, '#c9a6e0', 1], ['Wut', () => brain.emo.wut, '#e8573a', 1], ['Freude', () => brain.emo.freude, '#9ccf6a', 1], ['Vertrauen', () => brain.trust, '#f6ecd6', 1]];
@@ -139,19 +142,19 @@ export function step() {
   if (wind) { const g = 0.6 + 0.4 * Math.sin(phys.time * 0.9) + 0.35 * Math.sin(phys.time * 2.7); phys.wind.set(4.2 * g, 0, 1.4 * g); W.wind.set(7.5 * g, 0, 2.6 * g); if (npc.state === 'up') { npc.anim.vel.x += 0.026 * g; npc.anim.lean.x += (-0.12 * g - npc.anim.lean.x) * 0.05; } if (Math.random() < 0.02) sound.noise(420, 0.7, 0.09, 1.4); } else { phys.wind.set(0, 0, 0); const t = phys.time, g = 0.45 + 0.4 * Math.sin(t * 0.6) + 0.25 * Math.sin(t * 1.9); W.wind.set(0.9 * g, 0, 0.35 * g); }
   W.rain += clamp(rain - W.rain, -H * 0.5, H * 0.5);
   for (const b of W.props) if (b.enabled && !b.held && !b.asleep) { if (b.thrown) b.thrown = Math.max(0, b.thrown - H); const d = npc.headPos.clone().sub(b.p).setY(0), l = d.length(), v = b.v.length(); if (v > 3.4 && l < 6 && b.v.dot(d) / (v * l || 1) > 0.9 && l / v < 0.55 && now(b)) brain.incoming(b); else if (v > 2.5 && b.v.y < -2 && b.mass > 2 && l < 0.7 && b.p.y > npc.headPos.y + 0.3 && now(b)) brain.incoming(b); }
-  npc.update(H); phys.step(H, 8); npc.post(H); W.tidy();
+  W.par.step(H); npc.update(H); phys.step(H, 8); npc.post(H); W.tidy();
 }
 const now = b => { if (b.inc && phys.time - b.inc < 1) return false; b.inc = phys.time; return true; };
 function water(t) { const w = W.water; if (!w.visible) return; const M = new THREE.Matrix4(); for (let i = 0; i < 14; i++) { const u = ((t * 1.9 + i / 14) % 1), y = 0.62 * u - 0.78 * u * u; M.makeTranslation(0, y, -0.1 + u * 0.24); w.setMatrixAt(i, M); } w.instanceMatrix.needsUpdate = true; }
 export function draw(a, dt) {
   npc.render(a, dt, cam, innerHeight * dpr); fx.updateExtra(dt, npc, W.rain, W.wind); { const r = W.rain; W.sky.material.uniforms.uR.value = r; W.sun.intensity = 3.1 - 2.2 * r; W.hemi.intensity = 1.35 + 0.35 * r; scene.fog.color.setRGB(0.87 - 0.35 * r, 0.62 - 0.05 * r, 0.39 + 0.19 * r); } for (const b of W.props) { if (b.held && !b.enabled) continue; b.mesh.visible = b.enabled; if (b.enabled) { b.mesh.position.lerpVectors(b.lp, b.p, a); b.mesh.quaternion.slerpQuaternions(b.lq, b.q, a); } }
-  fx.update(dt); water(phys.time); if (sound.music) { const k = 1 + 0.04 * Math.max(0, Math.sin(sound.phase() * Math.PI * 2)); W.radio.scale.set(k, 2 - k, k); }
+  W.par.draw(); fx.update(dt); water(phys.time); if (sound.music) { const k = 1 + 0.04 * Math.max(0, Math.sin(sound.phase() * Math.PI * 2)); W.radio.scale.set(k, 2 - k, k); }
   if (!sized) { sized = true; resize(); } camera(dt / (slow === 1 ? 1 : slow)); renderer.render(scene, cam);
 }
 function frame(t) {
   requestAnimationFrame(frame); const real = Math.min(0.1, (t - last) / 1000); last = t; const dt = real * slow; acc = Math.min(acc + dt, 0.07); while (acc >= H) { step(); acc -= H; } draw(acc / H, dt); sound.beat(real); bubble(real);
   if (hintT > 0 && (hintT -= real) <= 0) $('hint').textContent = '';
-  if ((ui -= real) < 0) { ui = 0.15; bars.forEach((b, i) => b.style.setProperty('--v', BARS[i][1]().toFixed(2))); $('mood').textContent = mood(); $('doing').textContent = brain.log; }
+  if ((ui -= real) < 0) { ui = 0.15; bars.forEach((b, i) => b.style.setProperty('--v', BARS[i][1]().toFixed(2))); $('mood').textContent = mood(); $('doing').textContent = brain.log + (brain.course?.full && brain.course.t0 ? ' · ' + (phys.time - brain.course.t0).toFixed(0) + ' s' : ''); }
   ft += (real * 1000 - ft) * 0.03; if (ft > 27 && ++slowN > 90 && dpr > 0.9 && !q.has('test')) { slowN = 0; dpr = Math.max(0.85, dpr * 0.82); if (dpr < 1.1) W.sun.shadow.mapSize.width > 1024 && (W.sun.shadow.mapSize.set(1024, 1024), W.sun.shadow.map?.dispose(), W.sun.shadow.map = null); sized = false; ft = 18; }
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) sound.ctx?.suspend(); else sound.ctx?.resume(); });

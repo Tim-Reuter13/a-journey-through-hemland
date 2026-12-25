@@ -2,6 +2,7 @@
 // Alles, was kollidiert, ist "Kugel gegen Form": Gliedmaßen bestehen aus Kugelreihen,
 // Kisten aus ihren Ecken. Das ist billig genug fürs Handy und stabil genug für 16 Körperteile.
 import { Vector3, Quaternion } from 'three';
+import { FORM, partSdf } from './solid.js';
 
 const tV = Array.from({ length: 16 }, () => new Vector3());
 const tQ = Array.from({ length: 8 }, () => new Quaternion());
@@ -29,7 +30,7 @@ export class Body {
     this.radius = 0;
     for (const s of this.spheres) this.radius = Math.max(this.radius, s.o.length() + s.r);
     this.enabled = true; this.canSleep = o.canSleep ?? false; this.asleep = false; this.sleepT = 0;
-    this.gscale = 1;
+    this.gscale = 1; this.kin = false;
     // Weltantrieb ("Gleichgewichtskraft"), vom Animator gesetzt
     this.tp0 = this.p.clone(); this.tp1 = this.p.clone(); this.tv = new Vector3();
     this.tq0 = this.q.clone(); this.tq1 = this.q.clone(); this.tw = new Vector3();
@@ -113,7 +114,7 @@ const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 export class World {
   constructor() {
     this.bodies = []; this.joints = []; this.statics = []; this.pairs = [];
-    this.gravity = -9.81; this.wind = new Vector3(); this.selfPairs = new Set(); this.selfOn = true;
+    this.gravity = -9.81; this.wind = new Vector3(); this.selfPairs = new Map(); this.grips = [];
     this.grab = null; // {body, local, target, k}
     this.time = 0; this.onImpact = null; this.shake = new Vector3();
   }
@@ -170,8 +171,8 @@ export class World {
       }
       for (let j = i + 1; j < B.length; j++) {
         const c = B[j]; if (!c.enabled || (b.asleep && c.asleep)) continue;
-        if (b.group === c.group && b.group === 'npc' && (!this.selfOn || !this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
-        if (b.ignore === c || c.ignore === b || (b.ignoreNpc && c.group === 'npc') || (c.ignoreNpc && b.group === 'npc')) continue;
+        if (b.group === c.group && b.group === 'npc' && (!this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
+        if (b.ignore === c || c.ignore === b || (b.ignoreNpc && c.group === 'npc') || (c.ignoreNpc && b.group === 'npc') || (b.ignoreArms && c.isArm) || (c.ignoreArms && b.isArm)) continue;
         const RR = b.radius + c.radius + 0.08 + (b.v.length() + c.v.length()) * dt;
         if (b.p.distanceToSquared(c.p) > RR * RR) continue;
         this.pairs.push(b, c);
@@ -184,6 +185,7 @@ export class World {
     for (const b of B) {
       if (!b.enabled || b.asleep) continue;
       b.pp.copy(b.p); b.pq.copy(b.q); b._rv = 0;
+      if (b.kin) { b.p.addScaledVector(b.v, h); rotate(b, b.w.x * h, b.w.y * h, b.w.z * h); continue; }
       b.v.y += g * b.gscale * h;
       if (this.wind.x || this.wind.z) b.v.addScaledVector(this.wind, h * (b.group === 'npc' ? 1 : 1.6) * (b.im > 1 ? 1.6 : 1));
       if (this.shake.x || this.shake.z) if (b.near.length || b.p.y - b.radius < 0.05) b.v.addScaledVector(this.shake, h);
@@ -205,13 +207,14 @@ export class World {
     }
     for (const j of this.joints) this.joint(j, h, s);
     if (this.grab) this.solveGrab(h);
+    for (const g of this.grips) this.solveGrip(g, h);
     for (let it = 0; it < 4; it++) { let any = false; for (const j of this.joints) if (j.hot) { any = true; this.constrain(j); } if (!any) break; } // gesperrte Gelenke nachziehen, bis die Sperre hält
     const P = this.pairs;
     for (let i = 0; i < P.length; i += 2) this.pair(P[i], P[i + 1], h);
-    for (const b of B) if (b.enabled && !b.asleep) this.statContacts(b, h);
+    for (const b of B) if (b.enabled && !b.asleep && !b.kin) this.statContacts(b, h);
     const ih = 1 / h;
     for (const b of B) {
-      if (!b.enabled || b.asleep) continue;
+      if (!b.enabled || b.asleep || b.kin) continue;
       b.v.subVectors(b.p, b.pp).multiplyScalar(ih);
       const q = tQ[0].copy(b.q).multiply(tQ[1].copy(b.pq).conjugate()); rotVec(q, b.w).multiplyScalar(ih);
       if (b._rv < -0.6 && b.rest > 0) { const vn = b.v.dot(b._rn); b.v.addScaledVector(b._rn, -vn - b.rest * b._rv); }
@@ -257,6 +260,9 @@ export class World {
     if (l > 1e-7) { d.multiplyScalar(1 / l); const L2 = l / (wAt(a, ra, d) + wAt(b, rb, d)); push(b, rb, d, L2); push(a, ra, d, -L2); }
   }
 
+  solveGrip(g, h) { // Punktverbindung mit begrenzter Haltekraft
+    const a = g.a, b = g.b; if (!b.enabled) return; const ra = tV[5].copy(g.la).applyQuaternion(a.q), rb = tV[6].copy(g.lb).applyQuaternion(b.q), d = tV[7].copy(a.p).add(ra).sub(b.p).sub(rb), l = d.length(); g.err = l; if (l < 1e-6) return; d.multiplyScalar(1 / l); const lam = Math.min(l / (wAt(a, ra, d) + wAt(b, rb, d)), g.maxF * h * h); push(b, rb, d, lam); push(a, ra, d, -lam);
+  }
   solveGrab(h) {
     const g = this.grab, b = g.body; if (!b.enabled) return; b.wake();
     const r = tV[5].copy(g.local).applyQuaternion(b.q), d = tV[7].copy(g.target).sub(b.p).sub(r), l = d.length();
@@ -305,6 +311,7 @@ export class World {
   }
 
   pair(a, b, h) {
+    if (a.group === 'npc' && b.group === 'npc') { const k = this.selfPairs.get(a.name + '|' + b.name); if (k !== undefined) this.sphPart(a, b, k, h); else this.sphPart(b, a, this.selfPairs.get(b.name + '|' + a.name), h); return; }
     if (a.isBox && !b.isBox) { const t = a; a = b; b = t; }
     if (b.isBox) {
       this.sphBox(a, b, h); if (a.isBox) this.sphBox(b, a, h);
@@ -312,6 +319,9 @@ export class World {
       const c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p), n = tV[2].copy(t.o).applyQuaternion(b.q).add(b.p).negate().add(c), d = n.length(), dep = s.r + t.r - d;
       if (dep > 0 && d > 1e-6) { n.multiplyScalar(1 / d); if (a.asleep) a.wake(); if (b.asleep) b.wake(); this.resolve(a, b, c, n, dep, s.r, h, a.fr * b.fr); }
     }
+  }
+  sphPart(a, b, from, h) { // Gliedmaße gegen die geformte Oberfläche eines anderen Körperteils, reibungsfrei
+    for (let i = from; i < a.spheres.length; i++) { const s = a.spheres[i], c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p), l = tV[3].copy(c).sub(b.p).applyQuaternion(tQ[5].copy(b.q).conjugate()), n = tV[2], dep = s.r - partSdf(b.name, l, n); if (dep > 0) { n.applyQuaternion(b.q); this.resolve(a, b, c, n, dep, s.r, h, 0); } }
   }
   sphBox(a, b, h) {
     for (const s of a.spheres) {

@@ -1,11 +1,12 @@
 // Szene, Requisiten, Kollision und Wegfindung.
 import * as THREE from 'three';
 import { Body } from './physics.js';
+import { buildParcours } from './parcours.js';
 
-const lam = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, ...o });
-const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+export const lam = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, ...o });
+export const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-export const BOUND = { x0: -7.6, x1: 7.6, z0: -7.6, z1: 7.1 };
+export const BOUND = { x0: -7.6, x1: 7.6, z0: -7.6, z1: 22.6 };
 
 export function buildWorld(scene, phys) {
   const W = { props: [], spots: {}, phys, scene, wind: new THREE.Vector3(), rain: 0, sunDir: new THREE.Vector3(9, 8.5, 8).normalize() };
@@ -31,11 +32,11 @@ export function buildWorld(scene, phys) {
   // Hecken als Begrenzung
   const hedge = lam(0x56793a); const hed = (x, z, w, d) => { const n = Math.ceil(Math.max(w, d) / 1.1); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5, m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 1), hedge), p = m.geometry.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, Math.max(-0.5, p.getY(k))); m.scale.set(1.1, 0.95 + rnd() * 0.25, 1); m.rotation.y = rnd() * 6; add(m, x + (w > d ? t * w : 0), 0.45, z + (d > w ? t * d : 0)); } phys.addStatic([x, 0.5, z], [w / 2, 0.5, d / 2], { tag: 'hecke', walk: false }); };
   hed(-8.4, 0, 0.9, 17); hed(8.4, 0, 0.9, 17); hed(0, -8.4, 17, 0.9);
-  phys.addStatic([0, 0.5, 8.3], [8.5, 0.5, 0.4], { tag: 'rand', walk: false });
+  hed(-8.4, 16.4, 0.9, 15); hed(8.4, 16.4, 0.9, 15); hed(0, 24.1, 17, 0.9);
   // Bäume, Hügel, Laternen
   const trunk = lam(0x7a5638), leafs = [0x7d9a3f, 0xa9a444, 0x5f8a45, 0xc98a3a].map(c => lam(c));
   const tree = (x, z, s) => { const t = new THREE.Group(); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 2.2, 6), trunk); a.position.y = 1.1; a.castShadow = true; t.add(a); for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95 - i * 0.12, 0), leafs[(rnd() * 4) | 0]); l.position.set((rnd() - 0.5) * 1.3, 2.3 + i * 0.5, (rnd() - 0.5) * 1.3); l.rotation.set(rnd() * 3, rnd() * 3, 0); l.castShadow = true; t.add(l); } t.position.set(x, 0, z); t.scale.setScalar(s); scene.add(t); };
-  [[-10.5, -9, 1.5], [-6, -11, 1.8], [-1, -12.5, 1.6], [4.5, -11.5, 2], [10.5, -9.5, 1.6], [11.5, -3, 1.5], [12, 4, 1.8], [-11, -2.5, 1.7], [-11.5, 4, 1.5], [-15, -14, 2.2], [15, -15, 2.4], [0, -19, 2.6], [-20, 2, 2.4], [20, 1, 2.3], [-9, 14, 1.8], [10, 15, 1.9]].forEach(a => tree(...a));
+  [[-10.5, -9, 1.5], [-6, -11, 1.8], [-1, -12.5, 1.6], [4.5, -11.5, 2], [10.5, -9.5, 1.6], [11.5, -3, 1.5], [12, 4, 1.8], [-11, -2.5, 1.7], [-11.5, 4, 1.5], [-15, -14, 2.2], [15, -15, 2.4], [0, -19, 2.6], [-20, 2, 2.4], [20, 1, 2.3], [-11.5, 13, 1.8], [11.6, 14, 1.9], [-12, 21, 1.6], [12.5, 22, 1.7], [-5, 27.5, 1.9], [3.5, 28, 1.7], [10, 27, 2]].forEach(a => tree(...a));
   for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28, m = new THREE.Mesh(new THREE.ConeGeometry(18 + rnd() * 12, 7 + rnd() * 9, 7), lam(i % 2 ? 0x7f9a5a : 0x93a667)); m.position.set(Math.cos(a) * 75, -0.5, Math.sin(a) * 75); m.rotation.y = rnd() * 3; scene.add(m); }
 
   // Kletterblock (2,2 m) und kleiner Block (1,1 m)
@@ -51,9 +52,9 @@ export function buildWorld(scene, phys) {
   block(-0.5, -6, 2.1, 1.1, 2.2, 'turm', true); block(5.4, -5, 1.1, 1.1, 1.1, 'block', false);
 
   // Trinkbrunnen
-  { const x = -4.9, z = -4.6, gr = new THREE.Group(), st = lam(0x8d989a); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 0.86, 8), st); a.position.y = 0.43; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.16, 0.13, 10), st); b.position.y = 0.92; const w = new THREE.Mesh(new THREE.CircleGeometry(0.2, 10), new THREE.MeshStandardMaterial({ color: 0x6fc3d2, roughness: 0.1 })); w.rotation.x = -Math.PI / 2; w.position.y = 0.987; const s = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.09, 6), metal); s.position.set(0, 1.02, -0.1); const k = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 8), lam(0xd8452f)); k.rotation.z = Math.PI / 2; k.position.set(-0.235, 0.93, 0.04); gr.add(a, b, w, s, k); gr.traverse(o => { o.castShadow = o.receiveShadow = true; }); gr.position.set(x, 0, z); scene.add(gr);
+  { const x = -4.9, z = -4.6, gr = new THREE.Group(), st = lam(0x8d989a); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 0.86, 8), st); a.position.y = 0.43; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.16, 0.13, 10), st); b.position.y = 0.92; const w = new THREE.Mesh(new THREE.CircleGeometry(0.2, 10), new THREE.MeshStandardMaterial({ color: 0x6fc3d2, roughness: 0.1 })); w.rotation.x = -Math.PI / 2; w.position.y = 0.987; const s = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.09, 6), metal); s.position.set(0, 1.02, -0.1); const k = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 8), lam(0xd8452f)); k.rotation.x = Math.PI / 2; k.position.set(-0.13, 0.9, 0.205); gr.add(a, b, w, s, k); gr.traverse(o => { o.castShadow = o.receiveShadow = true; }); gr.position.set(x, 0, z); scene.add(gr);
     const water = new THREE.InstancedMesh(new THREE.SphereGeometry(0.011, 5, 4), new THREE.MeshStandardMaterial({ color: 0xa9e2ee, roughness: 0.1 }), 14); water.position.set(x, 1.06, z); water.visible = false; water.frustumCulled = false; scene.add(water); W.water = water;
-    phys.addStatic([x, 0.49, z], [0.2, 0.49, 0.2], { tag: 'brunnen', walk: false }); W.spots.brunnen = { pos: new THREE.Vector3(x, 0, z + 0.5), yaw: Math.PI, look: new THREE.Vector3(x, 1.08, z), button: new THREE.Vector3(x - 0.25, 0.96, z + 0.05) }; }
+    phys.addStatic([x, 0.49, z], [0.2, 0.49, 0.2], { tag: 'brunnen', walk: false }); W.spots.brunnen = { pos: new THREE.Vector3(x, 0, z + 0.5), yaw: Math.PI, look: new THREE.Vector3(x, 1.08, z), button: new THREE.Vector3(x - 0.13, 0.9, z + 0.25) }; }
   // Tisch
   { const x = 4.1, z = 1.6; add(box(1.3, 0.05, 0.75, wood), x, 0.755, z); for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(box(0.06, 0.73, 0.06, woodD), x + i * 0.58, 0.365, z + j * 0.31); phys.addStatic([x, 0.755, z], [0.65, 0.025, 0.375], { tag: 'tisch', walk: false }); phys.addStatic([x, 0.35, z], [0.6, 0.35, 0.3], { tag: 'tisch', walk: false }); W.spots.tisch = { x, z, y: 0.78 }; }
   // Bank (Blick zur Platzmitte, +X)
@@ -63,11 +64,13 @@ export function buildWorld(scene, phys) {
   // Radio
   { const r = new THREE.Group(), x = -5.6, z = 5.4; add(box(0.5, 0.42, 0.4, woodD), x, 0.21, z); r.add(box(0.44, 0.24, 0.14, lam(0x2c3438))); for (const s of [-1, 1]) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.02, 12), lam(0xe0a52e)); sp.rotation.x = Math.PI / 2; sp.position.set(s * 0.12, -0.02, 0.075); r.add(sp); } const h = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.012, 5, 10, Math.PI), metal); h.position.y = 0.11; r.add(h); r.traverse(o => { o.castShadow = true; }); r.position.set(x, 0.54, z); r.rotation.y = Math.PI * 0.75; scene.add(r); W.radio = r; W.spots.radio = { pos: new THREE.Vector3(x + 1.5, 0, z - 1.4), look: new THREE.Vector3(x, 0.5, z), yaw: Math.PI * 0.75 }; phys.addStatic([x, 0.33, z], [0.27, 0.33, 0.22], { tag: 'radio', walk: false }); }
 
+  buildParcours(W, scene, phys);
   // ── bewegliche Dinge ──
   const corners = (h, r) => { const o = []; for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) o.push([i * (h[0] - r), j * (h[1] - r), k * (h[2] - r), r]); return o; };
   const prop = (kind, mesh, o) => { mesh.traverse(m => { m.castShadow = m.receiveShadow = true; }); scene.add(mesh); const b = phys.add(new Body({ name: kind, canSleep: true, ...o })); b.mesh = mesh; b.kind = kind; b.home = { p: b.p.clone(), q: b.q.clone() }; if (o.small) b.small = true; W.props.push(b); return b; };
-  const crate = (x, y, z, r = 0) => { const g = new THREE.Group(); g.add(box(0.5, 0.5, 0.5, wood)); for (const s of [-1, 1]) for (const a of [-1, 1]) { const p = box(0.52, 0.07, 0.03, woodD); p.position.set(0, a * 0.215, s * 0.25); g.add(p); const q = box(0.03, 0.07, 0.52, woodD); q.position.set(s * 0.25, a * 0.215, 0); g.add(q); const v = box(0.07, 0.4, 0.03, woodD); v.position.set(a * 0.22, 0, s * 0.25); g.add(v); } const H = [0.26, 0.26, 0.26]; return prop('kiste', g, { pos: [x, y, z], quat: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r), half: H, mass: 9, spheres: corners(H, 0.03), box: true, friction: 0.75 }); };
+  const crate = (x, y, z, r = 0) => { const g = new THREE.Group(); g.add(box(0.5, 0.5, 0.5, wood)); for (const s of [-1, 1]) for (const a of [-1, 1]) { const p = box(0.52, 0.07, 0.03, woodD); p.position.set(0, a * 0.215, s * 0.25); g.add(p); const q = box(0.03, 0.07, 0.52, woodD); q.position.set(s * 0.25, a * 0.215, 0); g.add(q); const v = box(0.07, 0.4, 0.03, woodD); v.position.set(a * 0.22, 0, s * 0.25); g.add(v); } for (const s of [-1, 1]) { const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.22, 7), metal); bar.rotation.x = Math.PI / 2; bar.position.set(s * 0.292, 0.1, 0); g.add(bar); for (const e of [-1, 1]) { const m = box(0.045, 0.026, 0.026, metal); m.position.set(s * 0.272, 0.1, e * 0.1); g.add(m); } } const H = [0.26, 0.26, 0.26]; const cb = prop('kiste', g, { pos: [x, y, z], quat: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r), half: H, mass: 13, spheres: corners(H, 0.03), box: true, friction: 0.75 }); cb.handles = { x: 0.292, y: 0.1, l: 0.095, r: 0.0125 }; return cb; };
   W.crates = [crate(2.1, 0.26, -1.9, 0.3), crate(2.15, 0.78, -1.92, 0.5), crate(2.9, 0.26, -1.5, -0.2)];
+  { const h = 0.36, g = new THREE.Group(); g.add(box(h * 2 - 0.03, h * 2 - 0.03, h * 2 - 0.03, lam(0x9a7a50))); for (const a of [-1, 1]) for (const c of [-1, 1]) { for (const [w, y, d, x, yy, z] of [[0.08, h * 2, 0.08, a * (h - 0.04), 0, c * (h - 0.04)], [h * 2, 0.08, 0.08, 0, a * (h - 0.04), c * (h - 0.04)], [0.08, 0.08, h * 2, a * (h - 0.04), c * (h - 0.04), 0]]) { const m = box(w, y, d, woodD); m.position.set(x, yy, z); g.add(m); } } const H = [h, h, h]; W.heavy = prop('schwere kiste', g, { pos: [-3.3, h, 3.4], half: H, mass: 48, spheres: corners(H, 0.03), box: true, friction: 0.62 }); }
   { const s = new THREE.IcosahedronGeometry(0.13, 1), c = [], p = s.attributes.position; for (let i = 0; i < p.count; i += 3) { const d = (i / 3) % 4 === 0 ? [0.12, 0.13, 0.15] : [0.93, 0.9, 0.82]; for (let k = 0; k < 3; k++) c.push(...d); } s.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); W.ball = prop('ball', new THREE.Mesh(s, lam(0xffffff, { vertexColors: true })), { pos: [-1.6, 0.13, 1.2], half: [0.13, 0.13, 0.13], mass: 0.7, spheres: [[0, 0, 0, 0.13]], ball: true, rest: 0.62, friction: 0.6, ldamp: 0.25, adamp: 0.9 }); }
   { const g = new THREE.Group(), pl = new THREE.MeshStandardMaterial({ color: 0x7fc7da, roughness: 0.15, transparent: true, opacity: 0.8 }); const a = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.17, 9), pl); a.position.y = -0.03; const n = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.032, 0.05, 9), pl); n.position.y = 0.08; const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 8), lam(0xf1e7d2)); cp.position.y = 0.112; const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.0355, 0.0355, 0.06, 9), lam(0xd8452f)); lb.position.y = -0.02; g.add(a, n, cp, lb); const H = [0.034, 0.118, 0.034]; W.bottle = prop('flasche', g, { pos: [4.45, 0.9, 1.78], half: H, mass: 0.6, spheres: corners(H, 0.012), box: true, small: true, inertiaScale: 3, friction: 0.7, adamp: 1.5 }); W.bottle.fill = 1; }
   W.apples = [[3.9, 1.8], [4.08, 1.7], [3.72, 1.72]].map(([x, z], i) => { const g = new THREE.Group(); const a = new THREE.Mesh(new THREE.IcosahedronGeometry(0.042, 1), lam(i === 1 ? 0x9bb03c : 0xc8392d)); g.add(a); const st = box(0.005, 0.025, 0.005, woodD); st.position.y = 0.045; g.add(st); const b = prop('apfel', g, { pos: [x, 0.825, z], half: [0.042, 0.042, 0.042], mass: 0.2, spheres: [[0, 0, 0, 0.042]], ball: true, small: true, rest: 0.2, friction: 0.8, ldamp: 0.6, adamp: 6 }); b.bites = 0; return b; });
@@ -78,7 +81,7 @@ export function buildWorld(scene, phys) {
   const cell = (x, z) => [Math.floor((x - BOUND.x0) / C), Math.floor((z - BOUND.z0) / C)], ctr = (i, j) => [BOUND.x0 + (i + 0.5) * C, BOUND.z0 + (j + 0.5) * C];
   const blocked = (x, z, r, ign) => {
     for (const s of phys.statics) { if (!s.block || s.c.y + s.half.y < 0.3) continue; tv.set(x - s.c.x, 0, z - s.c.z).applyQuaternion(s.qi); if (Math.abs(tv.x) < s.half.x + r && Math.abs(tv.z) < s.half.z + r) return true; }
-    for (const b of W.crates) if (b !== ign && b.enabled && b.p.y < 1.4 && Math.hypot(b.p.x - x, b.p.z - z) < 0.36 + r) return true; return false;
+    for (const b of [...W.crates, W.heavy]) if (b !== ign && b.enabled && !b.held && b.p.y < 1.4) { tv.set(x - b.p.x, 0, z - b.p.z); const q = Math.hypot(tv.x, tv.z); if (q < b.half.x * 1.45 + r) { const yw = Math.atan2(2 * (b.q.w * b.q.y + b.q.x * b.q.z), 1 - 2 * (b.q.y * b.q.y + b.q.x * b.q.x)), c = Math.cos(yw), s = Math.sin(yw), lx = Math.abs(tv.x * c - tv.z * s), lz = Math.abs(tv.x * s + tv.z * c); if (lx < b.half.x + r && lz < b.half.z + r) return true; } } return false;
   };
   W.blocked = blocked;
   W.clear = (ax, az, bx, bz, r = 0.24, ign) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.12); for (let i = 1; i <= n; i++) { const t = i / n; if (blocked(ax + (bx - ax) * t, az + (bz - az) * t, r, ign)) return false; } return true; };
@@ -99,6 +102,6 @@ export function buildWorld(scene, phys) {
   };
   W.reset = () => { for (const b of W.props) { b.enabled = true; b.mesh.visible = true; b.p.copy(b.home.p); b.q.copy(b.home.q); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.wake(); b.gp = b.gr = 0; b.gscale = 1; b.held = null; b.ignoreNpc = false; b.mesh.scale.setScalar(1); if (b.fill != null) b.fill = 1; if (b.bites != null) b.bites = 0; } };
   // Dinge, die aus der Welt fallen, zurückholen
-  W.tidy = () => { for (const b of W.props) if (b.enabled && (Math.abs(b.p.x) > 13 || Math.abs(b.p.z) > 13 || b.p.y < -2 || !isFinite(b.p.x))) { b.p.set((Math.random() - 0.5) * 3, 1.2, 4); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.wake(); } };
+  W.tidy = () => { for (const b of W.props) if (b.enabled && (Math.abs(b.p.x) > 13 || b.p.z < -13 || b.p.z > 27 || b.p.y < -2 || !isFinite(b.p.x))) { b.p.set((Math.random() - 0.5) * 3, 1.2, 4); b.q.identity(); b.v.set(0, 0, 0); b.w.set(0, 0, 0); b.wake(); } };
   return W;
 }

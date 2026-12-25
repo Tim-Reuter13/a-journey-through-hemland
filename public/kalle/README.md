@@ -11,11 +11,16 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/brain.js` | Bedürfnisse, Gefühle, Entscheidungen; Handlungen als abbrechbare Generatoren |
 | `src/hair.js` | Haare: ~190 simulierte Führungssträhnen, 3000–5200 sichtbare Haare im Shader, Frisuren, Nässe, Wind |
 | `src/senses.js` | Umgebung spüren: Wand streifen, vor Aufprall abstützen, an Kanten balancieren |
+| `src/solid.js` | Feste Oberflächen von Körper, Welt und Dingen; Arme, Beine und Finger weichen ihnen aus |
+| `src/parcours.js` | Hindernisparcours: Aufbau, eine Bewegungstechnik je Hindernis, Üben, Bestzeit |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
 | `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
 
 Lokal: `python3 -m http.server` und `http://localhost:8000/` öffnen. `?test=1` hält die Schleife an, dann steuert `window.KALLE`
 (`step()`, `draw(1, 1/60)`, `npc`, `brain`) die Simulation von Hand.
+
+Gewicht: 78 kg, Segmentmassen nach de Leva. Locker hängende Arme sind freie Pendel, Muskeln spannen nur an, wenn sie etwas halten (`eff` in
+`animator.js`). `drop(v)` lässt das Becken einfedern, `com` hält den Schwerpunkt über den Füßen, Drehen und Greifen haben Anlauf und Nachlauf.
 
 Neue Handlung: Generator-Methode in `brain.js` schreiben, in `do()` eintragen, optional in `decide()` gewichten und in `main.js` einen Knopf geben.
 
