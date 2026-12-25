@@ -98,7 +98,7 @@ const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 export class World {
   constructor() {
     this.bodies = []; this.joints = []; this.statics = []; this.pairs = [];
-    this.gravity = -9.81; this.wind = new Vector3(); this.selfPairs = new Set();
+    this.gravity = -9.81; this.wind = new Vector3(); this.selfPairs = new Set(); this.selfOn = true;
     this.grab = null; // {body, local, target, k}
     this.time = 0; this.onImpact = null; this.shake = new Vector3();
   }
@@ -154,7 +154,7 @@ export class World {
       }
       for (let j = i + 1; j < B.length; j++) {
         const c = B[j]; if (!c.enabled || (b.asleep && c.asleep)) continue;
-        if (b.group === c.group && b.group === 'npc' && !this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name)) continue;
+        if (b.group === c.group && b.group === 'npc' && (!this.selfOn || !this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
         if (b.ignore === c || c.ignore === b || (b.ignoreNpc && c.group === 'npc') || (c.ignoreNpc && b.group === 'npc')) continue;
         const RR = b.radius + c.radius + 0.08 + (b.v.length() + c.v.length()) * dt;
         if (b.p.distanceToSquared(c.p) > RR * RR) continue;
@@ -225,6 +225,7 @@ export class World {
       }
     }
     // 2) Anatomische Grenzen: Schwung (x,z) und Drehung um die Knochenachse (y)
+    if (!j.free) {
     const r = tQ[2].copy(a.q).conjugate().multiply(b.q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w);
     const tl = Math.hypot(r.y, r.w) || 1, tw = tQ[3].set(0, r.y / tl, 0, r.w / tl);
     const sw = tQ[4].copy(r).multiply(tQ[5].copy(tw).conjugate());
@@ -235,6 +236,7 @@ export class World {
       sw.set(cx * k, 0, cz * k, Math.cos(m / 2)); tw.set(0, Math.sin(ct / 2), 0, Math.cos(ct / 2));
       const e = rotVec(tQ[5].copy(a.q).multiply(sw).multiply(tw).multiply(tQ[2].copy(b.q).conjugate()), tV[4]), em = e.length();
       if (em > 1e-5) { e.multiplyScalar(1 / em); twist(a, b, e, Math.min(em, 0.25) / (wAng(a, e) + wAng(b, e) + 0.002 / (h * h) * 0.01)); }
+    }
     }
     // 3) Gelenkpunkt
     const ra = tV[5].copy(j.la).applyQuaternion(a.q), rb = tV[6].copy(j.lb).applyQuaternion(b.q);
