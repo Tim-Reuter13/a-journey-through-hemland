@@ -93,6 +93,21 @@ function twist(a, b, n, l) { // reiner Drehimpuls zwischen a und b
   c = iinv(a, tV[13].copy(n).multiplyScalar(-l)); rotate(a, c.x, c.y, c.z);
 }
 
+const tL = new Quaternion(), lA = new Quaternion(), lB = new Quaternion(), lC = new Quaternion(), lD = new Vector3(), lE = new Vector3(), lS = new Vector3(), DOWN = new Vector3(0, -1, 0);
+export function makeCone(c, ang, t0, t1) { const v = new Vector3(...c).normalize(); return { c: v, a: ang, t0, t1, R0: new Quaternion().setFromUnitVectors(DOWN, v) }; }
+// Begrenzt eine relative Gelenkdrehung auf den menschlichen Bewegungsraum. Rückgabe: wurde begrenzt?
+export function limitRel(j, rel, out) {
+  if (j.cone) { // Kugelgelenk (Schulter, Hüfte): Kegel um die mittlere Armrichtung plus Drehung um die eigene Achse
+    const K = j.cone, d = lD.copy(DOWN).applyQuaternion(rel), an = Math.acos(cl(d.dot(K.c), -1, 1)); let hit = false; out.copy(rel);
+    if (an > K.a) { hit = true; lE.crossVectors(K.c, d); if (lE.lengthSq() < 1e-8) lE.set(1, 0, 0); lE.normalize(); const d2 = lS.copy(K.c).applyQuaternion(lA.setFromAxisAngle(lE, K.a)); lB.setFromUnitVectors(d, d2); out.premultiply(lB); d.copy(d2); }
+    const F = lA.setFromUnitVectors(K.c, d).multiply(K.R0), T = lB.copy(F).conjugate().multiply(out); let t = 2 * Math.atan2(T.y, T.w); if (t > Math.PI) t -= 2 * Math.PI; if (t < -Math.PI) t += 2 * Math.PI; j.ang = an; j.tw = t; const tc = cl(t, K.t0, K.t1);
+    if (tc !== t) { hit = true; out.copy(F).multiply(lC.set(0, Math.sin(tc / 2), 0, Math.cos(tc / 2))); }
+    return hit;
+  }
+  const r = lA.copy(rel); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const tl = Math.hypot(r.y, r.w) || 1, tw = lB.set(0, r.y / tl, 0, r.w / tl), sw = lC.copy(r).multiply(out.copy(tw).conjugate()), S = rotVec(sw, lS), ta = 2 * Math.atan2(tw.y, tw.w), L = j.lim, cx = cl(S.x, L[0], L[1]), cz = cl(S.z, L[2], L[3]), ct = cl(ta, L[4], L[5]); j.sx = S.x; j.sz = S.z; j.tw = ta;
+  if (cx === S.x && cz === S.z && ct === ta) { out.copy(rel); return false; }
+  const m = Math.hypot(cx, cz), k = m < 1e-6 ? 0.5 : Math.sin(m / 2) / m; out.set(cx * k, 0, cz * k, Math.cos(m / 2)).multiply(lB.set(0, Math.sin(ct / 2), 0, Math.cos(ct / 2))); return true;
+}
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 
 export class World {
@@ -128,6 +143,7 @@ export class World {
       b.lp.copy(b.p); b.lq.copy(b.q); b.impact = 0; b.impactBy = null; b.touching = null; b.wallHit = 0;
     }
     this.broad(dt);
+    for (const j of this.joints) j.over = 0;
     const h = dt / n;
     for (let i = 0; i < n; i++) this.sub(h, (i + 1) / n);
     for (const b of this.bodies) {
@@ -189,6 +205,7 @@ export class World {
     }
     for (const j of this.joints) this.joint(j, h, s);
     if (this.grab) this.solveGrab(h);
+    for (let it = 0; it < 4; it++) { let any = false; for (const j of this.joints) if (j.hot) { any = true; this.constrain(j); } if (!any) break; } // gesperrte Gelenke nachziehen, bis die Sperre hält
     const P = this.pairs;
     for (let i = 0; i < P.length; i += 2) this.pair(P[i], P[i + 1], h);
     for (const b of B) if (b.enabled && !b.asleep) this.statContacts(b, h);
@@ -224,19 +241,15 @@ export class World {
         twist(a, b, e, Math.min(m / (W + al), j.maxT * h * h));
       }
     }
-    // 2) Anatomische Grenzen: Schwung (x,z) und Drehung um die Knochenachse (y)
-    if (!j.free) {
-    const r = tQ[2].copy(a.q).conjugate().multiply(b.q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w);
-    const tl = Math.hypot(r.y, r.w) || 1, tw = tQ[3].set(0, r.y / tl, 0, r.w / tl);
-    const sw = tQ[4].copy(r).multiply(tQ[5].copy(tw).conjugate());
-    const S = rotVec(sw, tV[4]), ta = 2 * Math.atan2(tw.y, tw.w), L = j.lim;
-    const cx = cl(S.x, L[0], L[1]), cz = cl(S.z, L[2], L[3]), ct = cl(ta, L[4], L[5]);
-    if (cx !== S.x || cz !== S.z || ct !== ta) {
-      const m = Math.hypot(cx, cz), k = m < 1e-6 ? 0.5 : Math.sin(m / 2) / m;
-      sw.set(cx * k, 0, cz * k, Math.cos(m / 2)); tw.set(0, Math.sin(ct / 2), 0, Math.cos(ct / 2));
-      const e = rotVec(tQ[5].copy(a.q).multiply(sw).multiply(tw).multiply(tQ[2].copy(b.q).conjugate()), tV[4]), em = e.length();
-      if (em > 1e-5) { e.multiplyScalar(1 / em); twist(a, b, e, Math.min(em, 0.25) / (wAng(a, e) + wAng(b, e) + 0.002 / (h * h) * 0.01)); }
-    }
+    this.constrain(j);
+  }
+  constrain(j) {
+    const a = j.a, b = j.b; j.hot = false;
+    // 2) Anatomische Sperre: gilt immer und ist stärker als jeder Muskel und jeder Zug von außen
+    const r = tQ[2].copy(a.q).conjugate().multiply(b.q);
+    if (limitRel(j, r, tL)) {
+      const e = rotVec(tQ[5].copy(a.q).multiply(tL).multiply(tQ[2].copy(b.q).conjugate()), tV[4]), em = e.length();
+      if (em > 1e-5) { j.hot = em > 0.004; e.multiplyScalar(1 / em); j.over = Math.max(j.over || 0, em); twist(a, b, e, Math.min(em, 0.35) / (wAng(a, e) + wAng(b, e))); }
     }
     // 3) Gelenkpunkt
     const ra = tV[5].copy(j.la).applyQuaternion(a.q), rb = tV[6].copy(j.lb).applyQuaternion(b.q);

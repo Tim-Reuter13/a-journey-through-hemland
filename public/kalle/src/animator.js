@@ -2,7 +2,7 @@
 // Zwei-Knochen-IK, Schichten für Atmung/Gewicht/Blick/Gesten. Das Ragdoll folgt ihr mit Muskelkraft.
 import { Vector3, Quaternion, Euler, MathUtils } from 'three';
 import { BONES, J, LEN, NAMES } from './human.js';
-import { rotVec } from './physics.js';
+import { rotVec, limitRel } from './physics.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp;
 const ss = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -88,7 +88,10 @@ export class Animator {
   update(dt) {
     this.time += dt; const T = this.time, t = this.t, B = this.B;
     for (const n of NAMES) { const b = B[n]; b.tp0.copy(b.tp1); b.tq0.copy(b.tq1); }
-    this.breath += dt * this.breathRate * (1 + 0.15 * noise(T * 0.4, 3)); const br = Math.sin(this.breath), bd = this.breathDepth;
+    this.breath += dt * this.breathRate * (1 + 0.15 * noise(T * 0.4, 3)); this.sigh = Math.max(0, (this.sigh || 0) - dt * 0.35);
+    // Einatmen zügig, Ausatmen länger, kurze Pause
+    { const u = (this.breath / TAU) % 1; this.brv = u < 0.38 ? -Math.cos(u / 0.38 * Math.PI) : u < 0.84 ? Math.cos((u - 0.38) / 0.46 * Math.PI) : -1; this.brIn = u < 0.38; }
+    const br = this.brv, bd = this.breathDepth + this.sigh * 2.2;
     const k6 = 1 - Math.exp(-6 * dt), k9 = 1 - Math.exp(-9 * dt);
     this.torso.lerp(this.torsoT, k6); this.headAdd.lerp(this.headAddT, k6);
     const trem = this.tremble * 0.02;
@@ -106,11 +109,11 @@ export class Animator {
 
     t.pelvis.p.copy(O.P); t.pelvis.q.copy(O.Qp);
     const chain = (n, q) => { const pr = t[PAR[n]], c = t[n]; c.q.copy(pr.q).multiply(q); c.p.copy(OFF[n].a).applyQuaternion(pr.q).add(pr.p).add(V().copy(OFF[n].b).applyQuaternion(c.q)); };
-    chain('spine', qe(O.sp.x, O.sp.y, O.sp.z)); chain('chest', qe(O.ch.x, O.ch.y, O.ch.z));
-    if (this.mode === 'limp') for (const n of ['pelvis', 'spine', 'chest']) { this.rel[n]?.copy(t[PAR[n]].q).conjugate().multiply(t[n].q); }
-    const real = this.mode === 'limp';
-    const relOf = n => this.rel[n].copy(t[PAR[n]].q).conjugate().multiply(t[n].q);
-    if (real) { relOf('spine'); relOf('chest'); for (const n of ['spine', 'chest']) { t[n].q.copy(B[n].q); t[n].p.copy(B[n].p); } } else { relOf('spine'); relOf('chest'); }
+    const real = this.mode === 'limp', J = this.rag.joints, qL = new Quaternion();
+    // Relative Zieldrehung; auch die Wunschpose hält sich an die Gelenkgrenzen
+    const relOf = n => { const pr = t[PAR[n]], r = this.rel[n].copy(pr.q).conjugate().multiply(t[n].q); if (limitRel(J[n], r, qL)) { r.copy(qL); t[n].q.copy(pr.q).multiply(r); } t[n].p.copy(OFF[n].a).applyQuaternion(pr.q).add(pr.p).add(V().copy(OFF[n].b).applyQuaternion(t[n].q)); };
+    chain('spine', qe(O.sp.x, O.sp.y, O.sp.z)); relOf('spine'); chain('chest', qe(O.ch.x, O.ch.y, O.ch.z)); relOf('chest');
+    if (real) for (const n of ['spine', 'chest']) { t[n].q.copy(B[n].q); t[n].p.copy(B[n].p); }
 
     this.lookLayer(dt, O); chain('head', qe(O.hd.x, O.hd.y, O.hd.z)); relOf('head'); if (real) { t.head.q.copy(B.head.q); t.head.p.copy(B.head.p); }
 
@@ -136,7 +139,7 @@ export class Animator {
       if (u >= 1) this.fade = 0; else if (!real) {
         for (const n of NAMES) t[n].q.slerpQuaternions(this.snap[n], t[n].q.clone(), u);
         t.pelvis.p.lerpVectors(this.snapP, t.pelvis.p.clone(), u);
-        for (const n of NAMES) if (PAR[n]) { const pr = t[PAR[n]]; t[n].p.copy(OFF[n].a).applyQuaternion(pr.q).add(pr.p).add(V().copy(OFF[n].b).applyQuaternion(t[n].q)); relOf(n); }
+        for (const n of NAMES) if (PAR[n]) relOf(n);
       }
     }
     this.shrugS = lerp(this.shrugS || 0, this.shrug + this.tense * 0.018 + br * 0.004 * bd - this.slump * 0.012, k9);
@@ -215,12 +218,12 @@ export class Animator {
     }
     O.sp.set(pit * -0.2 + this.crouch * 0.25 + ll.z * 0.25, Math.cos(ph) * 0.1 * m, -roll * 0.55 - ll.x * 0.2); O.ch.set(this.crouch * 0.2 + ll.z * 0.25, Math.cos(ph) * 0.13 * m * (1 + run * 0.4), -roll * 0.5 - ll.x * 0.2 + noise(T * 0.4, 14) * 0.012 * sway);
     O.hd.set(-pit * 0.6 - this.crouch * 0.4, -Math.cos(ph) * 0.1 * m, 0);
-    for (const f of this.feet) O.feet[f.S] = { p: this.ankle(f), q: qe(f.pitch, f.yaw, 0), yaw: f.yaw, pole: V(f.s * (0.1 + this.crouch * 0.4), 0, 1).applyAxisAngle(Y, lerp(this.yaw, f.yaw, 0.6)) };
+    for (const f of this.feet) O.feet[f.S] = { p: this.ankle(f), q: qe(f.pitch, f.yaw, 0), yaw: f.yaw, pole: V(f.s * (0.1 + this.crouch * 0.4), 0, 1).applyAxisAngle(Y, this.yaw + clamp(angDiff(f.yaw, this.yaw), -0.7, 0.7) * 0.75) };
     // Armpendel
     const c = Math.cos(ph), aS = (0.3 + 0.28 * run) * m * Math.max(0.25, fw), wind = stag;
     for (const f of this.feet) {
       const s = f.s, sw = s * c * aS, n = noise(T * 0.5, 20 + s);
-      O.arm[f.S] = { x: sw - 0.04 + n * 0.03 + this.slump * -0.06 + wind * Math.sin(T * 9 + s) * 0.9, z: 0.09 + this.tense * 0.1 + run * 0.12 + wind * 1.0 + Math.abs(n) * 0.02, y: 0.12, e: 0.2 + 0.1 * m + run * 1.15 + this.tense * 0.35 + Math.max(0, -sw) * 0.7 + wind * 0.6 + noise(T * 0.4, 30 + s) * 0.05, w: 0.05 };
+      O.arm[f.S] = { x: sw - 0.04 + n * 0.03 + this.slump * -0.06 + wind * Math.sin(T * 9 + s) * 0.9, z: 0.09 + this.tense * 0.1 + run * 0.12 + wind * 1.0 + (this.balArms || 0) * (0.75 + 0.12 * Math.sin(T * 3.1 + s)) + Math.abs(n) * 0.02, y: 0.12, e: 0.2 + 0.1 * m + run * 1.15 + this.tense * 0.35 + Math.max(0, -sw) * 0.7 + wind * 0.6 + noise(T * 0.4, 30 + s) * 0.05, w: 0.05 };
     }
   }
   ankle(f) { // Knöchel aus Fußposition, Abrollwinkel und Hub
@@ -243,7 +246,7 @@ export class Animator {
 
   // Zwei-Knochen-IK. side: +1 Arm (Ellbogen hinten), -1 Bein (Knie vorn)
   ik(S, T, a, b, pole, side, qa, qb) {
-    const d = V().subVectors(T, S); let L = d.length(); const mx = (a + b) * 0.998; if (L > mx) L = mx; L = Math.max(L, Math.abs(a - b) + 0.02); d.normalize();
+    const d = V().subVectors(T, S); let L = d.length(); const mx = (a + b) * 0.998; if (L > mx) L = mx; L = Math.max(L, side > 0 ? 0.172 : 0.262); d.normalize(); // kürzer geht nicht: Ellbogen und Knie beugen höchstens rund 148°
     const p = V().copy(pole).addScaledVector(d, -pole.dot(d)); if (p.lengthSq() < 1e-6) p.set(0, 0, 1).addScaledVector(d, -d.z); p.normalize();
     const ca = clamp((a * a + L * L - b * b) / (2 * a * L), -1, 1), A = Math.acos(ca), u = V().copy(d).multiplyScalar(Math.cos(A)).addScaledVector(p, Math.sin(A)), e = V().copy(S).addScaledVector(u, a), l = V().copy(S).addScaledVector(d, L).sub(e).normalize();
     const X = side > 0 ? V().crossVectors(d, p) : V().crossVectors(p, d); basis(X, u, qa); basis(X, l, qb); return e;
@@ -295,12 +298,12 @@ export class Animator {
     this.lookYawWorld = y; L.sacT -= dt; if (L.sacT < 0) { L.sacT = 0.25 + Math.random() * 1.4; L.sacY = (Math.random() - 0.5) * 0.12; L.sacP = (Math.random() - 0.5) * 0.08; }
     const hy = clamp(y * 0.82, -1.15, 1.15) * L.w, hp = clamp(p * 0.75, -0.7, 0.75) * L.w, st = 70 * this.tone + 5, dm = 2 * Math.sqrt(st) * 0.95;
     L.vy += ((hy - L.yaw) * st - L.vy * dm) * dt; L.yaw += L.vy * dt; L.vp += ((hp - L.pitch) * st - L.vp * dm) * dt; L.pitch += L.vp * dt;
-    const ey = clamp(y - L.yaw, -0.6, 0.6) + L.sacY, ep = clamp(p - L.pitch, -0.45, 0.45) + L.sacP; L.eyeY += (ey - L.eyeY) * (1 - Math.exp(-dt * 38)); L.eyeP += (ep - L.eyeP) * (1 - Math.exp(-dt * 38));
+    if (Math.abs(y - L.yaw - L.eyeY) > 0.42) L.shift = 1; const ey = clamp(y - L.yaw, -0.6, 0.6) + L.sacY, ep = clamp(p - L.pitch, -0.45, 0.45) + L.sacP; L.eyeY += (ey - L.eyeY) * (1 - Math.exp(-dt * 38)); L.eyeP += (ep - L.eyeP) * (1 - Math.exp(-dt * 38));
     O.hd.y += L.yaw; O.hd.x += L.pitch; O.hd.z -= L.yaw * 0.08;
   }
 
   drive(dt) { // Ziele an Solver übergeben
-    this.world.selfOn = this.mode === 'limp'; for (const S of ['L', 'R']) this.rag.joints['uarm' + S].free = this.mode !== 'limp' && this.str['uarm' + S] > 0.5; // über Kopf ist die Schwung-Zerlegung mehrdeutig
+    this.world.selfOn = this.mode === 'limp';
     // aufrecht weicht die Animation dem eigenen Körper aus, schlaff übernimmt die Kollision
     const B = this.B, t = this.t, c = this.mode === 'limp' ? 0 : this.ctrl, idt = 1 / dt, keys = this.mode === 'keys', q = new Quaternion();
     for (const n of NAMES) {

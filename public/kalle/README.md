@@ -9,6 +9,8 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/animator.js` | Wunschhaltung: Gang mit festen Füßen, IK, Atmung, Gewicht, Blick, Gesten |
 | `src/npc.js` | Reflexe: Treffer, Taumeln, Fallen, Abfangen, Aufstehen, Bluten, Humpeln |
 | `src/brain.js` | Bedürfnisse, Gefühle, Entscheidungen; Handlungen als abbrechbare Generatoren |
+| `src/hair.js` | Haare: ~190 simulierte Führungssträhnen, 3000–5200 sichtbare Haare im Shader, Frisuren, Nässe, Wind |
+| `src/senses.js` | Umgebung spüren: Wand streifen, vor Aufprall abstützen, an Kanten balancieren |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
 | `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
 
