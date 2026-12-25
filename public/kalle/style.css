@@ -1,0 +1,39 @@
+:root{--ink:#12292d;--panel:#16363bee;--line:#ffffff24;--cream:#f6ecd6;--sun:#f0b23a;--red:#d8452f;--soft:#b9cfcb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#3d7f86;color:var(--cream);font:600 15px/1.25 ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,a{font:inherit;color:inherit;border:0;background:none;cursor:pointer;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+header{position:fixed;top:0;left:0;right:0;padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+header>*{pointer-events:auto}
+#card{display:block;width:192px;text-align:left;background:var(--panel);border-radius:16px;padding:10px 13px 11px}
+.who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.who b{font-size:19px;font-weight:800}
+#mood{font-size:13px;color:var(--sun)}
+#doing{display:block;font-size:14px;color:var(--soft);min-height:36px;margin-bottom:5px;font-weight:500}
+#needs{display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center;font-size:13px;font-weight:500}
+#needs i{height:6px;border-radius:3px;background:#ffffff22;overflow:hidden;display:block}#needs i::before{content:"";display:block;height:100%;width:100%;background:var(--c,var(--sun));transform-origin:0 0;transform:scaleX(var(--v,0));border-radius:3px}
+#needs .x{display:none}#card[aria-expanded=true] #needs .x{display:block}
+#top{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+#top>*{background:var(--panel);border-radius:12px;min-height:44px;padding:0 12px;display:inline-flex;align-items:center;font-size:14px}
+#top [hidden]{display:none}
+#top [aria-pressed=true]{background:var(--cream);color:var(--ink)}
+footer{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(#16363b00,#16363bcc 26px,#16363bf5 60px);padding:18px 0 calc(8px + env(safe-area-inset-bottom));pointer-events:none}
+footer>*{pointer-events:auto}
+#hint{margin:0 14px 8px;font-size:14px;font-weight:500;color:var(--cream);text-align:center;pointer-events:none;text-shadow:0 1px 3px #0008}
+.row,#chips,#tabs{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left))}
+#chips::-webkit-scrollbar,#tabs::-webkit-scrollbar{display:none}
+#chips{gap:8px;padding-bottom:9px}
+#chips button{flex:none;min-height:50px;padding:0 15px;border-radius:15px;background:#ffffff1c;font-size:15px}
+#chips button:active{background:var(--sun);color:var(--ink);transform:scale(.96)}
+#chips button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#chips button.hot{box-shadow:inset 0 0 0 2px var(--red)}
+#chips button.hot[aria-pressed=true]{background:var(--red);color:#fff}
+#tabs{gap:2px;border-top:1px solid var(--line);padding-top:4px;justify-content:safe center}
+#tabs button{flex:none;min-height:44px;padding:0 9px;color:var(--soft);font-size:14px;border-radius:10px}
+#tabs button[aria-selected=true]{color:var(--cream);background:#ffffff14}
+#bubble{position:fixed;z-index:2;left:0;top:0;max-width:210px;background:var(--cream);color:var(--ink);padding:8px 13px;border-radius:15px;font-size:15px;line-height:1.25;pointer-events:none;opacity:0;transition:opacity .15s;will-change:transform;text-align:center}
+#bubble::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-top-color:var(--cream);border-bottom:0}
+#bubble.on{opacity:1}
+#load{position:fixed;inset:0;background:#16363b;display:grid;place-items:center;font-size:20px;transition:opacity .4s;padding:30px;text-align:center}#load.off{opacity:0;pointer-events:none}
+@media (max-height:480px){#card{width:auto;display:flex;gap:14px;align-items:center;padding:7px 13px}#card #doing{margin:0;min-height:0;width:120px}.who{flex-direction:column;gap:0}#needs{grid-template-columns:auto 60px auto 60px}#hint{display:none}#chips button{min-height:44px}footer{padding-top:12px}#tabs button{min-height:38px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

@@ -2176,6 +2176,8 @@ $('new-game').addEventListener('click', () => { if (touchMode) toggleFullscreen(
 // Main menu → Animationstest: the live cutscene "Die letzte Wacht" takes over the loop until it ends or ESC.
 const film = createFilm({ renderer, onExit: () => { show('start-screen', true); graphics.resize(); $('menu-film').focus({ preventScroll: true }); } });
 $('menu-film').addEventListener('click', () => { if (touchMode) toggleFullscreen(true); show('start-screen', false); film.start(); });
+// Kalle, der Test-NPC: eine eigenständige Seite unter public/kalle/
+$('menu-kalle').addEventListener('click', () => { location.href = `${import.meta.env.BASE_URL}kalle/index.html`; });
 // ── Character creation: the real player model stands in the village square while you edit it.
 const creatorSpot = { x: -6.2, z: 13.6, yaw: -2.5 };
 let creating = null, pendingAppearance = null;

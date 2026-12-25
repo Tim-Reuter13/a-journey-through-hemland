@@ -602,3 +602,10 @@ the world feels empty; the bandit fort is ugly; the gameplay is dead; the new ha
 - [x] The last foe of a fight falls in slow motion.
 - [x] **Load time**: the collision index is no longer rebuilt for every streamed chunk.
 - Open: the pay, the strength of named outlaws and how often people turn up are first guesses; tune them after the owner has played.
+
+### NPC-Labor "Kalle" (2026-12-25)
+Owner: a test ground on the phone for a GTA-6-like NPC with a mind of its own: physics, quirks, needs, climbing, touching the hurt spot,
+bleeding, feelings, using objects, everything to be triggered by hand. Lives in Hemland's main menu until it gets its own repository.
+- [x] `public/kalle/`: active ragdoll (balance, staggering, falls with bracing, get-ups), wounds with blood and bandages, limping, needs,
+  feelings with facial expressions, climbing, drinking, eating, carrying, ball, sleeping, dancing, fidgets, phone controls.
+- Open: judge frame rate and feel on the owner's phone.
