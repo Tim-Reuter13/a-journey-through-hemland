@@ -609,3 +609,6 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] `public/kalle/`: active ragdoll (balance, staggering, falls with bracing, get-ups), wounds with blood and bandages, limping, needs,
   feelings with facial expressions, climbing, drinking, eating, carrying, ball, sleeping, dancing, fidgets, phone controls.
 - Open: judge frame rate and feel on the owner's phone.
+- Owner after the first try on the phone: "very buggy". Cause: single pictures had been checked, not motion. Fixed: arms snapped when a hand let go,
+  impossible elbows halfway through gestures, limbs blocked by his own body, shoulder limit misfiring overhead, and being grabbed (he now
+  stumbles along, resists, can be pulled over and lifted). Check motion with numbers (shaking per second, jolts, distance to the pose), not only pictures.

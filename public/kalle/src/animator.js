@@ -46,7 +46,7 @@ export class Animator {
   mkHand(s) { return { s, S: s > 0 ? 'L' : 'R', tgt: null, w: 0, wT: 0, rate: 3.2, loc: V(s * 0.25, -0.5, 0.1), pole: V(s * 0.5, -0.4, -1), n: null, curl: 0.35, curlT: 0.35, twist: 0, speed: 9 }; }
 
   // ── Handziele: {frame:'world'|Knochen|'yaw', p, n (Handflächenrichtung), pole, curl}
-  setHand(S, tgt, rate = 3.2) { const h = this.hands[S]; if (tgt && h.w < 0.02 && !h.tgt) h.fresh = true; h.tgt = tgt; h.wT = tgt ? 1 : 0; h.rate = rate; }
+  setHand(S, tgt, rate = 3.2) { const h = this.hands[S]; if (tgt) { if (h.w < 0.02) h.fresh = true; h.tgt = tgt; h.wT = 1; h.rate = tgt.speed >= 20 ? rate : Math.min(rate, 4.2); } else { h.wT = 0; h.rate = Math.min(h.rate, 2.8); } } // beim Loslassen bleibt das alte Ziel, bis das Gewicht ausgeblendet ist
   freeHands() { this.setHand('L', null); this.setHand('R', null); }
 
   setMode(m, fade = 0.3) {
@@ -82,7 +82,7 @@ export class Animator {
   // Füße neu unter den Körper setzen
   resetFeet(pos, yaw, local) {
     this.pos.copy(pos); this.yaw = this.wantYaw = yaw; this.vel.set(0, 0, 0); this.want.set(0, 0, 0); this.groundY = this.world.heightAt(pos.x, pos.z, pos.y + 0.4); this.pos.y = this.groundY; this.phase = 0; this.moving = false;
-    this.feet.forEach((f, i) => { const l = local ? V(local[i][0], 0, local[i][2]) : V(f.s * 0.1, 0, 0); f.pos.copy(l.applyAxisAngle(Y, yaw)).add(pos); f.pos.y = this.world.heightAt(f.pos.x, f.pos.z, pos.y + 0.4); f.yaw = yaw; f.planted = true; f.pitch = 0; f.lift = 0; f.raise = 0; });
+    this.feet.forEach((f, i) => { const l = local ? V(local[i][0], 0, local[i][2]) : V(f.s * 0.1, 0, 0); f.pos.copy(l.applyAxisAngle(Y, yaw)).add(pos); f.pos.y = this.world.heightAt(f.pos.x, f.pos.z, pos.y + 0.4); f.yaw = yaw; f.planted = true; f.pitch = 0; f.lift = 0; f.raise = 0; f.rs = 0; f.air = false; f.kick = 0; });
   }
 
   update(dt) {
@@ -185,6 +185,7 @@ export class Animator {
     }
     const a2 = amp * Math.max(0, fw);
     for (const f of this.feet) {
+      f.rs = f.air ? f.raise : lerp(f.rs || 0, f.raise || 0, 1 - Math.exp(-dt * 13));
       if (!f.planted) {
         const u = f.sw, e = ss(u); f.pos.lerpVectors(f.from, f.to, e); const up = f.to.y - f.from.y; f.pos.y = lerp(f.from.y, f.to.y, up > 0.05 ? ss(u * 1.9) : e);
         f.lift = Math.sin(Math.PI * Math.pow(u, 0.8)) * (0.045 + 0.05 * amp + 0.13 * run + Math.abs(up) * 0.25) * (1 - 0.5 * this.slump); f.yaw = f.fromYaw + angDiff(f.toYaw, f.fromYaw) * e;
@@ -224,7 +225,7 @@ export class Animator {
   }
   ankle(f) { // Knöchel aus Fußposition, Abrollwinkel und Hub
     const p = f.pitch, pz = p > 0 ? 0.118 : -0.075, dy = 0.085, dz = -pz, c = Math.cos(p), s = Math.sin(p);
-    return V(0, dy * c - dz * s, pz + dy * s + dz * c).applyAxisAngle(Y, f.yaw).add(f.pos).add(V(0, f.lift + (f.raise || 0), 0)).add(V(0, Math.abs(f.kick || 0) * 0.16, 0)).addScaledVector(V(0, 0, 1).applyAxisAngle(Y, f.yaw), (f.raise || 0) * 0.35 + (f.kick || 0) * 0.5);
+    return V(0, dy * c - dz * s, pz + dy * s + dz * c).applyAxisAngle(Y, f.yaw).add(f.pos).add(V(0, f.lift + (f.rs || 0), 0)).add(V(0, Math.abs(f.kick || 0) * 0.16, 0)).addScaledVector(V(0, 0, 1).applyAxisAngle(Y, f.yaw), (f.rs || 0) * 0.35 + (f.kick || 0) * 0.5);
   }
 
   keyed(dt, O) {
@@ -233,7 +234,7 @@ export class Animator {
     const P = K.cur = this.evalKeys(K), R = qy(K.frame.yaw), wd = a => V(a[0], a[1], a[2]).applyQuaternion(R).add(K.frame.pos);
     O.P.copy(wd(P.p)); O.Qp.copy(R).multiply(qe(...P.pr)); O.sp.set(P.c[0] * 0.5, P.c[1] * 0.5, P.c[2] * 0.5); O.ch.copy(O.sp); O.hd.set(P.h[0], P.h[1], 0);
     for (const f of this.feet) {
-      const a = P[f.S === 'L' ? 'fl' : 'fr'], g = { ...f, pitch: a[3], yaw: 0, lift: 0, raise: 0, pos: V(a[0], a[1], a[2]) }; const an = this.ankle(g).applyQuaternion(R).add(K.frame.pos);
+      const a = P[f.S === 'L' ? 'fl' : 'fr'], g = { ...f, pitch: a[3], yaw: 0, lift: 0, raise: 0, rs: 0, kick: 0, pos: V(a[0], a[1], a[2]) }; const an = this.ankle(g).applyQuaternion(R).add(K.frame.pos);
       O.feet[f.S] = { p: an, q: R.clone().multiply(qe(a[3], f.s * 0.1, 0)), pole: V(...P[f.S === 'L' ? 'kl' : 'kr']).applyQuaternion(R) };
       const i = f.s > 0 ? 0 : 1; O.arm[f.S] = { x: -0.1, z: 0.12, y: 0.1, e: 0.3, w: 0, key: P.hw[i] > 0.01 ? { p: wd(P[i ? 'hr' : 'hl']), w: P.hw[i], pole: V(...P[i ? 'er' : 'el']).applyQuaternion(R), curl: P.cu[i] } : null };
     }
@@ -252,7 +253,7 @@ export class Animator {
     const h = this.hands[S], s = h.s, t = this.t, U = 'uarm' + S, F = 'farm' + S, H = 'hand' + S, real = this.mode === 'limp';
     let a = O.arm[S] || this.armFK?.[S] || { x: -0.35, z: 0.35, y: 0.2, e: 0.7, w: 0 };
     chain(U, qe(a.x, a.y * s * -1, a.z * s, 'ZXY')); chain(F, qe(-Math.max(0.03, a.e), 0, 0)); const fkU = t[U].q.clone(), fkF = t[F].q.clone(); let tw = 0.25 * s;
-    h.w += clamp(h.wT - h.w, -h.rate * dt, h.rate * dt);
+    h.w += clamp(h.wT - h.w, -h.rate * dt, h.rate * dt); if (h.w <= 0 && !h.wT) h.tgt = null;
     let tgt = null, w = 0, pole = null, n = null;
     if (a.key && h.w < 0.99) { tgt = a.key.p; w = a.key.w; pole = a.key.pole; h.curlT = a.key.curl; }
     const base = t.chest, sh = OFF[U].a.clone().applyQuaternion(base.q).add(base.p);
@@ -262,18 +263,23 @@ export class Animator {
       if (!fr || fr === 'world') wp = P.clone(); else if (fr === 'yaw') wp = P.clone().applyAxisAngle(Y, this.yaw).add(V(this.pos.x, this.groundY, this.pos.z)); else wp = P.clone().applyQuaternion(t[fr].q).add(t[fr].p);
       if (g.osc) wp.addScaledVector(g.osc.d.clone().applyQuaternion(fr && t[fr] ? t[fr].q : base.q), Math.sin(this.time * g.osc.f) * g.osc.a);
       if (g.n) n = g.n.clone().applyQuaternion(fr === 'yaw' ? qy(this.yaw) : t[fr] ? t[fr].q : new Quaternion());
-      const lc = wp.sub(sh).applyQuaternion(qi); if (h.fresh) { h.loc.copy(lc); h.fresh = false; } h.loc.lerp(lc, 1 - Math.exp(-dt * (g.speed || h.speed)));
-      const wt = h.loc.clone().applyQuaternion(base.q).add(sh), wp2 = (g.pole || V(s * 0.6, -0.5, -0.7)).clone().applyQuaternion(base.q), e = ss(h.w);
+      const lc = wp.sub(sh).applyQuaternion(qi); if (h.fresh) { h.loc.copy(lc); h.fresh = false; } if (h.wT) h.loc.lerp(lc, 1 - Math.exp(-dt * (g.speed || h.speed))); // beim Loslassen nicht mehr hinterherlaufen
+      const wt = clearBody(h.loc.clone().add(OFF[U].a), s).applyQuaternion(base.q).add(base.p), wp2 = (g.pole || V(s * 0.6, -0.5, -0.7)).clone().applyQuaternion(base.q), e = ss(h.w);
       if (tgt) { wt.lerpVectors(tgt, wt.clone(), e); wp2.lerp(pole, 1 - e); w = lerp(w, 1, e); } else w = e;
-      tgt = wt; pole = wp2; h.curlT = g.curl ?? 0.3;
+      tgt = wt; pole = wp2; if (h.wT) h.curlT = g.curl ?? 0.3; else h.curlT = 0.32;
     } else if (!a.key) { h.curlT = 0.32 + this.tense * 0.4; h.fresh = true; }
-    if (tgt && w > 0) {
-      this.ik(sh, tgt, LEN.ua, LEN.fa + LEN.ha, pole, 1, t[U].q, t[F].q);
+    if (tgt && w > 0.001) {
+      // Hand auf einem Bogen um die Schulter von der Ruhehaltung zum Ziel führen; so bleibt der Ellbogen immer ein Scharnier
+      const pu = V(0, 0, -1).applyQuaternion(fkU), a0 = V(0, -LEN.ua, 0).applyQuaternion(fkU).add(V(0, -LEN.fa - LEN.ha, 0).applyQuaternion(fkF)), b0 = V().subVectors(tgt, sh), ra = a0.length(), rb = b0.length() || 1e-3, r = lerp(ra, rb, w);
+      a0.multiplyScalar(1 / ra); b0.multiplyScalar(1 / rb); const an = Math.acos(clamp(a0.dot(b0), -1, 1)), out = V(s * 0.35, 0, 1).applyQuaternion(base.q).normalize(), m = V().copy(a0).multiplyScalar(1 - w).addScaledVector(b0, w).addScaledVector(out, Math.sin(Math.PI * w) * clamp((an - 0.7) * 0.5, 0, 0.9)).normalize();
+      const goal = V().copy(sh).addScaledVector(m, r); if (w < 0.999) goal.copy(clearBody(goal.sub(base.p).applyQuaternion(qi), s).applyQuaternion(base.q).add(base.p));
+      const pl = pole.clone().normalize().multiplyScalar(w).addScaledVector(pu, 1 - w).normalize().applyQuaternion(qi); if (h.pn > 0) h.poleS.lerp(pl, 1 - Math.exp(-dt * 16)); else (h.poleS = h.poleS || V()).copy(pl); h.pn = 1;
+      this.ik(sh, goal, LEN.ua, LEN.fa + LEN.ha, h.poleS.clone().applyQuaternion(base.q), 1, t[U].q, t[F].q);
       if (n) { // Handfläche zur Zielrichtung drehen (nur um die Unterarmachse)
-        const ln = n.applyQuaternion(t[F].q.clone().conjugate()), pn = V(-s, 0, 0); tw = Math.atan2(ln.z * -pn.x, ln.x * pn.x) ; tw = clamp(angDiff(tw, 0), -1.9, 1.9);
-      } else tw = 0.35 * s;
-      t[U].q.slerpQuaternions(fkU, t[U].q.clone(), w); t[F].q.slerpQuaternions(fkF, t[F].q.clone(), w);
-    }
+        const ln = n.applyQuaternion(t[F].q.clone().conjugate()), pn = V(-s, 0, 0); if (Math.hypot(ln.x, ln.z) > 0.25) { tw = clamp(Math.atan2(ln.z * -pn.x, ln.x * pn.x), -1.9, 1.9); if (Math.abs(tw - h.twist) > 2.4) tw = h.twist; } else tw = h.twist;
+        tw = lerp(0.25 * s, tw, w);
+      } else tw = 0.3 * s;
+    } else h.pn = 0;
     h.twist += (tw - h.twist) * (1 - Math.exp(-dt * 10));
     t[U].p.copy(OFF[U].b).applyQuaternion(t[U].q).add(sh); const el = OFF[F].a.clone().applyQuaternion(t[U].q).add(t[U].p);
     t[F].q.multiply(new Quaternion().setFromAxisAngle(Y, h.twist * 0.55)); t[F].p.copy(OFF[F].b).applyQuaternion(t[F].q).add(el);
@@ -294,6 +300,8 @@ export class Animator {
   }
 
   drive(dt) { // Ziele an Solver übergeben
+    this.world.selfOn = this.mode === 'limp'; for (const S of ['L', 'R']) this.rag.joints['uarm' + S].free = this.mode !== 'limp' && this.str['uarm' + S] > 0.5; // über Kopf ist die Schwung-Zerlegung mehrdeutig
+    // aufrecht weicht die Animation dem eigenen Körper aus, schlaff übernimmt die Kollision
     const B = this.B, t = this.t, c = this.mode === 'limp' ? 0 : this.ctrl, idt = 1 / dt, keys = this.mode === 'keys', q = new Quaternion();
     for (const n of NAMES) {
       const b = B[n], x = t[n], s = this.str[n] * this.tone; b.tp1.copy(x.p); b.tq1.copy(x.q);
@@ -321,6 +329,11 @@ export class Animator {
   }
 }
 
+// Handweg um den eigenen Rumpf herumführen (Brustraum): Ziele im Körper werden nach außen geschoben
+function clearBody(p, s) {
+  const e = (cx, cy, cz, rx, ry, rz) => { const a = (p.x - cx) / rx, b = (p.y - cy) / ry, c = (p.z - cz) / rz, d = a * a + b * b + c * c; if (d < 1) { const k = 1 / Math.sqrt(Math.max(d, 1e-4)); if (d < 1e-3) p.set(cx, cy, cz + rz); else p.set(cx + (p.x - cx) * k, cy + (p.y - cy) * (1 + (k - 1) * 0.25), cz + (p.z - cz) * k); } };
+  e(0, -0.17, 0.0, 0.195, 0.4, 0.15); return p;
+}
 const mX = V(), mY = V(), mZ = V(), qm = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 function basis(X, dir, out) { // Knochen zeigt mit -Y entlang dir, Scharnierachse X
   mY.copy(dir).negate(); mX.copy(X).addScaledVector(mY, -X.dot(mY)).normalize(); mZ.crossVectors(mX, mY);
