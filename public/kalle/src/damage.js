@@ -114,13 +114,14 @@ export class Damage {
 
   // ── Klinge ──
   // m: Knochen (oder n+'x'), pt: Weltpunkt, v: Klingenbewegung, blade: Klingenrichtung, E: Schnittarbeit
-  blade(m, pt, v, bl, E, stich) {
+  blade(m, pt, v, bl, E, stich, voll = true) {
     const n = this.n, bone = m.replace(/x$/, ''), b = this.body(m), k = kind(m), d = v.clone().normalize(), dead = this.lost.has(bone) || this.dead; let sev = clamp(0.25 + E * 0.6, 0.2, 1.2);
     const l = b.toLocal(pt, V()), nk = k === 'head' && l.y < -0.055, z = nk ? 'neck' : /chest|spine|pelvis|head/.test(k) ? 'waist' : k; this.cutE[bone] = this.cutE[bone] * 0.85 + E; const T = ZAEH[z] * (this.broken(bone) && z !== 'waist' ? 0.7 : 1);
     n.fx.spray(pt, d, Math.round(6 + 16 * Math.min(1.5, E)), 1.4 + E * 1.6, 0.55, 0.009); n.sound.slice(E);
-    if (!stich && k !== 'head' | nk && (E > T || this.cutE[bone] > T * 1.35)) { const N = new THREE.Vector3().crossVectors(d, bl).normalize(); if (this.sever(m, pt, N, v)) return 'ab'; }
+    if (!stich && (voll === true || z !== 'waist') && k !== 'head' | nk && (voll ? E > T || this.cutE[bone] > T * 1.35 : this.cutE[bone] > T * 2.6 && E > T * 0.6)) { const N = new THREE.Vector3().crossVectors(d, bl).normalize(); if (this.sever(m, pt, N, v)) return 'ab'; }
     if (this.lost.has(bone)) return 'hit'; if (stich) { this.track(bone, pt, d, 0.1 + 0.16 * Math.min(1, E), 0.006, 0.8 * Math.min(1.1, 0.4 + E)); } else { this.track(bone, pt, d, 0.03 + 0.05 * Math.min(1.6, E), 0.004, 0.55 * Math.min(1.2, E)); if (E > 0.55) this.crack(bone, (E - 0.45) * (k === 'head' ? 0.9 : 0.5) / HART[k], d); }
-    if (this.dead && !dead) return 'tot'; const w = n.addWound(bone, l, sev, stich ? 'stich' : 'schnitt', stich ? 0.7 : 0.35 + E * 0.6); if (w && !stich) { const c = bl.clone().addScaledVector(w.n.clone().applyQuaternion(b.q), -bl.dot(w.n.clone().applyQuaternion(b.q))).normalize().applyQuaternion(q0.copy(b.q).conjugate()); w.cd = c; w.cl = 0.03 + 0.035 * Math.min(1.3, E); } n.pain[bone] = Math.min(1.6, n.pain[bone] + sev * 0.8); n.injury[bone] = Math.min(1, n.injury[bone] + sev * 0.45); n.shock = Math.min(1.5, n.shock + sev * 0.8); const s = n.anim.str; s[bone] = Math.min(s[bone], 0.45); if (!this.dead) n.brain.feelPain(bone, sev, stich ? 'stich' : 'schnitt', w, d); return 'hit';
+    if (this.dead && !dead) return 'tot'; const w = n.addWound(bone, l, sev, stich ? 'stich' : 'schnitt', stich ? 0.7 : 0.35 + E * 0.6); if (w && !stich) { const c = bl.clone().addScaledVector(w.n.clone().applyQuaternion(b.q), -bl.dot(w.n.clone().applyQuaternion(b.q))).normalize().applyQuaternion(q0.copy(b.q).conjugate()); w.cd = c; w.cl = 0.03 + 0.035 * Math.min(1.3, E); } n.pain[bone] = Math.min(1.6, n.pain[bone] + sev * 0.8); n.injury[bone] = Math.min(1, n.injury[bone] + sev * 0.45); n.shock = Math.min(1.5, n.shock + sev * 0.8); if (!stich && !this.dead && /farm|hand/.test(k)) { const S = bone.slice(-1); if (n.held[S] && R() < clamp((sev - 0.45) * 0.9, 0, 0.6)) { n.release(S); n.brain.say(pick(['Meine Hand!', 'Argh – das Schwert!']), 1.2, 2); } } // verletzte Hand: das Schwert entgleitet
+    const s = n.anim.str; s[bone] = Math.min(s[bone], 0.45); if (!this.dead) n.brain.feelPain(bone, sev, stich ? 'stich' : 'schnitt', w, d); return 'hit';
   }
 
   // ── Abtrennen ──

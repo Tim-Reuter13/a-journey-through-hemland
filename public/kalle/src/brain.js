@@ -6,6 +6,7 @@ import { SUPINE, boneDE } from './npc.js';
 import { BOUND } from './world.js';
 import { Course } from './parcours.js';
 import { Combat } from './combat.js';
+import { Fence } from './fence.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp, R = Math.random;
 const pick = a => a[(R() * a.length) | 0], rr = (a, b) => a + R() * (b - a), sg = S => S === 'L' ? 1 : -1, other = S => S === 'L' ? 'R' : 'L';
@@ -45,7 +46,7 @@ export class Brain {
     if (this.cur) { if (this.cur.prio > prio) return false; this.stop(); } this.cur = { name, gen, prio, label }; this.log = label; this.last[name] = this.npc.phys.time; return true;
   }
   stop() { const c = this.cur; if (!c) return; this.cur = null; if (this.inGen === c) c.kill = true; else try { c.gen.return(); } catch (e) { console.warn(e); } this.neutral(); }
-  neutral() { const A = this.A; this.guard = 0; this.mouth.pucker = 0; A.want.set(0, 0, 0); A.torsoT.set(0, 0, 0); A.headAddT.set(0, 0, 0); A.crouch0 = 0; A.shrug = 0; A.turnRate = 5; this.claim.L = this.claim.R = null; A.freeHands(); A.feet.forEach(f => { f.raise = 0; f.kick = 0; f.air = false; }); this.mouth.chew = 0; this.f.lid = 0; this.f.smile = 0; A.swagger = 0; A.hipBack = 0; A.stance = 0; A.man = null; A.fly = null; A.balF = 0; this.cpOn = false; this.cpFast = false; if (this.role === 'kalle') this.npc.world.water.visible = false; this.npc.dropAll(this.wantSword || (this.foe && this.alive(this.foe))); this.phaseK = null; this.sw = null; this.bounced = false; this.npc.later(0.4, () => { for (const b of this.W.props) if (!b.held) { b.ignoreNpc = false; b.ignoreArms = false; } }); this.idleT = rr(0.3, 1.2); if (A.mode === 'keys' && this.npc.state === 'up') this.npc.stand(); }
+  neutral() { const A = this.A; this.guard = 0; this.mouth.pucker = 0; A.want.set(0, 0, 0); A.torsoT.set(0, 0, 0); A.headAddT.set(0, 0, 0); A.crouch0 = 0; A.shrug = 0; A.turnRate = 5; this.claim.L = this.claim.R = null; A.freeHands(); A.feet.forEach(f => { f.raise = 0; f.kick = 0; f.air = false; }); this.mouth.chew = 0; this.f.lid = 0; this.f.smile = 0; A.swagger = 0; A.hipBack = 0; A.stance = 0; A.man = null; A.fly = null; A.balF = 0; this.cpOn = false; this.cpFast = false; if (this.role === 'kalle') this.npc.world.water.visible = false; this.npc.dropAll(this.wantSword || (this.foe && this.alive(this.foe))); this.phaseK = null; this.bounced = false; this.A.duel = null; if (this.armed) { if (this.sw) { this.sw.clip = null; this.sw.two = 0; } this.gripHands(this.armed); this.hut('trage', 5); } else this.sw = null; this.npc.later(0.4, () => { for (const b of this.W.props) if (!b.held) { b.ignoreNpc = false; b.ignoreArms = false; } }); this.idleT = rr(0.3, 1.2); if (A.mode === 'keys' && this.npc.state === 'up') this.npc.stand(); }
   interrupt() { this.holding = null; this.stop(); }
   hand(S, t, rate) { this.claim[S] = t ? 'aktion' : null; this.A.setHand(S, t, rate); }
   focus(t, d = 2, prio = 1) { if (this.focT > 0 && prio < this.focPrio) return; this.foc = t; this.focT = d; this.focPrio = prio; }
@@ -141,6 +142,7 @@ export class Brain {
     const bl = { freude: 0.15 + this.trust * 0.2 - N.durst * 0.1 - n.totalPain * 0.2, angst: this.trust < 0.25 ? 0.25 : 0, wut: 0, trauer: n.totalPain > 0.9 ? 0.4 : 0, ekel: 0, schreck: 0 }, dc = { freude: 0.1, angst: 0.075, wut: 0.07, trauer: 0.05, ekel: 0.25, schreck: 0.9 };
     for (const k in E) E[k] = clamp(E[k] + (clamp(bl[k], 0, 1) - E[k]) * (1 - Math.exp(-dt * dc[k] * 1.4)), 0, 1); this.trust = clamp(this.trust + dt * 0.004, 0, 1);
     if (n.state === 'up' && !n.out) {
+      if (this.sw) this.swordTick(dt);
       if (this.cur) { const c = this.cur; let r; this.inGen = c; try { r = c.gen.next(); } catch (e) { console.error(c.name, e); r = { done: true }; } this.inGen = null; if (c.kill) { try { c.gen.return(); } catch (e) { console.warn(e); } } if (r.done && this.cur === c) { this.cur = null; this.neutral(); } } else if (this.course) { if (n.state === 'up' && !n.out && (this.course.idle = (this.course.idle || 0) + dt) > 0.3) { this.course.idle = 0; this.courseFell(); } } else if (this.foe && this.combatMind()) { /* Kampf */ } else { this.idleT -= dt; this.idleLook(dt); if (this.idleT < 0) this.decide(); }
     } else { if (!(n.state === 'down' && !n.out && !n.dmg.canStand)) this.log = n.dmg.dead ? 'tot – ' + n.dmg.why : n.out ? 'bewusstlos' : n.state === 'falling' ? 'fällt' : n.state === 'down' ? 'liegt am Boden' : 'rappelt sich auf'; if (n.state === 'down' && !n.out) this.lyingMind(dt); }
     if (this.cpOn && this.cpT && n.carry) { const k = 1 - Math.exp(-dt * (this.cpFast ? 26 : 5.5)); this.cp.lerp(this.cpT, k); }
@@ -378,3 +380,4 @@ export class Brain {
 }
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Course));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Combat));
+Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fence));

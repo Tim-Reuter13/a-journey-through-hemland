@@ -40,7 +40,7 @@ export class Body {
     this.touching = null; this.wallHit = 0;
     this.near = []; this._rn = new Vector3(); this._rv = 0;
   }
-  wake() { this.asleep = false; this.sleepT = 0; }
+  wake() { if (this.asleep) { this.pp.copy(this.p); this.pq.copy(this.q); } this.asleep = false; this.sleepT = 0; } // sonst rechnet der Solver mit der Lage von vor dem Einschlafen und schleudert den Körper weg
   toWorld(l, out) { return out.copy(l).applyQuaternion(this.q).add(this.p); }
   toLocal(w, out) { const q = tQ[7].copy(this.q).conjugate(); return out.copy(w).sub(this.p).applyQuaternion(q); }
   velAt(w, out) { out.copy(w).sub(this.p); return out.crossVectors(this.w, out).add(this.v); }
@@ -114,7 +114,7 @@ const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 export class World {
   constructor() {
     this.bodies = []; this.joints = []; this.statics = []; this.pairs = [];
-    this.gravity = -9.81; this.wind = new Vector3(); this.selfPairs = new Map(); this.grips = [];
+    this.gravity = -9.81; this.wind = new Vector3(); this.selfPairs = new Map(); this.grips = []; this.holds = [];
     this.grab = null; // {body, local, target, k}
     this.time = 0; this.onImpact = null; this.shake = new Vector3();
   }
@@ -208,6 +208,7 @@ export class World {
     for (const j of this.joints) if (!j.off) this.joint(j, h, s);
     if (this.grab) this.solveGrab(h);
     for (const g of this.grips) this.solveGrip(g, h);
+    for (const g of this.holds) if (g.on) this.solveGrip(g, h);
     for (let it = 0; it < 4; it++) { let any = false; for (const j of this.joints) if (j.hot && !j.off) { any = true; this.constrain(j); } if (!any) break; } // gesperrte Gelenke nachziehen, bis die Sperre hält
     const P = this.pairs;
     for (let i = 0; i < P.length; i += 2) this.pair(P[i], P[i + 1], h);
@@ -218,7 +219,7 @@ export class World {
       b.v.subVectors(b.p, b.pp).multiplyScalar(ih);
       const q = tQ[0].copy(b.q).multiply(tQ[1].copy(b.pq).conjugate()); rotVec(q, b.w).multiplyScalar(ih);
       if (b._rv < -0.6 && b.rest > 0) { const vn = b.v.dot(b._rn); b.v.addScaledVector(b._rn, -vn - b.rest * b._rv); }
-      const vl = b.v.lengthSq(); if (vl > 900) b.v.multiplyScalar(30 / Math.sqrt(vl));
+      const vl = b.v.lengthSq(); const vm = b.vmax || 30; if (vl > vm * vm) b.v.multiplyScalar(vm / Math.sqrt(vl));
       const wl = b.w.lengthSq(); if (wl > 1600) b.w.multiplyScalar(40 / Math.sqrt(wl));
     }
     for (const j of this.joints) { if (j.off) continue; // Gelenkdämpfung

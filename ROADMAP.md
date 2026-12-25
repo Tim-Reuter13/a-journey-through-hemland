@@ -630,3 +630,12 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] **Swords and an enemy** (owner's request): rack with four swords, second person with the same body and rules, duels with wind-up, parry, dodge and mercy.
   A blade only lands where it passed. Tools: finger blade (swipe), hammer; grenade. Checked with about 50 simulated duels. Open: frame rate with two people on the owner's phone.
 - Correction to the weight entry: the weaker finger pull (heavier to lift) only works since this update.
+- [x] **NPC-Labor: real sword fighting and a bug hunt** (owner's request: "the movements are buggy, they cannot pick the
+  swords up properly, they do not fight like humans"): new `src/fence.js` — the blade follows a planned path and both hands
+  hold on to it (second hand is a real joint). Guards, seven attacks including a thrust, parries that match the attack, ripostes,
+  feints, side-on footwork, surrender and mercy. Picking up works from the rack and the ground, also on the run.
+- [x] **NPC-Labor: severing is rare** (owner's question whether a hand should fly off with one cut): cuts, cracks and a dropped
+  sword are the normal result; a limb only comes off with full speed, a straight edge and the right part of the blade. A blade
+  that is only held out does not cut.
+- [x] **NPC-Labor: old physics bugs**: sleeping bodies no longer shoot away when they wake up, arms no longer flip between two
+  elbow solutions, and he no longer collapses when he brakes from a run.
