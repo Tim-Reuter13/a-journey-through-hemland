@@ -11,6 +11,7 @@ import { Fists } from './fists.js';
 import { Dreck } from './dreck.js';
 import { Reflexe } from './reflexe.js';
 import { Echt } from './echt.js';
+import { Kopf } from './kopf.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp, R = Math.random;
 const pick = a => a[(R() * a.length) | 0], rr = (a, b) => a + R() * (b - a), sg = S => S === 'L' ? 1 : -1, other = S => S === 'L' ? 'R' : 'L';
@@ -22,7 +23,7 @@ export class Brain {
     this.need = { durst: 0.35, hunger: 0.25, muede: 0.15, langweile: 0.3, warm: 0 };
     this.emo = { freude: 0.25, angst: 0, wut: 0, trauer: 0, ekel: 0, schreck: 0 };
     this.trust = 0.7; this.puste = 0; this.cur = null; this.idleT = 1; this.claim = { L: null, R: null }; this.holding = null; this.holdT = 0;
-    this.mouth = { open: 0, t: 0, chew: 0 }; this.f = { lid: 0, smile: 0 }; this.foc = null; this.focT = 0; this.focPrio = 0; this.player = V(0, 1.6, 6); this.autonomy = true; this.log = 'schaut sich um'; this.onSay = null; this.sayT = 0; this.handSeen = 0; this.seen = {}; this.last = {}; this.blinkQ = 0; this.guard = 0; this.sighT = 20; this.cold = false; this.initCourse(); this.initCombat(); this.initReflexe(); this.initEcht();
+    this.mouth = { open: 0, t: 0, chew: 0 }; this.f = { lid: 0, smile: 0 }; this.foc = null; this.focT = 0; this.focPrio = 0; this.player = V(0, 1.6, 6); this.autonomy = true; this.log = 'schaut sich um'; this.onSay = null; this.sayT = 0; this.handSeen = 0; this.seen = {}; this.last = {}; this.blinkQ = 0; this.guard = 0; this.sighT = 20; this.cold = false; this.initCourse(); this.initCombat(); this.initReflexe(); this.initEcht(); this.initKopf();
   }
   // ── Äußerungen ──
   say(t, d = 2.2, prio = 0) { if (this.npc.out || !this.npc.active) return; if (this.npc.dmg?.org.luftroehre < 0.5 && !t.startsWith('*')) t = '*röchel*'; if (this.sayT > 0 && prio < (this.sayP || 0)) return; this.sayT = d; this.sayP = prio; if (this.onSay) this.onSay(t, d); }
@@ -148,13 +149,13 @@ export class Brain {
     for (const k in E) E[k] = clamp(E[k] + (clamp(bl[k], 0, 1) - E[k]) * (1 - Math.exp(-dt * dc[k] * 1.4)), 0, 1); this.trust = clamp(this.trust + dt * 0.004, 0, 1);
     if (n.state === 'up' && !n.out) {
       if (this.sw) this.swordTick(dt);
-      if (this.cur) { const c = this.cur; let r; this.inGen = c; try { r = c.gen.next(); } catch (e) { console.error(c.name, e); r = { done: true }; } this.inGen = null; if (c.kill) { try { c.gen.return(); } catch (e) { console.warn(e); } } if (r.done && this.cur === c) { this.cur = null; this.neutral(); } } else if (this.course) { if (n.state === 'up' && !n.out && (this.course.idle = (this.course.idle || 0) + dt) > 0.3) { this.course.idle = 0; this.courseFell(); } } else if (this.foe && this.combatMind()) { /* Kampf */ } else { this.idleT -= dt; this.idleLook(dt); if (this.idleT < 0) this.decide(); }
+      if (this.cur) { const c = this.cur; let r; this.inGen = c; try { r = c.gen.next(); } catch (e) { console.error(c.name, e); r = { done: true }; } this.inGen = null; if (c.kill) { try { c.gen.return(); } catch (e) { console.warn(e); } } if (r.done && this.cur === c) { this.cur = null; this.neutral(); this.bilanz(c); } } else if (this.course) { if (n.state === 'up' && !n.out && (this.course.idle = (this.course.idle || 0) + dt) > 0.3) { this.course.idle = 0; this.courseFell(); } } else if (this.foe && this.combatMind()) { /* Kampf */ } else { this.idleT -= dt; this.idleLook(dt); if (this.idleT < 0) this.decide(); }
     } else { if (!(n.state === 'down' && !n.out && !n.dmg.canStand)) this.log = n.dmg.dead ? 'tot – ' + n.dmg.why : n.out ? 'bewusstlos' : n.state === 'falling' ? 'fällt' : n.state === 'down' ? 'liegt am Boden' : 'rappelt sich auf'; if (n.state === 'down' && !n.out) this.lyingMind(dt); }
     if (this.cpOn && this.cpT && n.carry) { const k = 1 - Math.exp(-dt * (this.cpFast ? 26 : 5.5)); this.cp.lerp(this.cpT, k); }
     if ((this.sighT -= dt) < 0) { this.sighT = rr(30, 70); A.sigh = 1; if (!n.out) this.snd.breath(false, 0.5); }
     if (A.brIn !== this.pIn) { this.pIn = A.brIn; const near = clamp(1.6 - this.player.distanceTo(n.headPos) * 0.45, 0, 1), k = Math.max(this.puste * 0.9, near * 0.35, clamp(n.totalPain, 0, 1) * 0.3) * (n.out ? 0.5 : 1); if (k > 0.12) this.snd.breath(A.brIn, k); if (!A.brIn && this.cold) n.fx.breath(n, 1); }
     if (this.cold) { A.tremble0 = 0.75; } else A.tremble0 = 0; A.tremble0 += this.absturz * 0.9; n.sweat = clamp(n.sweat + dt * (N.warm > 0.35 ? 0.05 : -0.03), 0, 1); const rain = this.W.rain || 0; n.wet = clamp(n.wet + dt * (rain * 0.075 - (rain ? 0 : 0.011)), 0, 1);
-    this.attention(dt); this.wornHands(dt); this.posture(dt); this.faceUpdate(dt); this.reflex(dt); this.echtTick(dt);
+    this.attention(dt); this.wornHands(dt); this.posture(dt); this.faceUpdate(dt); this.reflex(dt); this.echtTick(dt); this.kopfTick(dt);
   }
   lyingMind(dt) { if (this.npc.cr) return; const w = this.worst(0.15), A = this.A; if (w) { const S = this.holdHand(w); if (this.claim[S] !== 'wunde') { this.holding = w; A.setHand(S, this.holdTarget(w, S, false), 3.5); this.claim[S] = 'wunde'; } this.log = 'hält sich ' + this.where(w); this.focus(() => this.npc.B[w.bone].p, 0.5, 2); } if (R() < dt * 0.4 * this.npc.totalPain) this.voice(pick(['stoehn', 'uff', 'hm']), 0.5, 0.3); }
   attention(dt) {
@@ -192,13 +193,16 @@ export class Brain {
     T.browIn = out ? 0 : clamp(E.wut * 1.3 + sharp * 0.9 + E.ekel * 0.5 + P * 0.3 - E.trauer * 1.2 - E.angst * 0.8, -1, 1); T.browUp = clamp(E.schreck * 1.3 + E.angst * 0.7 + E.freude * 0.25 + E.trauer * 0.35 - E.wut * 0.4, 0, 1.4); T.lid = clamp(this.need.muede * 0.4 - 0.1 + sharp * 0.6 + P * 0.15 + E.trauer * 0.25 + E.ekel * 0.25 + this.f.lid + (this.f.smile + E.freude > 1 ? 0.2 : 0) - E.schreck * 1.2 - E.angst * 0.5, -1, 1); T.cry = E.trauer > 0.72 && !out ? 1 : 0;
   }
 
+  // Hat es was gebracht? Wer zweimal umsonst losläuft, sucht sich etwas anderes.
+  bilanz(c) { const v = this.versuch; if (!v || v.c !== c) return; this.versuch = null; const now = this.npc.phys.time, D = this.daneben = this.daneben || {}, umsonst = v.k === 'trinken' ? this.need.durst > v.d - 0.04 : v.k === 'essen' ? this.need.hunger > v.h - 0.04 : !/macke|bummeln|winken|haare|weinen/.test(v.k) && now - v.t < 1; if (!umsonst) { delete D[v.k]; return; } const f = D[v.k] = D[v.k] || { n: 0 }; f.n++; f.t = now; if (R() < 0.5) this.say(pick(['Dann halt nicht.', 'Klappt nicht. Was anderes.', 'Hm. Später.']), 1.8, 2); }
   // ── Entscheiden ──
   decide() {
     this.idleT = rr(0.6, 2.4); if (!this.autonomy) { if (R() < 0.6) this.fidget(); return; } const N = this.need, E = this.emo, n = this.npc, W = this.W, now = n.phys.time, ago = k => clamp((now - (this.last[k] ?? -60)) / 45, 0, 1), hurtArms = Math.max(n.injury.uarmL, n.injury.uarmR, n.injury.farmL, n.injury.farmR);
     const bleeding = n.wounds.some(w => w.bleed > 0.1 && !w.band && this.reachOf(w) < 2), c = [];
     c.push(['verbinden', bleeding ? 2.2 : n.wounds.some(w => w.sev > 0.5 && !w.band) ? 0.75 : 0]); c.push(['trinken', N.durst ** 2 * 1.7]); c.push(['essen', N.hunger ** 2 * 1.5]); c.push(['schlafen', N.muede > 0.6 ? N.muede ** 2 * 1.6 : 0]); c.push(['sitzen', (N.muede * 0.5 + n.totalPain * 0.35 + this.puste * 0.6) * ago('sitzen')]);
     const lust = 1.35 * N.langweile * (1 - clamp(n.totalPain, 0, 1)) * (0.6 + E.freude * 0.6); c.push(['klettern', lust * 0.75 * ago('klettern') * (1 - hurtArms) * (1 - N.muede)]); c.push(['ball', lust * 0.8 * ago('ball')]); c.push(['werfen', lust * 0.55 * ago('werfen')]); c.push(['kiste', lust * 0.6 * ago('kiste') * (1 - hurtArms)]); c.push(['schieben', lust * 0.45 * ago('schieben') * (1 - hurtArms)]); c.push(['tanzen', lust * (this.snd.music ? 1.1 : 0.3) * ago('tanzen')]); c.push(['parcours', lust * 0.75 * ago('parcours') * (1 - N.muede) * (this.puste < 0.4 ? 1 : 0)]); c.push(['bummeln', 0.28 + N.langweile * 0.2]); c.push(['macke', 0.42]); c.push(['wand', 0.42 * ago('wand') * (0.5 + N.langweile)]); c.push(['anlehnen', 0.42 * ago('anlehnen') * (0.6 + N.muede)]); if (this.puste > 0.6) c.push(['verschnaufen', 1.3]); if (n.wet > 0.45 && !W.rain) c.push(['haare', 1.0 * ago('haare')]); c.push(['winken', this.trust > 0.6 && ago('winken') > 0.9 ? 0.25 : 0]); if (this.trust < 0.2 && n.headPos.distanceTo(this.player) < 3.5) c.push(['fliehen', 1.2]); if (E.trauer > 0.6) c.push(['weinen', 1.1]);
-    let best = null, bs = 0; for (const [k, s] of c) { const v = s * rr(0.75, 1.25); if (v > bs) { bs = v; best = k; } } if (best) this.do(best, 1);
+    const ort = { trinken: W.spots.brunnen?.pos, essen: W.spots.tisch, verbinden: W.kit?.p, schlafen: W.spots.matte?.pos, sitzen: W.spots.bank?.pos, ball: W.ball?.p, werfen: W.ball?.p, kiste: W.crates?.[0]?.p, schieben: W.heavy?.p }, weg = k => { const o = ort[k]; return o ? 1.3 - 0.45 * clamp(Math.hypot(o.x - this.A.pos.x, o.z - this.A.pos.z) / 9, 0, 1) : 1; }; // was auf dem Weg liegt, erledigt er gleich mit; was eben zweimal nicht klappte, lässt er
+    let best = null, bs = 0; for (const [k, s] of c) { const f = this.daneben?.[k], v = s * weg(k) * (f && now - f.t < 90 ? (f.n > 1 ? 0.15 : 0.6) : 1) * rr(0.75, 1.25); if (v > bs) { bs = v; best = k; } } if (best) { this.do(best, 1); this.versuch = { k: best, t: now, c: this.cur, d: N.durst, h: N.hunger }; }
   }
   do(k, prio = 1) {
     if (!/macke|bummeln|fliehen|angst/.test(k) && this.wantSword) { this.wantSword = false; this.npc.dropAll(); }
@@ -396,4 +400,4 @@ Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fence)
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fists));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Dreck));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Reflexe));
-Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Echt));
+Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Echt)); Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Kopf));

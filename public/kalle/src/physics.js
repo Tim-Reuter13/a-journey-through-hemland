@@ -7,6 +7,7 @@ import { FORM, partSdf } from './solid.js';
 const tV = Array.from({ length: 16 }, () => new Vector3());
 const tQ = Array.from({ length: 8 }, () => new Quaternion());
 
+const qTw = new Quaternion();
 export class Body {
   constructor(o) {
     this.name = o.name || '';
@@ -147,6 +148,8 @@ export class World {
     for (const j of this.joints) j.over = 0;
     const h = dt / n;
     for (let i = 0; i < n; i++) this.sub(h, (i + 1) / n);
+    // Um die eigene Längsachse dreht sich kein Glied ruckartig, auch nicht, wenn Gelenk und Kontakt gleichzeitig ziehen
+    for (const b of this.bodies) if (b.human !== undefined && b.enabled && b.wmax && /arm|hand|thigh|shin/.test(b.name)) { qTw.copy(b.lq).conjugate().premultiply(b.q); const a = tV[0].set(0, 1, 0).applyQuaternion(b.q); let t = 2 * Math.atan2(qTw.x * a.x + qTw.y * a.y + qTw.z * a.z, qTw.w); if (t > Math.PI) t -= 2 * Math.PI; else if (t < -Math.PI) t += 2 * Math.PI; const m = Math.min(17, b.wmax) * dt; if (Math.abs(t) > m) { b.q.premultiply(qTw.setFromAxisAngle(a, Math.sign(t) * m - t)); const w = b.w.dot(a); if (Math.abs(w) > 17) b.w.addScaledVector(a, Math.sign(w) * 17 - w); } }
     for (const b of this.bodies) {
       if (!b.enabled) continue;
       if (b.canSleep) {
@@ -222,7 +225,7 @@ export class World {
       const q = tQ[0].copy(b.q).multiply(tQ[1].copy(b.pq).conjugate()); rotVec(q, b.w).multiplyScalar(ih);
       if (b._rv < -0.6 && b.rest > 0) { const vn = b.v.dot(b._rn); b.v.addScaledVector(b._rn, -vn - b.rest * b._rv); }
       const vl = b.v.lengthSq(); const vm = b.vmax || 30; if (vl > vm * vm) b.v.multiplyScalar(vm / Math.sqrt(vl));
-      const wl = b.w.lengthSq(); if (wl > 1600) b.w.multiplyScalar(40 / Math.sqrt(wl));
+      const wl = b.w.lengthSq(), wm = b.wmax || 40; if (wl > wm * wm) b.w.multiplyScalar(wm / Math.sqrt(wl));
     }
     for (const j of this.joints) { if (j.off) continue; // Gelenkdämpfung
       const a = j.a, b = j.b, d = tV[0].copy(b.w).sub(a.w);
@@ -292,7 +295,7 @@ export class World {
     if (b && vn < b._rv) { b._rv = vn; b._rn.copy(n).negate(); }
     a.touching = b || 'world'; if (b) b.touching = a;
     if (Math.abs(n.y) < 0.5) a.wallHit = 1;
-    const corr = Math.min(depth, (!b ? 1.6 : a.human || b.human ? 0.5 : 1.2) * h + Math.max(0, -vn) * h * 1.05), lam = corr / (wa + wb);
+    const corr = Math.min(depth, (!b ? 1.6 : a.human && b.human ? 0.85 : a.human || b.human ? 0.6 : 1.2) * h + Math.max(0, -vn) * h * 1.05), lam = corr / (wa + wb);
     push(a, ra, n, lam); if (b) push(b, rb, n, -lam);
     // Reibung auf Positionsebene
     const ra2 = tV[8].copy(ra), lpA = tV[10].copy(ra2).applyQuaternion(tQ[5].copy(a.q).conjugate()).applyQuaternion(a.pq).add(a.pp);
@@ -319,6 +322,7 @@ export class World {
 
   pair(a, b, h) {
     if (a.human && a.human === b.human && a.piece === b.piece) { const k = this.selfPairs.get(a.name + '|' + b.name); if (k !== undefined) this.sphPart(a, b, k, h); else this.sphPart(b, a, this.selfPairs.get(b.name + '|' + a.name), h); return; }
+    if (a.human && b.human && !a.lost && !b.lost) { const ta = /^(chest|spine|pelvis|head)/.test(a.name), tb = /^(chest|spine|pelvis|head)/.test(b.name); if (tb && FORM[b.name]) { this.sphForm(a, b, h); return; } if (ta && FORM[a.name]) { this.sphForm(b, a, h); return; } }
     if (a.isBox && !b.isBox) { const t = a; a = b; b = t; }
     if (b.isBox) {
       this.sphBox(a, b, h); if (a.isBox) this.sphBox(b, a, h);
@@ -327,6 +331,7 @@ export class World {
       if (dep > 0 && d > 1e-6) { n.multiplyScalar(1 / d); if (a.asleep) a.wake(); if (b.asleep) b.wake(); this.resolve(a, b, c, n, dep, s.r, h, a.fr * b.fr); }
     }
   }
+  sphForm(a, b, h) { for (const s of a.spheres) { const c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p), l = tV[3].copy(c).sub(b.p).applyQuaternion(tQ[5].copy(b.q).conjugate()), n = tV[2], dep = s.r - partSdf(b.name, l, n); if (dep > 0) { n.applyQuaternion(b.q); this.resolve(a, b, c, n, dep, s.r, h, a.fr * b.fr); } } }
   sphPart(a, b, from, h) { // Gliedmaße gegen die geformte Oberfläche eines anderen Körperteils, reibungsfrei
     for (let i = from; i < a.spheres.length; i++) { const s = a.spheres[i], c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p), l = tV[3].copy(c).sub(b.p).applyQuaternion(tQ[5].copy(b.q).conjugate()), n = tV[2], dep = s.r - partSdf(b.name, l, n); if (dep > 0) { n.applyQuaternion(b.q); this.resolve(a, b, c, n, dep, s.r, h, 0); } }
   }

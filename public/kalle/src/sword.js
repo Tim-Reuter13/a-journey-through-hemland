@@ -6,7 +6,7 @@ import { lam, box } from './world.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp } = THREE.MathUtils, R = Math.random;
 export const TIP = 0.7, BASE = -0.07, MAIN = -0.148, SECOND = -0.25, GRIP = MAIN; // entlang +Y, Ursprung = Schwerpunkt
 const D = V(0, -0.36, 0.93).normalize(), XE = V(0, -0.93, -0.36).normalize(), QG = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(XE, D, V().crossVectors(XE, D))), QGi = QG.clone().conjugate();
-export const gripPose = s => ({ p: V(-s * 0.024, -0.045, 0.0).sub(V(0, GRIP, 0).applyQuaternion(QG)), q: QG.clone() });
+export const gripPose = s => ({ p: V(-s * 0.0265, -0.012, 0.0).sub(V(0, GRIP, 0).applyQuaternion(QG)), q: QG.clone() });
 // Handdrehung, damit die Klinge nach d zeigt und die Schneide nach e läuft
 export function handFor(d, e) { const y = d.clone().normalize(), x = e.clone().addScaledVector(y, -e.dot(y)).normalize(), z = V().crossVectors(x, y); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)).multiply(QGi); }
 
@@ -35,7 +35,7 @@ function segSeg(p1, q1, p2, q2, o1, o2) { const d1 = q1.clone().sub(p1), d2 = q2
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 function steer(b, h, S, now, dt) {
   if (!b.rel) { b.qa = null; return; } q1.copy(h.q).multiply(b.rel.q); const on = b.wantN > 0; b.wantN--; let c = on ? clamp(b.wantC, 0, 1) : 0; const im = Math.min(now - (b.cl ?? -9), now - (b.stop ?? -9)); if (im < 0.25) c *= 0.35 + 2.6 * im;
-  if (c > 0.3) { q2.copy(b.want); const a = q1.angleTo(q2); if (a > 1e-3) q1.slerp(q2, Math.min(a, 1.3) * 0.94 * c / a); if (b.qa) { const wa = b.qa.angleTo(q1), mx = 25 * dt; if (wa > mx) q1.copy(q2.copy(b.qa).slerp(q1, mx / wa)); } b.rel.q.copy(h.q).conjugate().multiply(q1); b.rel.p.set(S === 'L' ? -0.024 : 0.024, -0.045, 0).sub(w.set(0, b.main, 0).applyQuaternion(b.rel.q)); (b.qa = b.qa || new THREE.Quaternion()).copy(q1); } else (b.qa = b.qa || new THREE.Quaternion()).copy(q1);
+  if (c > 0.3) { q2.copy(b.want); const a = q1.angleTo(q2); if (a > 1e-3) q1.slerp(q2, Math.min(a, 1.3) * 0.94 * c / a); if (b.qa) { const wa = b.qa.angleTo(q1), mx = 25 * dt; if (wa > mx) q1.copy(q2.copy(b.qa).slerp(q1, mx / wa)); } b.rel.q.copy(h.q).conjugate().multiply(q1); b.rel.p.set(S === 'L' ? -0.0265 : 0.0265, -0.012, 0).sub(w.set(0, b.main, 0).applyQuaternion(b.rel.q)); (b.qa = b.qa || new THREE.Quaternion()).copy(q1); } else (b.qa = b.qa || new THREE.Quaternion()).copy(q1);
 }
 const KERBE = new THREE.BoxGeometry(0.007, 0.007, 0.012), KERBM = new THREE.MeshStandardMaterial({ color: 0x1d2023, roughness: 0.9 }); // Scharten in der Schneide
 export function sweepSwords(W, phys, fx, sound, people, dt) {
