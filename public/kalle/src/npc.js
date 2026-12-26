@@ -98,7 +98,7 @@ export class NPC {
     if (!this.active) return;
     if (this.state === 'falling' || this.state === 'down') { if (this.state === 'down') this.stateT = Math.min(this.stateT, 0.2); return; }
     const A = this.anim, v = A.vel.clone(); this.brain.interrupt('fall'); this.dropAll();
-    this.ghost(false); A.setMode('limp'); A.ctrl = 0; this.state = 'falling'; this.stateT = 0; this.stillT = 0; this.fallWhy = why; for (const n of NAMES) B0fr(this.B[n], n); this.fallDir = v.lengthSq() > 0.05 ? v.normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); A.freeHands(); A.look.w = 0.5; A.weightT = 0; A.man = null; A.fly = null; A.balF = 0; A.feet.forEach(f => { f.raise = 0; });
+    this.ghost(false); A.setMode('limp'); A.ctrl = 0; this.state = 'falling'; this.stateT = 0; this.stillT = 0; this.fallWhy = why; for (const n of NAMES) B0fr(this.B[n], n); this.fallDir = v.lengthSq() > 0.05 ? v.normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); A.freeHands(); A.look.w = 0.5; A.weightT = 0; A.man = null; A.fly = null; A.tritt = null; A.balF = 0; A.feet.forEach(f => { f.raise = 0; });
     if (!this.out) this.sound.voice(Math.random() < 0.5 ? 'oh' : 'uff', 0.7);
   }
 
@@ -212,7 +212,7 @@ export class NPC {
     const all = this.dmg.extra.length ? [...this.wounds, ...this.dmg.extra.filter(w => w.stain > 0.02 || w.bruise > 0.05)] : this.wounds;
     for (let i = 0; i < 12; i++) { const w = all[i], a = U.uW.value[i], b = U.uI.value[i]; if (!w || (w.stain < 0.01 && w.bruise < 0.05 && !w.band)) { a.w = 0; continue; } const p = this.human.bindPos(w.bone, w.local), cv = U.uC.value[i]; if (w.cd) { const q = w.cd.clone().applyQuaternion(this.human.bones[w.bone].userData.bq); cv.set(q.x, q.y, q.z, w.cl); } else cv.w = 0; a.set(p.x, p.y, p.z, 0.022 + 0.05 * Math.sqrt(w.stain) + 0.018 * w.bruise * (w.stain < 0.05 ? 1.4 : 0)); b.set(this.fx.blood ? Math.min(1, w.stain * 2.5) : 0, w.bruise, w.band, w.drip * 1.6); }
   }
-  heal() { if (this.brain) this.brain.gibtAuf = false; this.dmg.reset(); this.cr = null; for (const n of NAMES) B0fr(this.B[n], n); if (this.stun > 1e6) { this.stun = 0.01; this.out = true; } this.anim.shoved = 0; if (this.dmg.xon) this.dmg.xray(true); for (const w of this.wounds) { w.bleed = 0; } this.wounds = []; for (const n of NAMES) { this.pain[n] = 0; this.injury[n] = 0; this.anim.str[n] = 1; } this.blood = 1; this.shock = 0; this.balance = 1; if (this.out) { this.stun = 0.01; } this.handBlood = null; }
+  heal() { if (this.brain) { const b = this.brain; b.gibtAuf = false; b.wack = b.kos = b.wankt = b.gekruemmt = 0; } this.dmg.reset(); this.cr = null; for (const n of NAMES) B0fr(this.B[n], n); if (this.stun > 1e6) { this.stun = 0.01; this.out = true; } this.anim.shoved = 0; if (this.dmg.xon) this.dmg.xray(true); for (const w of this.wounds) { w.bleed = 0; } this.wounds = []; for (const n of NAMES) { this.pain[n] = 0; this.injury[n] = 0; this.anim.str[n] = 1; } this.blood = 1; this.shock = 0; this.balance = 1; if (this.out) { this.stun = 0.01; } this.handBlood = null; }
 
   // ── Dinge in Händen ──
   grabItem(S, b) { if (!b || b.held || !b.enabled) return false; { const h = this.B['hand' + S], qi = h.q.clone().conjugate(); b.g0 = { p: b.p.clone().sub(h.p).applyQuaternion(qi), q: qi.multiply(b.q), t: 0 }; } b.rel = null; b.held = this; b.wake(); b.enabled = false; b.ignoreNpc = true; this.held[S] = b; if (b.kind === 'schwert') { const h = this.B['hand' + S]; h.im0 = h.im; h.ii0 = h.ii.clone(); h.im = 1 / (h.mass + b.mass); h.ii.multiplyScalar(0.3); } return true; }
