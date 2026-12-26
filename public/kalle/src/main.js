@@ -8,7 +8,7 @@ import { NAMES, BONES } from './human.js';
 import { STYLES, COLORS } from './hair.js';
 import { OBST } from './parcours.js';
 import { sweepSwords } from './sword.js';
-import { ladeBewegung, daten } from './bewegung.js';
+import { ladeBewegung, ladeAufstehen, daten } from './bewegung.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const q = new URLSearchParams(location.search);
@@ -210,7 +210,7 @@ function frame(t) {
   ft += (real * 1000 - ft) * 0.03; if (ft > 27 && ++slowN > 90 && dpr > 0.9 && !q.has('test')) { slowN = 0; dpr = Math.max(0.85, dpr * 0.82); if (dpr < 1.1) W.sun.shadow.mapSize.width > 1024 && (W.sun.shadow.mapSize.set(1024, 1024), W.sun.shadow.map?.dispose(), W.sun.shadow.map = null); sized = false; ft = 18; }
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) sound.ctx?.suspend(); else sound.ctx?.resume(); });
-const lade = ladeBewegung('daten/bewegung.bin').catch(e => console.warn('Bewegungsdaten fehlen, Kalle läuft gerechnet:', e)); if (q.has('test')) await lade; // Aufnahmen kommen nach; bis dahin rechnet er
+const lade = Promise.all([ladeBewegung('daten/bewegung.bin'), ladeAufstehen('daten/aufstehen.bin')]).catch(e => console.warn('Bewegungsdaten fehlen, Kalle läuft gerechnet:', e)); if (q.has('test')) await lade; // Aufnahmen kommen nach; bis dahin rechnet er
 for (let i = 0; i < 40; i++) step();
 C.tgt.copy(npc.B.chest.p).setY(1); window.KALLE = { daten, THREE, people, callFoe, dismissFoe, fight, fists, tod, get foe() { return foe; }, hitNPC, bladeMove, blade: { start() { cutP.length = 0; cutP.cur = null; } }, npc, brain, phys, W, fx, C, cam, step, draw, scene, renderer, WORLD, TABS, NAMES, V, sound, useTool: (t, e) => { tool = t; useTool(e); } };
 if (!q.has('test')) requestAnimationFrame(t => { last = t; frame(t); }); else draw(1, H); $('load').classList.add('off');
