@@ -172,6 +172,7 @@ export class World {
       for (let j = i + 1; j < B.length; j++) {
         const c = B[j]; if (!c.enabled || (b.asleep && c.asleep)) continue;
         if (b.human && b.human === c.human && (b.piece !== c.piece ? this.time < (this.cutT || 0) : !this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
+        if (this.boden && b.human && c.human && b.human !== c.human && this.boden.durch(b, c)) continue;
         if (b.ignore === c || c.ignore === b || (b.ignoreNpc && c.group === 'npc') || (c.ignoreNpc && b.group === 'npc') || (b.ignoreArms && c.isArm) || (c.ignoreArms && b.isArm)) continue;
         const RR = b.radius + c.radius + 0.08 + (b.v.length() + c.v.length()) * dt;
         if (b.p.distanceToSquared(c.p) > RR * RR) continue;

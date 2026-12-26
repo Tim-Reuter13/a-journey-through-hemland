@@ -24,7 +24,7 @@ const swing = (x, v, to, w, z, dt) => { for (const k of ['x', 'y', 'z']) { v[k] 
 const OFF = {}; // Gelenk relativ zum Eltern- und Kindschwerpunkt
 for (const n in PAR) OFF[n] = { a: J[JN[n]].clone().sub(BONES[PAR[n]].c), b: BONES[n].c.clone().sub(J[JN[n]]) };
 
-const KEYDEF = { p: [0, 0.95, 0], pr: [0, 0, 0], c: [0, 0, 0], h: [0, 0], fl: [0.1, 0, 0, 0], fr: [-0.1, 0, 0, 0], hl: [0.27, 0.8, 0.02], hr: [-0.27, 0.8, 0.02], hw: [0, 0], kl: [0.15, 0, 1], kr: [-0.15, 0, 1], el: [0.5, -0.3, -1], er: [-0.5, -0.3, -1], cu: [0.35, 0.35], gc: [0, 0] };
+export const KEYDEF = { p: [0, 0.95, 0], pr: [0, 0, 0], c: [0, 0, 0], h: [0, 0], fl: [0.1, 0, 0, 0], fr: [-0.1, 0, 0, 0], hl: [0.27, 0.8, 0.02], hr: [-0.27, 0.8, 0.02], hw: [0, 0], kl: [0.15, 0, 1], kr: [-0.15, 0, 1], el: [0.5, -0.3, -1], er: [-0.5, -0.3, -1], cu: [0.35, 0.35], gc: [0, 0] };
 
 export class Animator {
   constructor(world, rag, human) {
@@ -159,7 +159,7 @@ export class Animator {
   stand(dt, O, br) {
     const T = this.time, W = this.world, want = this.want;
     const dv = V().subVectors(want, this.vel); dv.y = 0; this.shoved = Math.max(0, (this.shoved || 0) - dt); this.offBal = Math.max(this.shoved > 0 ? 1 : 0, (this.offBal || 0) - dt * 1.6); this.stagger = lerp(this.stagger, Math.max(0, dv.length() - 1.3) * Math.max(this.offBal, clamp((0.75 - (this.npc?.balance ?? 1)) * 2, 0, 1)), 0.2); // nur ein echter Stoß lässt ihn taumeln, nicht das eigene Losrennen
-    const am = this.accel * (0.35 + 0.65 * this.ctrl) * (this.shoved > 0 ? 0.42 : 1), l = dv.length(); if (l > 1e-4) this.vel.addScaledVector(dv, Math.min(1, am * dt / l)); this.accV = (this.accV || V()).lerp(dv.multiplyScalar(l > 1e-4 ? Math.min(am, l / dt) / l : 0), 0.12);
+    const am = this.accel * (0.35 + 0.65 * this.ctrl) * (this.shoved > 0 ? 0.42 : 1) * (this.duelW > 0.5 && !this.tritt && this.feet.every(f => f.planted) && want.length() > this.vel.length() ? 0.5 : 1), l = dv.length(); if (l > 1e-4) this.vel.addScaledVector(dv, Math.min(1, am * dt / l)); this.accV = (this.accV || V()).lerp(dv.multiplyScalar(l > 1e-4 ? Math.min(am, l / dt) / l : 0), 0.12);
     this.vel.y = 0; const sp = this.vel.length(), wants = want.length();
     if (sp < 0.03 && wants < 0.01) this.vel.set(0, 0, 0);
     this.pos.addScaledVector(this.vel, dt);
@@ -167,7 +167,7 @@ export class Animator {
     const Ry = qy(this.yaw), fwd = V(0, 0, 1).applyQuaternion(Ry), loc = V().copy(this.vel).applyQuaternion(Ry.clone().conjugate());
     const run = ss((sp - 1.9) / 1.3), stag = clamp(this.stagger / 1.2, 0, 1), amp = clamp(sp / 1.25, 0, 1.25), fw = sp > 0.05 ? loc.z / sp : 1;
     this.run = run;
-    const stride = (0.52 + 0.55 * sp) * (1 - 0.25 * (this.load || 0)) * (1 - 0.3 * stag) * (1 - 0.18 * this.slump), freq = clamp(sp / stride, 0.7, 2.2), stance = lerp(0.61, 0.4, run);
+    const stride = (0.52 + 0.55 * sp) * (1 - 0.25 * (this.load || 0)) * (1 - 0.3 * stag) * (1 - 0.18 * this.slump), freq = clamp(sp / stride, 0.7, 2.2), stance = lerp(0.585, 0.39, run);
     const wasMoving = this.moving; const D = this.duel && sp < 2.1 && !this.man && !this.fly ? this.duel : null; this.duelW = lerp(this.duelW || 0, D ? 1 : 0, 1 - Math.exp(-dt * 6)); this.moving = !D && (sp > 0.12 || wants > 0.05);
     if (this.moving && !wasMoving) { // mit dem hinteren Fuß losgehen
       const d = this.feet.map(f => V().subVectors(f.pos, this.pos).dot(this.vel.lengthSq() > 0.01 ? this.vel : want)); this.phase = d[0] < d[1] ? stance - 0.02 : (stance - 0.02 + 0.5) % 1;
@@ -178,8 +178,8 @@ export class Animator {
       this.moving = false; for (const f of this.feet) { if (!f.planted && !this.fly) { f.sw += dt / f.dur; if (f.sw >= 1) { f.pos.copy(f.to); f.yaw = f.toYaw; f.planted = true; f.lift = 0; this.drop(0.12 + Math.max(0, f.from.y - f.to.y) * 1.2); if (this.onStep) this.onStep(f, 1); } } else f.u = 0.4; }
     } else if (D) { // Kampfstand: breit, ein Fuß vorn, der hintere quer; nachgesetzt wird flach und nie über Kreuz
       const L = D.lead, home = (f, k) => V(f.s * (f.s === L ? 0.1 : 0.135), 0, f.s === L ? 0.235 : -0.235).applyAxisAngle(Y, this.yaw + this.yawRate * k * 0.5).add(this.pos).addScaledVector(this.vel, k), yw = f => this.yaw + (f.s === L ? f.s * 0.05 : f.s * 0.78), busy = this.feet.find(f => !f.planted);
-      if (!busy && !this.tritt) { const E = this.feet.map(f => { const h = home(f, 0.09), dx = h.x - f.pos.x, dz = h.z - f.pos.z, l = Math.hypot(dx, dz), ahead = sp > 0.1 ? ((f.pos.x - this.pos.x) * this.vel.x + (f.pos.z - this.pos.z) * this.vel.z) / sp : 0; return l + Math.abs(angDiff(yw(f), f.yaw)) * 0.16 + (l > 0.06 && ahead > 0 && this.lastStep !== f ? 0.06 : 0); }), i = E[0] > E[1] ? 0 : 1; if (E[i] > 0.1) { const f = this.feet[i]; this.startSwing(f, clamp(0.27 - sp * 0.05, 0.17, 0.27)); f.timed = true; this.lastStep = f; } }
-      for (const f of this.feet) if (!f.planted) { f.sw += dt / (f.timed ? f.dur : 0.25); const rem = (1 - Math.min(1, f.sw)) * f.dur; f.to.copy(home(f, rem + 0.1)); f.toYaw = yw(f); this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5); if (f.sw >= 1) { f.pos.copy(f.to); f.yaw = f.toYaw; this.plant(f); } } else f.u = 0.4;
+      if (!busy && !this.tritt) { const E = this.feet.map(f => { const h = home(f, 0.17), dx = h.x - f.pos.x, dz = h.z - f.pos.z, l = Math.hypot(dx, dz), ahead = sp > 0.1 ? ((f.pos.x - this.pos.x) * this.vel.x + (f.pos.z - this.pos.z) * this.vel.z) / sp : 0; return l + Math.abs(angDiff(yw(f), f.yaw)) * 0.16 + (l > 0.05 && ahead > 0 && this.lastStep !== f ? 0.075 : 0); }), i = E[0] > E[1] ? 0 : 1; if (E[i] > 0.09) { const f = this.feet[i]; this.startSwing(f, clamp(0.27 - sp * 0.05, 0.17, 0.27)); f.timed = true; this.lastStep = f; } }
+      for (const f of this.feet) if (!f.planted) { f.sw += dt / (f.timed ? f.dur : 0.25); const rem = (1 - Math.min(1, f.sw)) * f.dur; f.to.copy(home(f, rem + 0.19)); f.toYaw = yw(f); this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5); if (f.sw >= 1) { f.pos.copy(f.to); f.yaw = f.toYaw; this.plant(f); } } else f.u = 0.4;
     } else if (this.moving) {
       const pb = (this.phase + (lm === 'R' ? 0.5 : 0)) % 1; const warp = lv > 0.05 ? (pb < stance ? 1 + 0.9 * lv : 1 - 0.3 * lv) : 1;
       this.phase = (this.phase + dt * freq * warp) % 1;
@@ -189,7 +189,7 @@ export class Animator {
           if (f.planted) this.startSwing(f, swD);
           f.sw = clamp((ph - stance) / (1 - stance), 0, 1); f.timed = false;
           const rem = (1 - f.sw) * swD, off = V(f.s * lerp(0.085, 0.05, run) * (1 + stag * 0.7), 0, 0).applyAxisAngle(Y, this.yaw + this.yawRate * rem * 0.8);
-          f.to.copy(this.pos).addScaledVector(this.vel, rem + stD * 0.46).add(off); f.toYaw = this.yaw + this.yawRate * rem * 0.5 + f.s * 0.09; this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5);
+          f.to.copy(this.pos).addScaledVector(this.vel, rem + stD * lerp(0.5, 0.56, run)).add(off); f.toYaw = this.yaw + this.yawRate * rem * 0.5 + f.s * 0.09; this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5);
         }
       }
     } else { // im Stand: Füße nur nachsetzen, wenn sie falsch stehen
@@ -206,10 +206,10 @@ export class Animator {
       f.rs = f.air ? f.raise : lerp(f.rs || 0, f.raise || 0, 1 - Math.exp(-dt * 13));
       if (!f.planted) {
         const u = f.sw, hy = f.to.y - f.from.y, e = this.man && Math.abs(hy) > 0.05 ? (hy > 0 ? ss((u - 0.22) / 0.78) : ss(u / 0.72)) : ss(u); f.pos.lerpVectors(f.from, f.to, e); const up = f.to.y - f.from.y; f.pos.y = lerp(f.from.y, f.to.y, up > 0.05 ? ss(u * (this.man ? 2.3 : 1.9)) : this.man && up < -0.05 ? ss((u - 0.45) / 0.55) : e);
-        f.lift = Math.sin(Math.PI * Math.pow(u, 0.8)) * (0.045 + 0.05 * amp + 0.13 * run + Math.abs(up) * 0.25) * (1 - 0.5 * this.slump) * (D ? 0.7 : 1) + Math.sin(Math.PI * Math.pow(u, 0.7)) * (this.man ? f.xl || 0 : 0); f.yaw = f.fromYaw + angDiff(f.toYaw, f.fromYaw) * e;
+        f.lift = Math.sin(Math.PI * Math.pow(u, 0.8)) * (0.045 + 0.05 * amp + 0.13 * run + Math.abs(up) * 0.25) * (1 - 0.5 * this.slump) * (D ? 0.8 : 1) + (this.moving ? Math.sin(Math.PI * Math.pow(u, 0.55)) * (0.055 * amp + 0.09 * run) * Math.max(0.3, fw) * (1 - 0.6 * this.limp[f.S]) : 0) + Math.sin(Math.PI * Math.pow(u, 0.7)) * (this.man ? f.xl || 0 : 0); f.yaw = f.fromYaw + angDiff(f.toYaw, f.fromYaw) * e;
         { const q = this.feet[f.s > 0 ? 1 : 0], dx = f.pos.x - q.pos.x, dz = f.pos.z - q.pos.z, fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), al = dx * fx + dz * fz, la = dx * fz - dz * fx; if (Math.abs(al) < 0.26 && Math.abs(la) < 0.125 && Math.abs(f.pos.y + f.lift - q.pos.y - (q.rs || 0)) < 0.35) { const sd = f.side = f.side || (la * f.s > -0.06 ? f.s : -f.s), k = 1 - ss((Math.abs(al) - 0.12) / 0.14), wd = 0.125 + 0.1 * Math.min(1, Math.abs(Math.sin(f.yaw - q.yaw))), m = (wd * sd - la) * k; f.pos.x += fz * m; f.pos.z -= fx * m; } } // Schwungfuß um den Standfuß herum
-        f.pitch = lerp(f.fromPitch || 0, 0, ss(u * 1.6)) + (u > 0.55 ? -0.3 * a2 * ss((u - 0.55) / 0.45) * (1 - run * 0.7) : 0) + run * 0.5 * Math.sin(Math.PI * u) * a2;
-      } else if (this.moving) { const u = f.u; f.pitch = u < 0.16 ? -0.3 * a2 * (1 - run * 0.7) * (1 - u / 0.16) : u > 0.52 ? ss((u - 0.52) / 0.48) * (0.62 + 0.25 * run) * a2 * (1 - 0.6 * this.limp[f.S]) : 0; }
+        f.pitch = lerp(f.fromPitch || 0, 0, ss(u * 1.35)) + (u > 0.55 ? -0.3 * a2 * ss((u - 0.55) / 0.45) * (1 - run * 0.7) : 0) + run * 0.5 * Math.sin(Math.PI * u) * a2;
+      } else if (this.moving) { const u = f.u; f.pitch = u < 0.16 ? -0.3 * a2 * (1 - run * 0.7) * (1 - u / 0.16) : u > 0.5 ? ss((u - 0.5) / 0.5) * (0.78 + 0.2 * run) * a2 * (1 - 0.6 * this.limp[f.S]) : 0; }
       else f.pitch += (0 - f.pitch) * 0.2;
       ground += f.pos.y;
     }
@@ -234,7 +234,7 @@ export class Animator {
     const ll = this.lean.clone().applyQuaternion(Ry.clone().conjugate());
     const pit = 0.02 + ll.z * 0.6 + (0.03 * sp + run * 0.1) * Math.max(0, fw) + this.crouch * 0.25, roll = lat * 0.034 * m * (1 + this.swagger) + wg * 0.07 + dip * 0.12 * (lm === 'L' ? -1 : 1);
     O.Qp.copy(Ry).multiply(qe(pit, -Math.cos(ph) * 0.07 * m * (1 + this.swagger) + this.hipR.y, roll - ll.x * 0.5));
-    const lowY = O.P.y - 0.13, y0 = O.P.y;
+    const lowY = O.P.y - 0.155, y0 = O.P.y;
     // Schon vor dem Aufsetzen einfedern, damit das Becken nicht bei jedem Schritt absackt
     if (this.moving) for (const f of this.feet) if (!f.planted && f.sw > 0.45) { const hip = OFF['thigh' + f.S].a.clone().applyQuaternion(O.Qp).add(O.P), an = this.ankle(f), hz = Math.hypot(hip.x - an.x, hip.z - an.z), v = Math.sqrt(Math.max(0.05, 0.7022 - hz * hz)), o = hip.y - an.y - v; if (o > 0) O.P.y -= o * ss((f.sw - 0.45) / 0.55); }
     for (let i = 0; i < 2; i++) for (const f of this.feet) { // Reichweite der Beine einhalten
@@ -424,8 +424,8 @@ export class Animator {
       if (c > 0.01) {
         const S = n.slice(-1);
         if (n === 'pelvis') { gp = 30; gr = 34; } else if (n === 'chest') { gp = 24; gr = 26; } else if (n === 'spine') { gp = 22; gr = 22; } else if (n === 'head') { gp = 20; gr = 24; }
-        else if (n.startsWith('foot')) { gp = 34; gr = 26; } else if (n.startsWith('thigh') || n.startsWith('shin')) { gp = 22; gr = 22; } else { gp = 15; gr = 15; if (this.keys?.contact && this.keys.contact[S === 'L' ? 0 : 1] > 0.5 && n.startsWith('hand')) gp = 34; if (this.hands[S]?.tgt?.grip) { gp = n.startsWith('hand') ? 30 : 20; gr = 22; } if (this.hands[S]?.tgt?.fest) { gp = n.startsWith('hand') ? 38 : 26; gr = 28; } }
-        const k = Math.sqrt(c * (0.15 + 0.85 * s)); gp *= k; gr *= k; b.amax = (n === 'pelvis' || n.startsWith('foot') ? 130 : 90) * (0.2 + 0.8 * c * s) * (arm0(n) && this.hands[n.slice(-1)]?.tgt?.fest ? 2.6 : this.tritt && n.endsWith(this.tritt.S) && /thigh|shin|foot/.test(n) ? 1.8 : 1); b.almax = 700 * (0.15 + 0.85 * c * s);
+        else if (n.startsWith('foot')) { gp = 34; gr = 26; } else if (n.startsWith('thigh') || n.startsWith('shin')) { gp = 22; gr = 22; } else { gp = 15; gr = 15; if (this.keys?.contact && this.keys.contact[S === 'L' ? 0 : 1] > 0.5 && n.startsWith('hand')) gp = 34; if (this.hands[S]?.tgt?.grip) { gp = n.startsWith('hand') ? 30 : 20; gr = 22; } if (this.hands[S]?.tgt?.fest || this.keys?.fest) { gp = n.startsWith('hand') ? 38 : 26; gr = 28; } }
+        const k = Math.sqrt(c * (0.15 + 0.85 * s)); gp *= k; gr *= k; b.amax = (n === 'pelvis' || n.startsWith('foot') ? 130 : 90) * (0.2 + 0.8 * c * s) * (arm0(n) && (this.hands[n.slice(-1)]?.tgt?.fest || this.keys?.fest) ? 2.6 : this.tritt && n.endsWith(this.tritt.S) && /thigh|shin|foot/.test(n) ? 1.8 : 1); b.almax = 700 * (0.15 + 0.85 * c * s);
       }
       const arm = /^(uarm|farm|hand)/.test(n), e = arm ? this.eff[n.slice(-1)] : 1, ti = arm ? this.tired[n.slice(-1)] : 0; if (arm) { gp *= e * e; gr *= e; }
       b.gp = gp; b.gr = gr; b.vmax = arm && c > 0.4 && this.mode === 'stand' && !b.lost ? 14 : 30; b.gscale = 1 - c * (keys ? 1 : 0.92) * (arm ? e * (1 - 0.22 * ti) : 1); b.adamp = c > 0.01 && !(arm && e < 0.6) ? 1.2 : 0.35;
