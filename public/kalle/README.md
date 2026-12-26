@@ -59,3 +59,16 @@ three.js r180 liegt unter `vendor/` (MIT, siehe `vendor/THREE-LICENSE.txt`).
 Bewegungsdaten: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 BVH-Umwandlung von Bruce Hahne (cgspeed), bezogen über github.com/una-dinosauria/cmu-mocap; beide geben die Daten ohne Einschränkung frei.
 Die Skripte, die daraus `gang.js`, `hiebdaten.js` und `daten/bewegung.bin` (`mm.py`, vorher `punch2.py`) und `daten/aufstehen.bin` (`auf.py`) machen, liegen in `tools/kalle-mocap/` (Pfade oben in den Dateien anpassen).
+
+## Aussehen (seit 26.12.2026)
+
+Alles ist selbst modelliert und gerechnet, es gibt keine fremden Modelle, Bilder oder Scans.
+
+- `daten/mensch.gz` – Körpernetz beider Personen (Fassung A Kalle, B Ralf). Gebaut von `tools/kalle-skulptur` im Hauptprojekt: `sdf.h` beschreibt jeden Muskel, Kopf (nach echten Kopfmaßen), Ohren, Hände und Kleidung als Distanzfeld, `bau.cpp` macht daraus Netz, Gewichte, Muskelanteile, Hautdicke und Verdeckung. `g++ -O3 -march=native -ffast-math -o bau bau.cpp -lpthread && ./bau mensch.bin && gzip -9 mensch.bin`
+- `src/koerper.js` lädt das Netz, wählt Shirt an/aus, streut Haarwurzeln, prüft Taps gegen den bewegten Körper
+- `src/haut.js` Haut, Stoff, Mimik im Shader · `src/gesicht.js` Augen, Wimpern, Brauen, Zähne, Stoppeln, Körperhaar
+- `src/muskeln.js` 22 Muskelgruppen je Seite: Anspannung aus Gelenken, Last, Griff und Anstrengung; Posen
+- `src/hair.js` Einzelhaare an simulierten Führungssträhnen, Streuung wie bei echten Haaren (Glanz, Durchlicht, Innenglanz)
+- `src/licht.js` Himmel, Umgebungslicht, HDR-Bild, Lichthof, Tiefenunschärfe · `src/stoffe.js` Holz, Beton, Metall, Lack · `src/natur.js` Laub, Boden, Hügel
+
+Geometrie nur über `human.neuIndex()` neu wählen: `geometry.userData.voll` hält immer das ganze Netz, `geometry.index` nur den sichtbaren Teil.

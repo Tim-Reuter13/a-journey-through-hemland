@@ -94,7 +94,7 @@ export const Dreck = {
     this.leidet = null; this.f.lid = 0; A.crouch0 = 0; A.torsoT.set(0, 0, 0); A.headAddT.set(0, 0, 0); this.hand('L', null); this.hand('R', null);
   },
   // In die Klammer gehen
-  *klammern(art) {
+  *klammern(art) { this.nahT = this.A.time + 2.2;
     const n = this.npc, foe = this.foe, A = this.A; if (!foe || foe.ringt || n.ringt || foe.state !== 'up') return false; this.log = 'geht in den Clinch'; this.phaseK = { k: 'greifen', faust: true, tritt: false, p: 'wind', t0: n.phys.time, hit: 0.3, hoch: 'chest', seite: 'm' }; this.deckung('stoss', 9); for (let t = 0; t < 0.6; t += this.dt) { const d = foe.B.chest.p.clone().sub(A.pos).setY(0), l = d.length(); A.wantYaw = Math.atan2(d.x, d.z); this.body(0, 0, 0.06, 0.26, 0.24); A.want.copy(d.normalize()).multiplyScalar(2); this.bounds(); if (l < 0.82) { this.phaseK = null; if (foe.state !== 'up' || foe.ringt || n.ringt) return false; for (const q of [n, foe]) for (const S of ['L', 'R']) if (q.held[S]?.kind === 'schwert') { q.release(S); q.brain.sw = null; } if (foe.brain.cur) foe.brain.stop(); const G = new Klammer(n, foe, art || pick(['kragen', 'kragen', 'klammer'])); foe.brain.run('kampf', foe.brain.ringend(G), 2, 'wird festgehalten'); this.snd.slap(0.6); yield* this.ringend(G); return true; } yield; } this.phaseK = null; return false;
   },
   // Gegner umreißen und nachsetzen

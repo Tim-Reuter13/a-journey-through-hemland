@@ -14,7 +14,7 @@ export const Echt = {
 
   // 1) Klingenbindung: beide Klingen liegen aneinander, Kraft gegen Kraft
   bindet() { const foe = this.foe, fb = foe?.brain; if (!foe || !this.armed || !fb.armed || this.bind || fb.bind || foe.state !== 'up' || this.npc.phys.time - (this.bindT ?? -9) < 6 || foe.ringt) return false; const l = Math.hypot(foe.anim.pos.x - this.A.pos.x, foe.anim.pos.z - this.A.pos.z); if (l > 1.7 || R() > 0.42) return false; const B = { a: this, b: fb, t: 0, druck: 0, dauer: rr(0.9, 2.1), over: false, last: -1 }; this.bindT = fb.bindT = this.npc.phys.time; if (fb.cur) fb.stop(); fb.run('kampf', fb.gebunden(B), 2, 'hält dagegen'); return B; },
-  *gebunden(B) {
+  *gebunden(B) { this.nahT = this.A.time + 2.2;
     const A = this.A, n = this.npc, o = B.a === this ? B.b : B.a, m = B.a === this ? 1 : -1; this.bind = B; this.log = 'Klinge an Klinge'; this.bounced = false; this.phaseK = null; this.sw.clip = null; this.sw.two = 1; this.gripHands(this.armed); this.stanceOn(this.armed); this.hut('bind', 13); if (R() < 0.5) this.voice('wut', 0.7, 0.5); let schab = 0;
     try { while (!B.over && B.t < B.dauer) {
       if (!this.armed || !o.armed || o.npc.state !== 'up' || !this.alive(o.npc) || this.leidet) { B.over = true; break; } const T = n.phys.time; if (B.last !== T) { B.last = T; B.t += this.dt; B.druck += ((B.a.kraftS() - B.b.kraftS()) * 0.9 + Math.sin(T * 2.7) * 0.35 + Math.sin(T * 6.1) * 0.2) * this.dt * 1.6; if (Math.abs(B.druck) > 0.75) B.dauer = Math.min(B.dauer, B.t); }
@@ -25,7 +25,7 @@ export const Echt = {
     } finally { this.bind = null; B.over = true; if (this.sw) this.hut('mitte', 8); this.f.lid = 0; }
   },
   // 2) Knauf ins Gesicht
-  *knauf() {
+  *knauf() { this.nahT = this.A.time + 2.2;
     const A = this.A, n = this.npc, foe = this.foe, S = this.armed; if (!S || !foe) return false; this.gripHands(S); this.stanceOn(S); const W = this.sw, b = n.held[S], W0 = W.two = 1, F = this.phaseK = { k: 'oberL', p: 'wind', t: n.phys.time, t0: n.phys.time, hit: 0.3 }, C = this.clipFrom([[0.2, [-0.2, 1.36, 0.16], [-0.1, 0.62, -0.75]], [0.34, [-0.05, 1.47, 0.54], [0.05, 0.42, -0.9]], [0.4, [-0.02, 1.47, 0.6], [0.05, 0.4, -0.9]], [0.68, [-0.1, 1.06, 0.36], [0.06, 0.55, 0.83]]], { ts: 0.1 }); this.body(-0.2, -0.3, -0.04, 0.14, 0); let hit = false;
     while (C.t < C.end && W.clip === C) { if (!this.armed) return false; const o = foe.B.head.p, d = o.clone().sub(A.pos).setY(0), l = d.length(); A.wantYaw = Math.atan2(d.x, d.z); if (C.t > 0.17 && F.p === 'wind') { F.p = 'schlag'; this.body(0.25, 0.4, 0.1, 0.1, 0.16); this.voice('uff', 0.8, 0.5); } A.want.copy(d.normalize()).multiplyScalar(clamp((l - 0.68) * 7, -0.8, 2.5)); this.bounds(); if (!hit && C.t > 0.22 && C.t < 0.52) { const p = b.toWorld(V(0, MAIN - 0.13, 0), V()); if (p.distanceTo(o) < 0.19 || p.distanceTo(foe.B.head.toWorld(V(0, -0.05, 0.09), V())) < 0.15) { hit = true; F.p = 'zurück'; foe.hit('head', p, fw(A.yaw).multiplyScalar(9), rr(0.36, 0.55), 'schlag'); foe.brain.getroffen(n, 'head', 0.46, 7); this.snd.punch(); this.snd.knock(4); } } yield; }
     this.phaseK = null; this.hut('mitte', 8); this.body(0, 0, 0, 0.14); return hit;

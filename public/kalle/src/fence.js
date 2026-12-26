@@ -12,16 +12,16 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp } =
 
 // Huten: Griffpunkt, Klingenrichtung, Schneide
 export const HUT = {
-  mitte: [[-0.1, 1.04, 0.36], [0.06, 0.5, 0.86], [0, -0.86, 0.5]],
+  mitte: [[-0.09, 1.15, 0.44], [0.06, 0.52, 0.85], [0, -0.86, 0.5]],
   tag: [[-0.18, 1.33, 0.24], [-0.1, 0.93, -0.3], [0.1, 0.3, 0.94]],
-  tief: [[-0.08, 0.9, 0.32], [0.04, -0.42, 0.9], [0, -0.9, -0.42]],
+  tief: [[-0.08, 0.98, 0.4], [0.04, -0.42, 0.9], [0, -0.9, -0.42]],
   ochs: [[-0.2, 1.46, 0.24], [0.16, -0.08, 0.98], [0.02, -1, -0.08]],
-  pflug: [[-0.2, 1.0, 0.24], [0.12, 0.4, 0.91], [0, -0.91, 0.4]],
+  pflug: [[-0.18, 1.1, 0.33], [0.12, 0.4, 0.91], [0, -0.91, 0.4]],
   schulter: [[-0.22, 1.3, 0.18], [-0.22, 0.86, -0.46], [0.05, 0.47, 0.88]],
   langort: [[-0.07, 1.2, 0.5], [0.03, 0.1, 0.99], [0, -0.99, 0.1]],
   bind: [[-0.05, 1.18, 0.42], [0.4, 0.88, 0.24], [-0.3, -0.12, 0.95]],
   kron: [[-0.09, 1.2, 0.38], [0.03, 0.97, 0.22], [0, -0.22, 0.97]],
-  wechsel: [[0.02, 0.96, 0.36], [0.32, -0.42, 0.85], [0, -0.9, -0.44]],
+  wechsel: [[0.02, 1.02, 0.42], [0.32, -0.42, 0.85], [0, -0.9, -0.44]],
   trage: [[-0.3, 0.84, 0.2], [0.04, -0.6, 0.8], [0, -0.8, -0.6]] };
 // Hiebe: [Zeit, Griff, Klinge]; s: Beginn des Schlags, k: Treffmoment, hüfte/rumpf: Drehung beim Ausholen und Durchziehen
 export const HIEB = {
@@ -73,17 +73,17 @@ export const Fence = {
       for (const [x, v, t] of [[W.p, W.vp, tp], [W.d, W.vd, td]]) { const a = t.clone().sub(x).multiplyScalar(w * w).addScaledVector(v, -2 * 0.95 * w); const l = a.length(), mx = 45; if (l > mx) a.multiplyScalar(mx / l); v.addScaledVector(a, dt); x.addScaledVector(v, dt); } W.d.normalize(); const te = this.sideM(V(...e)); if (te.dot(W.e) < 0) te.negate(); W.e.lerp(te, 1 - Math.exp(-dt * 7));
     }
     // Mindestabstand Griff–Schulter: näher bekommt kein Arm die Hand heran
-    { const A = this.A, c = A.t.chest, sh = V(sg(S) * 0.19, 0.13, 0).applyQuaternion(c.q).add(c.p).sub(V(A.pos.x, A.groundY, A.pos.z)).applyAxisAngle(UP, -A.yaw), r = V(W.p.x, W.p.y - A.crouch * 0.26 + (A.sink || 0) * 0.6, W.p.z).sub(sh), l = r.length(), mn = 0.3, o = V(); if (l < mn) { r.z = Math.max(r.z, 0.02); const b = r.dot(V(0, 0, 1)); o.z = -b + Math.sqrt(Math.max(0, b * b + mn * mn - r.lengthSq())); } W.off.lerp(o, 1 - Math.exp(-dt * 22)); }
+    { const A = this.A, c = A.t.chest, sh = V(sg(S) * 0.19, 0.13, 0).applyQuaternion(c.q).add(c.p).sub(V(A.pos.x, A.groundY, A.pos.z)).applyAxisAngle(UP, -A.yaw), r = V(W.p.x, W.p.y - A.crouch * 0.26 + (A.sink || 0) * 0.6, W.p.z).sub(sh), l = r.length(), mn = 0.3, o = V(); if (l < mn) { r.z = Math.max(r.z, 0.02); const b = r.dot(V(0, 0, 1)); o.z = -b + Math.sqrt(Math.max(0, b * b + mn * mn - r.lengthSq())); } { /* und nie dicht vor den Augen vorbei */ const kf = A.t.head, au = V(0, -0.01, 0.1).applyQuaternion(kf.q).add(kf.p).sub(V(A.pos.x, A.groundY, A.pos.z)).applyAxisAngle(UP, -A.yaw), q = V(W.p.x, W.p.y - A.crouch * 0.26 + (A.sink || 0) * 0.6, W.p.z).add(o).sub(au), e = q.length(); if (e < 0.33) { q.z = Math.max(q.z, 0.03); o.addScaledVector(q.normalize(), 0.33 - e); } } W.off.lerp(o, 1 - Math.exp(-dt * 16)); }
     W.e.addScaledVector(W.d, -W.e.dot(W.d)); if (W.e.lengthSq() < 1e-4) W.e.set(W.d.y, -W.d.x, 0.01).addScaledVector(W.d, 0); W.e.normalize(); this.klingeFrei(dt);
   },
   // Die Klinge geht durch nichts: eigener Körper, anderer Körper, Boden, Ständer, Kisten schieben sie zur Seite
   klingeFrei(dt) {
-    const W = this.sw, A = this.A, S = this.armed; if (!W || !S || !A.body) return; W.kp = W.kp || V(); W.kd = W.kd || V(); W.dk = W.dk || V(); const k = Math.exp(-dt * 11); W.kp.multiplyScalar(k); W.kd.multiplyScalar(k);
+    const W = this.sw, A = this.A, S = this.armed; if (!W || !S || !A.body) return; W.kp = W.kp || V(); W.kd = W.kd || V(); W.dk = W.dk || V(); const kpA = (W.kpA = W.kpA || V()).copy(W.kp), kdA = (W.kdA = W.kdA || V()).copy(W.kd), k = Math.exp(-dt * 9); W.kp.multiplyScalar(k); W.kd.multiplyScalar(k);
     const jagt = this.phaseK && (this.phaseK.p === 'schlag' || this.phaseK.p === 'zurück' && this.steckt) && !this.hitThis, B = A.body, eigen = [B.chest, B.spine, B.pelvis, B.head, B.thighL, B.thighR, B.shinL, B.shinR, B['uarm' + S], B['uarm' + other(S)]].filter(Boolean), fremd = (A.around || []).filter(q => !(q.wer && jagt) && q.prop?.kind !== 'schwert'), base = V(A.pos.x, A.groundY, A.pos.z), p0 = V(W.p.x, W.p.y - A.crouch * 0.26 + (A.sink || 0) * 0.6, W.p.z).add(W.off);
     for (let it = 0; it < 5; it++) {
       kP.copy(p0).add(W.kp).applyAxisAngle(UP, A.yaw).add(base); kD.copy(W.d).add(W.kd).normalize().applyAxisAngle(UP, A.yaw); let tief = 0.002, ts = 0; for (const s of [0.86, 0.72, 0.58, 0.44, 0.3, 0.17, -0.12]) { kW.copy(kP).addScaledVector(kD, s); let d = pushOut(eigen, kW, s < 0 ? 0.008 : 0.016, kQ); if (d < 0.0005 || s > 0) { const o = V(), e = pushOut(fremd, kW, 0.01, o); if (e > d) { d = e; kQ.copy(o); } const y = 0.014 - (kW.y - A.phys0(kW)); if (y > d) { d = y; kQ.set(0, y, 0); } } if (d > tief) { tief = d; ts = s; kN.copy(kQ); } }
       if (tief <= 0.002) break; kN.clampLength(0, 0.12).applyAxisAngle(UP, -A.yaw); const u = clamp(ts / 0.86, 0, 1); W.kp.addScaledVector(kN, 1.05 - 0.7 * u); W.kd.addScaledVector(kN, u * 0.75 / 0.6); }
-    W.kp.clampLength(0, 0.3); W.kd.clampLength(0, 1.1); W.dk.copy(W.d).add(W.kd).normalize();
+    W.kp.clampLength(0, 0.3); W.kd.clampLength(0, 1.1); /* ausweichen, aber nie ruckartig */ W.kp.copy(kpA.add(W.kp.sub(kpA).clampLength(0, dt * 2.2))); W.kd.copy(kdA.add(W.kd.sub(kdA).clampLength(0, dt * 7))); W.dk.copy(W.d).add(W.kd).normalize();
   },
   // Kampfhaltung der Beine: linker Fuß vorn, rechter quer dahinter
   stanceOn(S) { const A = this.A; if (!A.duel) A.duel = { lead: sg(other(S)), hip: 0, shift: 0 }; A.duel.lead = sg(other(S)); A.stance = 0; return A.duel; },
@@ -105,7 +105,7 @@ export const Fence = {
     this.body(H.hip[0], H.tor[0], -0.06, 0.16 + bg * 0.4, 0.02); const reach = H.stich ? 1.42 : 1.3; let sh = false;
     while (C.t < C.end && W.clip === C) {
       if (!this.armed) return false; if (this.bounced) { if (this.hiebClip && A.bew.fest === this.hiebClip) A.bew.fest = null; break; } if (this.koerperStopp) { /* Fleisch und Knochen halten sie auf: kurz anliegen, dann herausziehen */ this.koerperStopp = false; W.clip = null; W.vp.multiplyScalar(0.12); W.vd.multiplyScalar(0.12); F.p = 'zurück'; this.body(H.hip[1] * 0.8, H.tor[1] * 0.8, 0.02, 0.18, 0.12); for (let t = 0; t < 0.1; t += this.dt) { W.vp.multiplyScalar(0.8); W.vd.multiplyScalar(0.8); A.want.set(0, 0, 0); yield; } W.vp.copy(this.sideM(V(H.tor[1] > 0 ? 0.5 : -0.5, 0.1, -1.6))); this.hut(H.tor[1] > 0 ? pick(['wechsel', 'pflug', 'mitte']) : pick(['schulter', 'tag', 'pflug']), 6.5); this.body(0, 0, -0.1, 0.16, 0); for (let t = 0; t < (o.combo ? 0.16 : 0.3); t += this.dt) { A.want.copy(fwd()).multiplyScalar(o.combo ? -0.3 : -1.3); this.bounds(); yield; } break; } const g = gap(), pre = tm(H.s) - 0.11 * slow; if (C.t > pre && !sh) { sh = true; F.p = 'schlag'; this.body(H.hip[1], H.tor[1], 0.1, 0.17 + bg, 0.12 + bg * 0.9); this.voice(pick(['wut', 'uff', 'uff']), 0.7, 0.6); }
-      const zg = this.zielN && foe ? (() => { const q = this.toMe(this.stelle(foe, this.zielN)); return Math.hypot(q.x, q.z); })() : g - 0.12, rest = tm(H.k) - C.t, nachY = (() => { if (!zp || !this.zielN || rest < 0.04) return; const y = this.stelle(foe, this.zielN).y, d = clamp(y - (C.zy ?? y), -0.03, 0.03); C.zy = (C.zy ?? y) + d; if (d) for (const q of C.P) if (q.t > C.t) q.p.y += d; })(), /* er duckt sich? Dann geht der Hieb mit */ ran = H.stich ? 1.22 : 1.06; D.stoss = rest > -0.05; if (rest > -0.09) A.want.copy(fwd()).multiplyScalar(clamp((zg - ran) / Math.max(0.1, rest - 0.07), -0.8, 2.5)); /* so antreten, dass die Klinge im Treffmoment ankommt */ else { A.want.copy(fwd()).multiplyScalar(g < 1.4 ? -0.7 : 0); if (F.p === 'schlag' && C.t > tm(H.k) + 0.1) { F.p = 'zurück'; this.body(H.hip[1] * 0.4, H.tor[1] * 0.5, 0, 0.15); } }
+      const zg = this.zielN && foe ? (() => { const q = this.toMe(this.stelle(foe, this.zielN)); return Math.hypot(q.x, q.z); })() : g - 0.12, rest = tm(H.k) - C.t, nachY = (() => { if (!zp || !this.zielN || rest < 0.04) return; const y = this.stelle(foe, this.zielN).y, d = clamp(y - (C.zy ?? y), -0.03, 0.03); C.zy = (C.zy ?? y) + d; if (d) for (const q of C.P) if (q.t > C.t) q.p.y += d; })(), /* er duckt sich? Dann geht der Hieb mit */ ran = H.stich ? 1.3 : 1.17; D.stoss = rest > -0.05; if (rest > -0.09) A.want.copy(fwd()).multiplyScalar(clamp((zg - ran) / Math.max(0.1, rest - 0.07), -0.8, 2.5)); /* so antreten, dass die Klinge im Treffmoment ankommt */ else { A.want.copy(fwd()).multiplyScalar(g < 1.4 ? -0.7 : 0); if (F.p === 'schlag' && C.t > tm(H.k) + 0.1) { F.p = 'zurück'; this.body(H.hip[1] * 0.4, H.tor[1] * 0.5, 0, 0.15); } }
       if (foe && this.alive(foe)) { const f = this.zielN && !foe.B[STELLEN[this.zielN][1]].lost && F.p !== 'zurück' ? this.stelle(foe, this.zielN).lerp(foe.B.chest.p, 0.35) : foe.B.chest.p; A.wantYaw = Math.atan2(f.x - A.pos.x, f.z - A.pos.z); this.focus(() => foe.headPos, 0.3, 4); } this.bounds(); yield; }
     D.stoss = false; this.puste = clamp(this.puste + 0.04, 0, 1); for (const Q of ['L', 'R']) this.arm[Q] = clamp(this.arm[Q] + (Q === S ? 0.075 : 0.045), 0, 1); if (this.steckt) { yield* this.ziehtRaus(); this.phaseK = null; return true; } if (this.bounced) { const B = this.bindet(); if (B) { yield* this.gebunden(B); return true; } }
     if (!this.bounced && !this.hitThis && !o.combo && !H.stich && gap() < 2.2 && R() < 0.75) { // ins Leere: das Gewicht der Klinge zieht ihn herum

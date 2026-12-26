@@ -1,5 +1,6 @@
 // Kalles Kopf: Bedürfnisse, Gefühle, Aufmerksamkeit, Entscheidungen, Handlungen.
 // Handlungen sind Generatoren – jede läuft Schritt für Schritt und kann jederzeit abgebrochen werden.
+import { Posen } from './muskeln.js';
 import { Vector3, MathUtils } from 'three';
 import { Animator, angDiff, noise, qy } from './animator.js';
 import { SUPINE, boneDE } from './npc.js';
@@ -57,6 +58,7 @@ export class Brain {
   hand(S, t, rate) { this.claim[S] = t ? 'aktion' : null; this.A.setHand(S, t, rate); }
   focus(t, d = 2, prio = 1) { if (this.focT > 0 && prio < this.focPrio) return; this.foc = t; this.focT = d; this.focPrio = prio; }
 
+  gefahr() { const f = this.foe; return !!f && this.alive(f) && !f.out && !this.gibtAuf && !f.brain.gibtAuf && f.state !== 'down' && f.B.chest.p.distanceTo(this.npc.B.chest.p) < 4.5; }
   onStand() { const n = this.npc; if (this.foe && this.alive(this.foe) && !this.gibtAuf) { this.idleT = 0; return; } if (n.totalPain > 0.5) this.say(pick(['Uff… alles dran.', 'Au. Mein Rücken…', 'Das war unnötig.']), 2); else if (n.fallWhy === 'gezogen') { this.feel('wut', 0.3); this.say(pick(['Sag mal, geht’s noch?!', 'Ich bin kein Spielzeug!', 'Mir ist schwindelig…']), 2); } else if (n.fallWhy === 'schubs') { this.feel('wut', 0.25); this.say(pick(['Ey, was soll das?!', 'Lustig. Sehr lustig.', 'Nochmal und es knallt.']), 2); } else this.say(pick(['Nix passiert.', 'Geht schon.', 'Hoppla.']), 1.6); this.idleT = 0.8; const w = this.worst(0.25); if (w) this.run('schmerz', this.painReact(w, false), 3, 'hält sich ' + this.where(w)); }
   onKO() { this.focT = 0; this.sayT = 0; if (this.onSay) this.onSay('…', 1.5); this.log = 'bewusstlos'; }
   onWake() { this.say(pick(['Wo… wo bin ich?', 'Was ist passiert?', 'Mein Schädel…']), 2.5, 2); this.voice('stoehn', 0.6); this.feel('angst', 0.2); }
@@ -67,7 +69,7 @@ export class Brain {
   feelPain(bone, sev, kind, w, dir) {
     const n = this.npc; if (n.out) return; this.trust = clamp(this.trust - (kind === 'sturz' ? 0 : sev * 0.22), 0, 1); this.feel('schreck', 0.3 + sev * 0.6); this.feel('angst', sev * (kind === 'schuss' ? 0.8 : 0.3)); if (kind === 'schlag' || kind === 'ding') this.feel('wut', sev * 0.5); this.feel('freude', -sev);
     if (sev > 0.08) { this.voice(sev > 0.85 ? 'schrei' : sev > 0.35 ? 'au' : 'uff', 0.4 + sev * 0.6, 0.35 + sev * 0.6, 0.3 + sev * 0.5); const W = { head: ['Au, mein Kopf!', 'Meine Birne!'], hand: ['Au! Meine Hand!', 'Meine Finger!'], foot: ['Mein Fuß! Au au au!', 'Aua, mein Zeh!'], shin: ['Aaah, mein Schienbein!', 'Schienbein!! Warum immer das?'], thigh: ['Mein Bein!', 'Aaah, mein Oberschenkel!'], spine: ['Uff… mein Bauch…', 'Mein Magen…'], chest: ['Agh… meine Brust!', 'Uff! Luft…'], pelvis: ['Meine Hüfte!', 'Au, nicht da!'], uarm: ['Mein Arm!', 'Aua, mein Arm!'], farm: ['Au! Mein Arm!', 'Mein Unterarm!'] }; if (sev > 0.18) this.say(pick(W[bone.replace(/[LR]$/, '')]), 1.8, 2); }
-    if (n.state === 'up' && w && this.foe && this.alive(this.foe) && this.cur?.name === 'kampf') { if (kind !== 'schlag' && sev > 0.8 && this.starrT <= 0) this.starre(bone); else if (sev > 0.75 && R() < 0.5) { this.stop(); this.run('getroffen', this.reel(dir), 3, 'taumelt getroffen'); } this.holding = null; } else if (n.state === 'up' && w && sev > 0.12) { const A = this.A; if (A.mode === 'keys' && this.cur && !this.cur.sit) return; this.cur && this.stop(); this.run('schmerz', this.painReact(w, true), 3, 'hält sich ' + this.where(w)); }
+    if (n.state === 'up' && w && this.foe && this.alive(this.foe) && (this.cur?.name === 'kampf' || this.gefahr())) { /* Mitten im Kampf hält sich niemand sekundenlang die Wunde */ if (kind !== 'schlag' && sev > 0.8 && this.starrT <= 0) this.starre(bone); else if (sev > 0.75 && R() < 0.5) { this.stop(); this.run('getroffen', this.reel(dir), 3, 'taumelt getroffen'); } this.holding = null; } else if (n.state === 'up' && w && sev > 0.12) { const A = this.A; if (A.mode === 'keys' && this.cur && !this.cur.sit) return; this.cur && this.stop(); this.run('schmerz', this.painReact(w, true), 3, 'hält sich ' + this.where(w)); }
     else if (w && !this.reachOf(w)) { this.holding = w; this.holdT = 6; }
   }
   *reel(dir) { const A = this.A; A.torsoT.set(0.35, rr(-0.3, 0.3), 0); A.crouch0 = 0.2; const d = V(dir?.x || 0, 0, dir?.z || 0); if (d.lengthSq() > 0.01) A.vel.addScaledVector(d.normalize(), 0.9); yield* this.wait(0.45); }
@@ -89,7 +91,7 @@ export class Brain {
   }
   holdTarget(w, S, rub) { const torso = /pelvis|spine|chest/.test(w.bone), n = w.n.clone(); if (torso) { n.y *= 0.2; n.normalize(); } else if (/arm|hand/.test(w.bone)) n.multiplyScalar(0.35).add(V(0, 0, 0.8)).normalize(); return { frame: w.bone, p: w.local.clone().addScaledVector(n, w.bone === 'head' ? 0.035 : 0.03), n: n.clone().negate(), curl: /arm|thigh|shin/.test(w.bone) ? 0.75 : 0.3, pole: V(sg(S) * 0.8, -0.6, -0.35), osc: rub ? { d: V(0, 1, 0), f: 13, a: 0.022 } : null, speed: 14 }; }
   *painReact(w, fresh) {
-    const A = this.A, n = this.npc, k = w.bone.replace(/[LR]$/, ''), S = this.holdHand(w), side = w.bone.slice(-1), legLow = k === 'shin' || k === 'foot', dur = clamp(1.4 + w.pain * 3, 1.4, 5); this.holding = w; A.want.set(0, 0, 0); A.wantYaw = A.yaw;
+    const A = this.A, n = this.npc, k = w.bone.replace(/[LR]$/, ''), S = this.holdHand(w), side = w.bone.slice(-1), legLow = k === 'shin' || k === 'foot', dur = this.gefahr() ? 0.45 : clamp(1.4 + w.pain * 3, 1.4, 5); this.holding = w; A.want.set(0, 0, 0); A.wantYaw = A.yaw;
     try {
       if (fresh) { A.torsoT.set(0.18, 0, 0); this.focus(() => n.B[w.bone].p, dur * 0.7, 4); yield* this.wait(0.12); }
       if (this.reachOf(w) > 0) { this.holding = null; yield* this.backTry(w); if (fresh && this.emo.angst > 0.55) yield* this.flee(this.player); return; }
@@ -395,6 +397,7 @@ export class Brain {
   *trip() { const A = this.A; const d = V(Math.sin(A.yaw), 0, Math.cos(A.yaw)); if (A.vel.length() < 0.8) { A.want.copy(d).multiplyScalar(1.4); yield* this.wait(0.8); } A.vel.addScaledVector(d, 2.0); this.npc.balance = 0.45; A.lean.addScaledVector(d, 0.3); this.say('Whoa!', 1.2); this.voice('oh', 0.7, 0.6); A.want.set(0, 0, 0); yield* this.wait(1.2); this.focus(() => this.npc.B.footR.p, 1, 2); yield* this.wait(0.6); }
   *goTo(p, run) { this.focus(p.clone().setY(0.2), 1.2, 2); if (this.trust < 0.25 && R() < 0.6) { this.focus(() => this.player, 1.5, 4); for (let t = 0; t < 1; t += this.dt) { this.A.headAddT.y = Math.sin(t * 12) * 0.35; yield; } this.A.headAddT.y = 0; this.say(pick(['Vergiss es.', 'Dir trau ich nicht.', 'Nö.']), 1.8, 2); return; } const w = this.W; if (this.A.groundY > 0.7 && p.y > 0.7) yield* this.walk(p, { top: true }); else if (p.y > 0.7) { const s = p.y > 1.5 ? 'turm' : 'block'; yield* this.climb(s); } else yield* this.walk(p, { run }); yield* this.wait(1.2); }
 }
+Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Posen));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Course));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Combat));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fence));
