@@ -25,6 +25,8 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/kopf.js` | Kampfverstand: Lage einschätzen, Taktik wählen, Schwachstellen und Bewusstlosigkeit ausnutzen, lernen was klappt, Rückzug, Duell-Ablauf; `grund` erscheint in der Anzeige |
 | `src/ziele.js` | Empfindliche Stellen: Wert, freier Weg, Streuung, Wirkung je Stelle (Kinn, Schläfe, Leber, Solarplexus, Kehle …) |
 | `src/gang.js` | Gangkurven aus echten Aufnahmen, Fourierreihen je Tempo |
+| `src/bewegung.js` | Motion Matching: sucht im Alltag bis zu zehnmal je Sekunde den passenden Augenblick in echten Aufnahmen, blendet träge über, hält Füße fest |
+| `daten/bewegung.bin` | Gut 21 Minuten Aufnahmen (107 Clips, 30 Bilder/s), gepackt auf 1,4 MB |
 | `src/hiebdaten.js` | Echte Fausthiebe: Bahn der Faust, Ellbogen, Hüfte, Brust |
 | `src/combat.js` | Reaktionen auf Verletzungen, Kampf ohne Waffe, Kriechen; gilt für Kalle und den Gegner |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
@@ -46,6 +48,12 @@ Neue Handlung: Generator-Methode in `brain.js` schreiben, in `do()` eintragen, o
 
 three.js r180 liegt unter `vendor/` (MIT, siehe `vendor/THREE-LICENSE.txt`).
 
+## Wer bewegt ihn wann?
+
+- **Aufnahmen** (`bewegung.js`): stehen, losgehen, gehen, Kurven, umdrehen, rückwärts, seitwärts, rennen, bremsen; eigene Aufnahmen für traurig/müde, benommen und Bauchschmerz.
+- **Gerechnet** (`animator.standFrei`): Kampf, Humpeln, gezielte Tritte, Klettern, Stöße. Beim Wechsel klingt der Unterschied der Haltung weich ab (`Naht`).
+- **Physik**: führt alles aus und übernimmt allein, sobald er fällt oder gezogen wird.
+
 Bewegungsdaten: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 BVH-Umwandlung von Bruce Hahne (cgspeed), bezogen über github.com/una-dinosauria/cmu-mocap; beide geben die Daten ohne Einschränkung frei.
-Die Skripte, die daraus `gang.js` und `hiebdaten.js` machen, liegen in `tools/kalle-mocap/` (Pfade oben in den Dateien anpassen).
+Die Skripte, die daraus `gang.js`, `hiebdaten.js` und `daten/bewegung.bin` (`mm.py`) machen, liegen in `tools/kalle-mocap/` (Pfade oben in den Dateien anpassen).
