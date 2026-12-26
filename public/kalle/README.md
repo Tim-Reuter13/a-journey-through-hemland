@@ -48,4 +48,4 @@ three.js r180 liegt unter `vendor/` (MIT, siehe `vendor/THREE-LICENSE.txt`).
 
 Bewegungsdaten: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 BVH-Umwandlung von Bruce Hahne (cgspeed), bezogen über github.com/una-dinosauria/cmu-mocap; beide geben die Daten ohne Einschränkung frei.
-Die Skripte, die daraus `gang.js` und `hiebdaten.js` machen, liegen in der Werkstatt des Autors; Aufnahmen und Verfahren stehen in den Dateiköpfen.
+Die Skripte, die daraus `gang.js` und `hiebdaten.js` machen, liegen in `tools/kalle-mocap/` (Pfade oben in den Dateien anpassen).
