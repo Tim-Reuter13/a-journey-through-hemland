@@ -40,3 +40,21 @@ footer>*{pointer-events:auto}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
 #inj{display:block;margin:6px 0 0;font-size:12px;line-height:1.35;color:#ffb39e;max-width:190px}#inj:empty{display:none}
+
+body.baut header,body.baut footer,body.baut #bubble,body.baut #bubble2{display:none}
+#creator{position:fixed;left:0;right:0;bottom:0;height:min(46vh,430px);display:flex;flex-direction:column;background:#10272bf2;border-radius:20px 20px 0 0;padding:10px 0 env(safe-area-inset-bottom);z-index:4;touch-action:pan-y}
+#creator[hidden]{display:none}
+#creator button{min-height:44px;padding:0 14px;border-radius:13px;background:#ffffff1a;font-size:15px;flex:none}
+#creator button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#creator button.hot{box-shadow:inset 0 0 0 2px var(--sun)}#creator button.gut{background:var(--cream);color:var(--ink)}
+.ck{display:flex;gap:8px;padding:0 12px 8px;align-items:center}.ck .cc{flex:1;padding:0}
+.ct{display:flex;border-bottom:1px solid var(--line);padding:0 8px}
+#creator .ct button{flex:1;background:none;color:var(--soft);border-radius:0;padding:0 4px}#creator .ct button[aria-selected=true]{color:var(--cream);box-shadow:inset 0 -3px var(--sun)}
+.ci{overflow-y:auto;align-content:start;grid-auto-rows:max-content;padding:12px 14px 18px;display:grid;gap:13px;overscroll-behavior:contain}
+.cc,.cs{min-height:44px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;min-width:0}.cc::-webkit-scrollbar,.cs::-webkit-scrollbar{display:none}
+.cf{display:grid;gap:7px;min-width:0}.cf>span,.cr>span{font-size:14px;font-weight:500;color:var(--soft)}
+.cr{display:grid;grid-template-columns:128px 1fr;align-items:center;gap:10px;min-height:36px}
+.cr input{width:100%;height:32px;margin:0;accent-color:var(--sun);touch-action:pan-y}
+#creator .cs button{width:44px;padding:0;border-radius:50%;background:var(--f);border:2px solid #ffffff30}#creator .cs button[aria-pressed=true]{background:var(--f);border-color:var(--sun);box-shadow:0 0 0 2px var(--sun)}
+@media (min-width:820px){#creator{left:auto;right:16px;bottom:16px;top:16px;height:auto;width:390px;border-radius:20px}}
+@media (max-height:480px){#creator{left:auto;right:0;top:0;height:auto;width:min(46vw,380px);border-radius:20px 0 0 20px}}

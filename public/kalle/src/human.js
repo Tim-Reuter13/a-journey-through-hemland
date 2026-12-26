@@ -3,7 +3,7 @@
 // Blick nach +Z, oben +Y, linke Körperseite = +X.
 import * as THREE from 'three';
 import { Body, makeCone } from './physics.js';
-import { koerperGeo, waehle, streuer } from './koerper.js';
+import { koerperGeo, waehle, streuer, netz, Mimik, FACE_B, FACE_H, istOhr, bartZone, ATTR } from './koerper.js';
 import { hautUni, hautMaterial, alt } from './haut.js';
 import { baueGesicht, koerperHaar, stoppeln } from './gesicht.js';
 
@@ -89,7 +89,7 @@ const A = 0.7; // Armspreizung in der Bindepose
 const ARM_D = [V(Math.sin(A), -Math.cos(A), 0), V(-Math.sin(A), -Math.cos(A), 0)];
 
 // Haarlinie: Höhe, ab der Haare wachsen, abhängig vom Winkel (0 = Stirn, π = Nacken)
-const HL = [[0, 1.7265], [0.3, 1.729], [0.62, 1.7335], [0.85, 1.722], [1.02, 1.7], [1.14, 1.668], [1.3, 1.648], [1.5, 1.652], [1.62, 1.689], [1.95, 1.689], [2.12, 1.64], [2.4, 1.607], [Math.PI, 1.6]];
+const HL = [[0, 1.7265], [0.3, 1.729], [0.62, 1.7335], [0.85, 1.722], [1.02, 1.7], [1.14, 1.668], [1.3, 1.648], [1.5, 1.652], [1.62, 1.670], [1.95, 1.668], [2.12, 1.63], [2.4, 1.607], [Math.PI, 1.6]];
 export function hairline(x, z) { const a = Math.atan2(Math.abs(x) / 0.075, (z + 0.004) / 0.095); let i = 0; while (i < HL.length - 2 && a > HL[i + 1][0]) i++; const t = Math.min(1, Math.max(0, (a - HL[i][0]) / (HL[i + 1][0] - HL[i][0]))); return HL[i][1] + (HL[i + 1][1] - HL[i][1]) * t; }
 
 export function buildHuman(look = {}) {
@@ -125,8 +125,8 @@ export function buildHuman(look = {}) {
   const HALF = {}; for (const S of ['L', 'R']) for (const k of ['uarm', 'farm', 'thigh', 'shin']) { const n = k + S, o = mk(n + 'x'); o.position.copy(bones[n].position); o.quaternion.copy(bones[n].quaternion); root.add(o); HALF[n] = { p: bones[n].position.clone(), qi: bones[n].quaternion.clone().conjugate() }; }
   root.updateMatrixWorld(true);
 
-  const fassung = look.fassung || 0, geo = koerperGeo(fassung, n => list.indexOf(bones[n]), hairline), uni = hautUni(C), mat = hautMaterial(uni);
-  const mesh = new THREE.SkinnedMesh(geo, mat), skel = new THREE.Skeleton(list); let hemd = true; waehle(geo, true);
+  const dna = { ...GRUND, ...(look.dna || {}) }; let form = netz(dna), geo = koerperGeo(form, n => list.indexOf(bones[n]), hairline, alt); const uni = hautUni(C), mat = hautMaterial(uni), mimik = new Mimik(form);
+  uni.tK.value = mimik.tex; uni.uKG.value.set(FACE_B, FACE_H); const mesh = new THREE.SkinnedMesh(geo, mat), skel = new THREE.Skeleton(list); let hemd = true; waehle(geo, true);
   mesh.add(root); mesh.bind(skel); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.boundingSphere = new THREE.Sphere(V(0, 0, 0), 1e4);
 
   // Bindematrizen der Physikknochen (für Wundpositionen)
@@ -134,13 +134,21 @@ export function buildHuman(look = {}) {
   for (const n of [...NAMES, ...Object.keys(HALF).map(k => k + 'x')]) { bones[n].userData.bq = bones[n].quaternion.clone(); bones[n].userData.bp = bones[n].position.clone(); }
 
   // Stichproben auf Kopfhaut und Bartzone für das Haarsystem
-  const sm = THREE.MathUtils.smoothstep, ohr = (x, y, z) => Math.abs(x) > 0.0725 && y > 1.62 && y < 1.71 && z > -0.045 && z < 0.02;
-  const scalp = streuer(fassung, (x, y, z) => ohr(x, y, z) ? 0 : sm(y - hairline(x, z), -0.001, 0.006), 1.58, 1.9);
-  const bartZone = (x, y, z) => { const a = Math.abs(x); if (ohr(x, y, z) || z < 0.0 || y < 1.525) return 0; y = alt(y); if (a < 0.029 && Math.abs(y - 1.5865) < 0.0105) return 0; if (y > 1.598 && y < 1.6225 && a < 0.031 && z > 0.07) return 1; const o = 1.606 + 0.85 * Math.max(0, a - 0.036); return y < o ? sm(o - y, 0, 0.006) * sm(y, 1.525, 1.545) : 0; }, beard = streuer(fassung, bartZone, 1.52, 1.68);
-  const face = baueGesicht({ head: bones.head, jaw, headC: BONES.head.c, fassung, uni, C });
-  const flaum = look.low ? null : koerperHaar({ fassung, geo, skel, uni, farbe: C.flaum || 0x3a2618, menge: look.low ? 900 : 2600 }); if (flaum) mesh.add(flaum);
-  const stop = look.low ? null : stoppeln({ fassung, geo, skel, uni, farbe: 0x2a1c12, maske: bartZone, menge: 4200 }); if (stop) mesh.add(stop);
-  const setHairColor = c0 => { uni.uHairC.value.set(c0); face.hair.color.set(c0); if (stop) stop.material.color.set(c0).multiplyScalar(0.8); if (flaum) flaum.material.color.set(c0).lerp(new THREE.Color(0x8a6a4a), 0.25); };
-  const setHemd = on => { hemd = on; uni.uHemd.value = on ? 1 : 0; waehle(geo, on); };
-  return { schulter, staerke: fassung ? 1.15 : 1, scalp, beard, setHairColor, mesh, bones, list, fingers: FING, uni, face, bindPos, flaum, setHemd, get hemd() { return hemd; }, neuIndex: () => waehle(geo, hemd), tris: geo.index.count / 3 };
+  const sm = THREE.MathUtils.smoothstep, bz = (x, y, z) => bartZone(x, y, z, alt), H = { schulter, staerke: 1, mesh, bones, list, fingers: FING, uni, bindPos, dna, mimik }; let flaum = null, stop = null, haarC = new THREE.Color(0x24180f);
+  const face = baueGesicht({ head: bones.head, headC: BONES.head.c, form, uni, C: { ...C, dna }, mimik }), weg = m => { if (m) { mesh.remove(m); m.geometry.dispose(); m.material.dispose(); } };
+  const bewuchs = () => { const g = dna.g, mann = 1 - g; H.scalp = streuer(form, (x, y, z) => istOhr(x, y, z) ? 0 : sm(y - hairline(x, z) + 0.0022 * Math.sin(x * 420 + z * 150) + 0.0014 * Math.sin(x * 1100 - z * 700), -0.0015, 0.013), 1.58, 1.9); H.beard = streuer(form, bz, 1.52, 1.68); weg(flaum); weg(stop); flaum = stop = null;
+    if (!look.low || look.fein) { flaum = koerperHaar({ form, geo: mesh.geometry, skel, uni, farbe: 0x3a2618, menge: Math.round(2600 * (0.12 + 0.88 * mann)), dichte0: mann > 0.5 ? dna.haarig ?? 0.35 : 0 }); mesh.add(flaum); if (dna.bart > 0.05 && mann > 0.5) { stop = stoppeln({ form, geo: mesh.geometry, skel, uni, farbe: 0x2a1c12, maske: bz, menge: Math.round(4200 * Math.min(1, dna.bart * 1.4)) }); mesh.add(stop); } }
+    H.flaum = flaum; uni.uStub.value = mann > 0.5 ? dna.bart * 0.9 : 0; H.setHairColor(haarC); };
+  H.setHairColor = c0 => { haarC = new THREE.Color(c0); uni.uHairC.value.copy(haarC); face.hair.color.copy(haarC).lerp(new THREE.Color(0x140c08), 0.15); if (stop) stop.material.color.copy(haarC).multiplyScalar(0.8); if (flaum) flaum.material.color.copy(haarC).lerp(new THREE.Color(0x8a6a4a), 0.25); };
+  const farben = () => { { const nm = dna.haut; hautBild(nm, (t, vor) => { if (dna.haut === nm && !(vor && uni.tHaut.value)) uni.tHaut.value = t; }); } uni.uHaut.value.setRGB(...HAUT[dna.haut]).multiplyScalar(0.85); const t = dna.ton ?? 0; uni.uTon.value.setRGB(1 + t * 0.42, 1 + t * 0.55, 1 + t * 0.66); uni.uFrau.value = dna.g > 0.5 ? 1 : 0; face.augeU.uIris.value.set(dna.iris); H.kleider?.farben(dna); H.staerke = (0.45 + 0.75 * dna.mus) * (1 - 0.35 * dna.g) * (1 - 0.45 * Math.max(0, dna.gew - 0.5) * 2); };
+  // Neue DNA anwenden. schnell: nur die Form (Regler wird gerade gezogen), sonst auch Haare, Mimik und Kleidung
+  H.setDna = (d, schnell) => { Object.assign(dna, d); farben(); form = netz(dna); H.form = form; const g = mesh.geometry; for (const [k, a] of [['position', form.P], ['normal', form.N]]) { g.attributes[k].array.set(a); g.attributes[k].needsUpdate = true; } if (g.userData.nachKnochen) g.userData.nachKnochen = null; mimik.setForm(form); if (!schnell) { face.haare(form); bewuchs(); } H.nachForm?.(schnell); };
+  H.form = form; H.face = face; farben(); bewuchs(); H.setHemd = on => { hemd = on; uni.uHemd.value = on ? 1 : 0; H.kleider?.zeige('shirt', on); }; H.neuIndex = () => waehle(mesh.geometry, true); Object.defineProperty(H, 'hemd', { get: () => hemd }); H.tris = geo.index.count / 3; return H;
+}
+export const GRUND = { g: 0, alt: 31, mus: 0.74, gew: 0.45, asia: 0, afrika: 0, id: [], haut: 'm3', ton: 0, iris: 0x4e6a70, bart: 0.55, haarig: 0.35 };
+// Fotohäute (MakeHuman, CC0) mit mittlerem Hautton
+export const HAUT = { m1: [0.70, 0.46, 0.33], m2: [0.80, 0.47, 0.31], m3: [0.73, 0.48, 0.33], m4: [0.84, 0.53, 0.33], m5: [0.63, 0.30, 0.15], m6: [0.70, 0.46, 0.33], m7: [0.11, 0.04, 0.02], m8: [0.15, 0.05, 0.02], m9: [0.17, 0.05, 0.016], f1: [0.72, 0.46, 0.31], f2: [0.71, 0.44, 0.31], f3: [0.69, 0.45, 0.31], f4: [0.73, 0.49, 0.36], f5: [0.68, 0.38, 0.22], f6: [0.72, 0.46, 0.31], f7: [0.15, 0.045, 0.02], f8: [0.15, 0.026, 0.007] };
+const BILD = new Map(); export function hautBild(n, dann) { // liefert sofort ein geladenes Bild und tauscht es, sobald das richtige da ist
+  let e = BILD.get(n); if (!e) { const t = new THREE.Texture(); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; e = { t, ok: false }; e.p = new THREE.ImageLoader().loadAsync(`daten/haut/${n}.webp`).then(b => { t.image = b; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.needsUpdate = true; e.ok = true; }).catch(() => {}); BILD.set(n, e); }
+  if (e.ok) { dann?.(e.t); return e; } e.p.then(() => { if (e.ok) dann?.(e.t); }); const da = [...BILD.values()].find(x => x.ok); if (da) dann?.(da.t, true); return e;
 }

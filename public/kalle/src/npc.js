@@ -10,6 +10,8 @@ import { Muskeln } from './muskeln.js';
 import { PIX } from './gesicht.js';
 import { Senses } from './senses.js';
 import { Hair } from './hair.js';
+import { Kleidung } from './kleidung.js';
+import { Rinnsale } from './rinnsal.js';
 import { Damage } from './damage.js';
 import { gripPose } from './sword.js';
 import { Color } from 'three';
@@ -48,7 +50,7 @@ export class NPC {
     this.wounds = []; this.pain = {}; this.injury = {}; for (const n of NAMES) { this.pain[n] = 0; this.injury[n] = 0; }
     this.blood = 1; this.stun = 0; this.out = false; this.balance = 1; this.shock = 0; this.blinkT = 2; this.blink = 0; this.footBlood = [0, 0]; this.offT = 0; this.alive = 0;
     this.anim.onStep = (f, v) => { this.sound.step(v); const nb = this.fx.nearBlood(f.pos); if (nb) this.footBlood[f.s > 0 ? 0 : 1] = 1; this.brain?.tritt0(f, v, nb); for (const q of this.fx.bl.people) if (q !== this && q.active) q.brain?.hoert(f.pos, 0.35 + this.anim.vel.length() * 0.35, this); const i = f.s > 0 ? 0 : 1; if (this.footBlood[i] > 0.15) { this.fx.print(f.pos, f.yaw, this.footBlood[i]); this.footBlood[i] *= 0.72; } };
-    this.anim.noHand = { L: false, R: false }; this.dmg = new Damage(this); this.fx.bl.people.push(this); this.brain = new Brain(this); this.senses = new Senses(this); this.hair = new Hair(this.human, this.scene, this.phys, this.low); this.wet = 0; this.sweat = 0; this.clothP = V(); this.clothV = V(); this.lidT = 9; this.lidQ = 0; this.sunVis = 1;
+    this.anim.noHand = { L: false, R: false }; this.dmg = new Damage(this); this.fx.bl.people.push(this); this.brain = new Brain(this); this.senses = new Senses(this); this.hair = new Hair(this.human, this.scene, this.phys, this.low); this.kleid = new Kleidung(this, this.scene, this.low); this.kleid.farben(this.human.dna); this.rinn = new Rinnsale(this); this.wet = 0; this.sweat = 0; this.clothP = V(); this.clothV = V(); this.lidT = 9; this.lidQ = 0; this.sunVis = 1;
     this.place(V(0, 0, 0.5), 0.2);
   }
   place(pos, yaw) {
@@ -56,7 +58,7 @@ export class NPC {
     this.anim.eff.L = this.anim.eff.R = 0; for (const n of NAMES) { const b = this.B[n]; b.p.copy(BONES[n].c).applyQuaternion(q).add(this.anim.pos); b.q.copy(q); } this.anim.update(1 / 60);
     for (const n of NAMES) { const b = this.B[n], x = this.anim.t[n]; b.p.copy(x.p); b.q.copy(x.q); if (this.rag.joints[n]) { const j = this.rag.joints[n]; j.r0.copy(j.r1); } b.tv.set(0, 0, 0); b.tw.set(0, 0, 0); b.v.set(0, 0, 0); b.w.set(0, 0, 0); for (const k of ['pp', 'lp', 'tp0', 'tp1']) b[k].copy(b.p); for (const k of ['pq', 'lq', 'tq0', 'tq1']) b[k].copy(b.q); }
   }
-  setActive(on) { this.active = on; for (const n of NAMES) this.B[n].enabled = on; for (const k in this.dmg.X) this.dmg.X[k].enabled = on && this.dmg.X[k].used; for (const k in this.rag.joints) this.rag.joints[k].off = !on; this.human.mesh.visible = on; this.hair.show?.(on); if (!on) this.dropAll(); }
+  setActive(on) { this.active = on; for (const n of NAMES) this.B[n].enabled = on; for (const k in this.dmg.X) this.dmg.X[k].enabled = on && this.dmg.X[k].used; for (const k in this.rag.joints) this.rag.joints[k].off = !on; this.human.mesh.visible = on; if (this.kleid) this.kleid.g.visible = on; this.hair.show?.(on); if (!on) this.dropAll(); }
   get headPos() { return this.B.head.p; }
   get totalPain() { let s = 0; for (const n of NAMES) s += this.pain[n]; return s * (1 - 0.42 * (this.brain?.adr || 0)); }
   get conscious() { return !this.out; }
@@ -260,10 +262,8 @@ export class NPC {
     const H = this.human, B = this.B, A = this.anim, U = H.uni, br = A.brv ?? 0, bd = A.breathDepth + (A.sigh || 0) * 2.2, calm = clamp(1.4 - bd * 0.35, 0.2, 1); for (const n of NAMES) { const b = B[n], o = H.bones[n]; o.position.lerpVectors(b.lp, b.p, a); o.quaternion.slerpQuaternions(b.lq, b.q, a);
       const x = H.bones[n + 'x']; if (x) { const X = this.dmg.X[n + 'x'], k = this.dmg.kink[n]; if (X?.used) { x.quaternion.slerpQuaternions(X.lq, X.q, a); x.position.lerpVectors(X.lp, X.p, a).add(V(0, -X.off, 0).applyQuaternion(x.quaternion)); } else { x.position.copy(o.position); x.quaternion.copy(o.quaternion); if (k?.q) x.quaternion.multiply(k.q); } } }
     for (const S of ['L', 'R']) { const o = H.bones['sch' + S], c = H.bones.chest, z = H.schulter[S], lose = this.dmg.lost.has('uarm' + S); o.quaternion.copy(c.quaternion); if (!lose) o.quaternion.slerp(QS.copy(H.bones['uarm' + S].quaternion).multiply(z.qb), 0.5); o.position.copy(z.j).applyQuaternion(c.quaternion).add(c.position).sub(PS.copy(z.j).applyQuaternion(o.quaternion)); }
-    const r01 = br * 0.5 + 0.5; U.uBr.value = r01 * 0.0052 * bd; U.uBe.value = r01 * 0.0075 * (0.5 + calm) * Math.min(1.6, bd); U.uNos.value = (A.brIn ? r01 : 0) * 0.0007 * bd; U.uT.value += dt; U.uWet.value = this.wet; U.uSweat.value = this.sweat; U.uStub.value = this.hair.beard ? 1 : 0.55; { const q = this.brain; U.uAuge.value.set(q.schwell.L, q.schwell.R, q.lippe); U.uDreck.value.set(q.schmutz.v, q.schmutz.h); U.uSonne.value = this.sunVis * (1 - (this.world.rain || 0)); H.face.schwell[0] = q.schwell.L; H.face.schwell[1] = q.schwell.R; H.face.lippen.forEach((m, i) => m.color.copy(H.face.lippenF[i]).lerp(BLAU, q.lippe * 0.75)); }
-    { // Stoff: Saum und Ärmel ziehen der Bewegung nach, Wind bläht das Shirt
-      const w = this.world.wind, v = B.chest.v, tx = -v.x * 0.0052 + w.x * 0.0035, tz = -v.z * 0.0052 + w.z * 0.0035, ty = -v.y * 0.004, k = 190, c = 13 + this.wet * 25, h = Math.min(dt, 0.03); this.clothV.x += ((tx - this.clothP.x) * k - this.clothV.x * c) * h; this.clothV.y += ((ty - this.clothP.y) * k - this.clothV.y * c) * h; this.clothV.z += ((tz - this.clothP.z) * k - this.clothV.z * c) * h; this.clothP.addScaledVector(this.clothV, h); const l = this.clothP.length(); if (l > 0.02) this.clothP.multiplyScalar(0.02 / l); U.uCloth.value.copy(this.clothP).multiplyScalar(1 - this.wet * 0.6); U.uFlut.value = Math.min(0.006, Math.hypot(w.x, w.z) * 0.0011 + Math.max(0, v.length() - 1.5) * 0.0011) * (1 - this.wet * 0.7); }
-    H.mesh.updateMatrixWorld(true);
+    const r01 = br * 0.5 + 0.5; U.uBr.value = r01 * 0.0052 * bd; U.uBe.value = r01 * 0.0075 * (0.5 + calm) * Math.min(1.6, bd); U.uNos.value = (A.brIn ? r01 : 0) * 0.0007 * bd; U.uT.value += dt; U.uWet.value = this.wet; U.uSweat.value = this.sweat; U.uStub.value = H.dna.g > 0.5 ? 0 : this.hair.beard ? 1 : H.dna.bart; { const q = this.brain; U.uAuge.value.set(q.schwell.L, q.schwell.R, q.lippe); U.uDreck.value.set(q.schmutz.v, q.schmutz.h); U.uSonne.value = this.sunVis * (1 - (this.world.rain || 0)); H.face.schwell[0] = q.schwell.L; H.face.schwell[1] = q.schwell.R; H.face.lippen.forEach((m, i) => m.color.copy(H.face.lippenF[i]).lerp(BLAU, q.lippe * 0.75)); }
+    H.mesh.updateMatrixWorld(true); this.kleid.update(dt, cam); { const w = cam ? cam.position.distanceTo(B.head.p) : 3; H.face.selten = w > 6 ? 5 : w > 2.2 || this.low ? 2 : 1; } if (dt > 1e-4) this.rinn.update(dt);
     for (const S of ['L', 'R']) { const b = this.held[S]; if (!b) continue; const o = H.bones['hand' + S], loc = this.itemLoc(S, b); b.mesh.position.copy(loc.p).applyQuaternion(o.quaternion).add(o.position); b.mesh.quaternion.copy(o.quaternion).multiply(loc.q); }
     // Lidschlag: schnell zu (70 ms), langsamer auf (150 ms); Doppelblinzeln, unvollständige Lidschläge, müde langsamer
     const br2 = this.brain, E = br2.emo, tired = br2.need.muede; this.blinkT -= dt; const L = A.look; if (L.shift) { L.shift = 0; if (Math.random() < 0.45) br2.blink(1); }
