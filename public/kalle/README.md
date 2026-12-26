@@ -22,6 +22,7 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/ringen.js` | Bodenkampf: zwei Körper in einem gemeinsamen Rahmen, Griffe sind kraftbegrenzte Gelenke; Würgen, Schläge, Drehen, Robben zur Waffe, Abwerfen |
 | `src/reflexe.js` | Unwillkürliches: Zucken, Trefferreflexe, Festkrallen, Adrenalin, Benommenheit, müde Arme, Husten, Spucken, Ausrutschen, Hören, Schmutz, Versöhnen |
 | `src/echt.js` | Kampfgefühl: Klingenbindung, Knaufschlag, steckende Klinge, Entwaffnen, Fehlhieb, Antäuschen, Handwechsel, Atempause, Zögern, Schreckstarre, Anprall an Wände |
+| `src/kopf.js` | Kampfverstand: Lage einschätzen, Taktik wählen, Schwachstellen und Bewusstlosigkeit ausnutzen, lernen was klappt, Rückzug, Duell-Ablauf; `grund` erscheint in der Anzeige |
 | `src/combat.js` | Reaktionen auf Verletzungen, Kampf ohne Waffe, Kriechen; gilt für Kalle und den Gegner |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
 | `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
@@ -33,6 +34,10 @@ Lokal: `python3 -m http.server` und `http://localhost:8000/` öffnen. `?test=1` 
 
 Gewicht: 78 kg, Segmentmassen nach de Leva. Locker hängende Arme sind freie Pendel, Muskeln spannen nur an, wenn sie etwas halten (`eff` in
 `animator.js`). `drop(v)` lässt das Becken einfedern, `com` hält den Schwerpunkt über den Füßen, Drehen und Greifen haben Anlauf und Nachlauf.
+
+Greifen: `GRIFF` in `animator.js` legt je Gegenstand Fingerspreizung und Daumenweg fest, `griffAbstand` die wirkliche Form; jedes Glied schließt bis zum Kontakt. Die Lage in der Hand steht in `itemPose` (`npc.js`).
+
+Tempo: `wmax` je Körperteil (`animator.js`) und eine Bremse um die Längsachse (`physics.js`) verhindern ruckartiges Drehen.
 
 Neue Handlung: Generator-Methode in `brain.js` schreiben, in `do()` eintragen, optional in `decide()` gewichten und in `main.js` einen Knopf geben.
 

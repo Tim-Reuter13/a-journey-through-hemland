@@ -45,10 +45,12 @@ export function buildParcours(W, scene, phys) {
 
 // ───────────── Techniken (werden dem Gehirn hinzugefügt) ─────────────
 export const Course = {
-  initCourse() { this.course = null; this.skill = {}; let b = null; try { b = JSON.parse(localStorage.getItem('kalle-parcours') || 'null'); } catch { /* kein Speicher */ } this.best = b?.best || null; for (const o of OBST) this.skill[o.k] = b?.skill?.[o.k] ?? 0.35; },
+  initCourse() { this.course = null; this.skill = {}; let b = null; try { b = JSON.parse(localStorage.getItem('kalle-parcours') || 'null'); } catch { /* kein Speicher */ } this.best = b?.best || null; for (const o of OBST) this.skill[o.k] = b?.skill?.[o.k] ?? 0.6; },
   saveCourse() { try { localStorage.setItem('kalle-parcours', JSON.stringify({ best: this.best, skill: this.skill })); } catch { /* egal */ } },
   // Fehlerwahrscheinlichkeit sinkt mit Übung, steigt mit Müdigkeit, Schmerz und Nässe
-  slip(k, base = 0.3) { const n = this.npc, s = this.skill[k] ?? 0.4; return R() < base * (1 - s) * (1 + this.need.muede + this.puste * 0.6 + n.wet * 0.8 + n.totalPain) + n.totalPain * 0.1; },
+slip(k, base = 0.3) { // Meist fängt er sich. Hat er es einmal verpatzt, geht er vorsichtiger ran.
+    const n = this.npc, s = this.skill[k] ?? 0.6, c = this.course, weh = Math.max(n.anim.limp.L, n.anim.limp.R), x = base * (1 - s) * (1 + this.need.muede * 0.6 + this.puste * 0.4 + n.wet * 0.8) + weh * 0.25; if ((c && c.tries > 0) || this.verpatzt === k || R() >= x) return false; if (R() < 0.8 - weh * 0.4) { n.later(rr(0.5, 1.1), () => { if (!this.cur || n.state !== 'up') return; n.anim.torsoV.x += rr(-3, 3); n.anim.torsoV.z += rr(-3.5, 3.5); this.voice('oh', 0.5, 0.4); if (R() < 0.6) this.say(pick(['Hui, knapp.', 'Hoppla… geht noch.', 'Fast!']), 1.1, 2); }); return false; } this.verpatzt = k; return true;
+  },
   learn(k, ok) { this.skill[k] = clamp((this.skill[k] ?? 0.35) + (ok ? 0.09 : 0.04), 0, 0.97); },
   startCourse(from = 0) { this.course = { i: from, t0: this.npc.phys.time, tries: 0, full: from === 0 }; this.run('parcours', this.runCourse(), 2, 'macht den Parcours'); },
   *runCourse() {
@@ -58,9 +60,9 @@ export const Course = {
     }
     const t = n.phys.time - c.t0, full = c.full; this.course = null; if (full) { const rec = !this.best || t < this.best; if (rec) this.best = t; this.saveCourse(); this.say((rec ? 'Neue Bestzeit: ' : 'Geschafft! ') + t.toFixed(1).replace('.', ',') + ' s', 3.5, 4); this.onCourse?.(t, this.best, rec); this.need.langweile = 0; yield* this.cheer(); yield* this.pant(); } else this.saveCourse();
   },
-  *single(k) { this.course = null; yield* this.goStart(k); yield* this[k](); this.learn(k, true); this.saveCourse(); yield* this.wait(0.3); if (R() < 0.4) this.say(pick(['Läuft!', 'Easy.', 'Geschmeidig.']), 1.4); },
+  *single(k) { this.course = null; this.verpatzt = null; yield* this.goStart(k); yield* this[k](); this.learn(k, true); this.saveCourse(); yield* this.wait(0.3); if (R() < 0.4) this.say(pick(['Läuft!', 'Easy.', 'Geschmeidig.']), 1.4); },
   // nach einem Sturz: nochmal versuchen oder das Hindernis auslassen
-  courseFell() { const c = this.course; if (!c) return false; const k = c.now; this.learn(k, false); c.tries++; const n = this.npc; if (n.totalPain > 1.1 || n.wounds.some(w => w.bleed > 0.25) || c.tries > 3) { this.course = null; this.saveCourse(); this.say(pick(['Mir reicht’s.', 'Pause. Lange Pause.', 'Der Parcours hat gewonnen.']), 2.4, 3); this.feel('trauer', 0.25); return false; } if (c.tries === 3) { c.i++; c.tries = 0; this.say('Das lass ich aus.', 1.8, 3); } else { this.feel('wut', 0.25); this.say(pick(['Nochmal!', 'Das kann ich besser.', 'Na warte…', 'Konzentration!']), 1.6, 3); } this.run('parcours', this.runCourse(), 2, 'macht den Parcours'); return true; },
+  courseFell() { const c = this.course; if (!c) return false; const k = c.now; this.learn(k, false); c.tries++; const n = this.npc; if (n.totalPain > 1.9 || n.wounds.some(w => w.bleed > 0.45) || c.tries > 5) { this.course = null; this.saveCourse(); this.say(pick(['Mir reicht’s.', 'Pause. Lange Pause.', 'Der Parcours hat gewonnen.']), 2.4, 3); this.feel('trauer', 0.25); return false; } if (c.tries === 4) { c.i++; c.tries = 0; this.say('Das lass ich aus.', 1.8, 3); } else { this.feel('wut', 0.25); this.say(pick(['Nochmal!', 'Das kann ich besser.', 'Na warte…', 'Konzentration!']), 1.6, 3); } this.run('parcours', this.runCourse(), 2, 'macht den Parcours'); return true; },
   *goStart(k) { const s = this.W.par.starts[k], A = this.A; if (A.pos.distanceTo(s) > 0.2) { this.log = 'geht zum Start'; yield* this.walk(s, { run: A.pos.distanceTo(s) > 3 && this.puste < 0.7, tol: 0.1 }); } },
 
   // Gezielte Schritte: jeder Fuß bekommt seinen Platz

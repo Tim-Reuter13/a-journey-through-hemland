@@ -136,7 +136,8 @@ export class Animator {
       relOf('thigh' + S); relOf('shin' + S); relOf('foot' + S);
     }
     // Feste Dinge in Armreichweite sammeln: eigener Körper, Wände, Gegenstände
-    { const c = t.chest.p, get = n => real ? B[n] : t[n]; this.body = this.body || {}; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarmL', 'uarmR', 'farmL', 'farmR', 'shinL', 'shinR']) this.body[n] = bodyShape(n, get); this.around = []; for (const s of this.world.statics) { if (s.c.distanceTo(c) > s.R + 1.15) continue; this.around.push(statShape(s)); } for (const b of this.world.bodies) if (b.group !== 'npc' && b.enabled && !b.held && !b.noTouch && b.kind !== 'schwert' && b.p.distanceTo(c) < 1.2 + b.radius) this.around.push(propShape(b)); }
+    { const c = t.chest.p, get = n => real ? B[n] : t[n]; this.body = this.body || {}; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarmL', 'uarmR', 'farmL', 'farmR', 'shinL', 'shinR']) this.body[n] = bodyShape(n, get); this.around = []; for (const s of this.world.statics) { if (s.c.distanceTo(c) > s.R + 1.15) continue; this.around.push(statShape(s)); } for (const b of this.world.bodies) if (b.group !== 'npc' && b.enabled && !b.held && !b.noTouch && b.kind !== 'schwert' && b.p.distanceTo(c) < 1.2 + b.radius) this.around.push(propShape(b));
+      for (const o of this.npc?.fx.bl.people || []) { if (o === this.npc || !o.active || o.B.chest.p.distanceTo(c) > 2) continue; const g2 = n => o.B[n]; for (const n of NAMES) { const x = o.B[n]; if (x.lost || x.p.distanceTo(c) > 1.25) continue; const q = bodyShape(n, g2); q.wer = o; this.around.push(q); } } }
     // Arme: erst der, auf den eventuell die andere Hand greift
     const first = this.hands.L.tgt && /arm|hand/.test(this.hands.L.tgt.frame || '') ? 'R' : 'L';
     this.armDone = null; for (const S of [first, first === 'L' ? 'R' : 'L']) { this.arm(S, dt, O, br, chain, relOf); this.calmArm(S, dt, relOf); this.armDone = S; }
@@ -167,7 +168,7 @@ export class Animator {
     this.vel.y = 0; const sp = this.vel.length(), wants = want.length();
     if (sp < 0.03 && wants < 0.01) this.vel.set(0, 0, 0);
     this.pos.addScaledVector(this.vel, dt);
-    const dy = angDiff(this.wantYaw, this.yaw), tr = this.turnRate * (1 - 0.55 * (this.load || 0)) * (sp > 0.3 ? 1 : 0.55), tw = clamp(dy * 6, -tr, tr), ya = (this.shoved > 0 ? 40 : 21) * (1 - 0.5 * (this.load || 0)) * dt, turn = this.yawV = Math.abs(dy) < 0.002 ? 0 : this.yawV + clamp(tw - this.yawV, -ya, ya); this.yaw += Math.sign(turn) === Math.sign(dy) ? clamp(turn * dt, -Math.abs(dy), Math.abs(dy)) : turn * dt; this.yawRate = turn;
+    const dy = angDiff(this.wantYaw, this.yaw), tr = Math.min(this.turnRate, this.duel || this.run > 0.4 ? 4.2 : 2.9) * (1 - 0.55 * (this.load || 0)) * (sp > 0.3 ? 1 : 0.55), tw = clamp(dy * 6, -tr, tr), ya = (this.shoved > 0 ? 40 : this.duel ? 18 : 10) * (1 - 0.5 * (this.load || 0)) * dt, turn = this.yawV = Math.abs(dy) < 0.002 ? 0 : this.yawV + clamp(tw - this.yawV, -ya, ya); this.yaw += Math.sign(turn) === Math.sign(dy) ? clamp(turn * dt, -Math.abs(dy), Math.abs(dy)) : turn * dt; this.yawRate = turn;
     const Ry = qy(this.yaw), fwd = V(0, 0, 1).applyQuaternion(Ry), loc = V().copy(this.vel).applyQuaternion(Ry.clone().conjugate());
     const run = ss((sp - 1.9) / 1.3), stag = clamp(this.stagger / 1.2, 0, 1), amp = clamp(sp / 1.25, 0, 1.25), fw = sp > 0.05 ? loc.z / sp : 1;
     this.run = run;
@@ -182,7 +183,7 @@ export class Animator {
       this.moving = false; for (const f of this.feet) { if (!f.planted && !this.fly) { f.sw += dt / f.dur; if (f.sw >= 1) { f.pos.copy(f.to); f.yaw = f.toYaw; f.planted = true; f.lift = 0; this.drop(0.12 + Math.max(0, f.from.y - f.to.y) * 1.2); if (this.onStep) this.onStep(f, 1); } } else f.u = 0.4; }
     } else if (D) { // Kampfstand: breit, ein Fuß vorn, der hintere quer; nachgesetzt wird flach und nie über Kreuz
       const L = D.lead, home = (f, k) => V(f.s * (f.s === L ? 0.1 : 0.135), 0, f.s === L ? 0.235 : -0.235).applyAxisAngle(Y, this.yaw + this.yawRate * k * 0.5).add(this.pos).addScaledVector(this.vel, k), yw = f => this.yaw + (f.s === L ? f.s * 0.05 : f.s * 0.78), busy = this.feet.find(f => !f.planted);
-      if (!busy && !this.tritt) { const E = this.feet.map(f => { const h = home(f, 0.17), dx = h.x - f.pos.x, dz = h.z - f.pos.z, l = Math.hypot(dx, dz), ahead = sp > 0.1 ? ((f.pos.x - this.pos.x) * this.vel.x + (f.pos.z - this.pos.z) * this.vel.z) / sp : 0; return l + Math.abs(angDiff(yw(f), f.yaw)) * 0.16 + (l > 0.05 && ahead > 0 && this.lastStep !== f ? 0.075 : 0); }), i = E[0] > E[1] ? 0 : 1; if (E[i] > 0.09) { const f = this.feet[i]; this.startSwing(f, clamp(0.27 - sp * 0.05, 0.17, 0.27)); f.timed = true; this.lastStep = f; } }
+      if (!busy && !this.tritt) { const E = this.feet.map(f => { const h = home(f, 0.17), dx = h.x - f.pos.x, dz = h.z - f.pos.z, l = Math.hypot(dx, dz), ahead = sp > 0.1 ? ((f.pos.x - this.pos.x) * this.vel.x + (f.pos.z - this.pos.z) * this.vel.z) / sp : 0; return l + Math.abs(angDiff(yw(f), f.yaw)) * 0.16 + (l > 0.05 && ahead > 0 && this.lastStep !== f ? 0.075 : 0); }), i = E[0] > E[1] ? 0 : 1, now = this.phys?.time ?? this.world.phys?.time ?? 0, Q = D.schritt; if (Q && now > Q.t + 0.05) D.schritt = null; if (Q && Q.t - now < 0.27 && Q.t - now > 0.1) { /* der Ausfallschritt setzt genau im Treffmoment auf */ const f = this.feet.find(q => q.s === Q.L); this.startSwing(f, Q.t - now); f.timed = true; this.lastStep = f; D.schritt = null; } else if (Q && Q.t - now < 0.4 && E[i] < 0.2) { /* gleich kommt der Schritt */ } else if (E[i] > 0.09) { const f = this.feet[i]; this.startSwing(f, clamp(0.32 - sp * 0.05, 0.23, 0.32)); f.timed = true; this.lastStep = f; } }
       for (const f of this.feet) if (!f.planted) { f.sw += dt / (f.timed ? f.dur : 0.25); const rem = (1 - Math.min(1, f.sw)) * f.dur; f.to.copy(home(f, rem + 0.19)); f.toYaw = yw(f); this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5); if (f.sw >= 1) { f.pos.copy(f.to); f.yaw = f.toYaw; this.plant(f); } } else f.u = 0.4;
     } else if (this.moving) {
       const pb = (this.phase + (lm === 'R' ? 0.5 : 0)) % 1; const warp = lv > 0.05 ? (pb < stance ? 1 + 0.9 * lv : 1 - 0.3 * lv) : 1;
@@ -262,8 +263,11 @@ export class Animator {
   }
   clearFoot(f, p) { // Platz neben dem anderen Fuß finden
     const q = this.feet[f.s > 0 ? 1 : 0], dx = p.x - q.pos.x, dz = p.z - q.pos.z, fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), al = dx * fx + dz * fz, la = (dx * fz - dz * fx) * f.s, need = 0.118 + 0.12 * Math.min(1, Math.abs(Math.sin(f.toYaw - q.yaw))), k = 1 - ss((Math.abs(al) - 0.16) / 0.12);
-    if (Math.abs(p.y - q.pos.y) < 0.2 && la < need && k > 0) { const m = (need - la) * k * f.s; p.x += fz * m; p.z -= fx * m; } return p;
+    if (Math.abs(p.y - q.pos.y) < 0.2 && la < need && k > 0) { const m = (need - la) * k * f.s; p.x += fz * m; p.z -= fx * m; }
+    for (const o of this.npc?.fx.bl.people || []) { if (o === this.npc || !o.active || o.B.pelvis.p.distanceTo(this.B.pelvis.p) > 1.6) continue; for (const n of o.state === 'up' ? ['footL', 'footR'] : ['footL', 'footR', 'shinL', 'shinR', 'thighL', 'thighR', 'pelvis', 'spine', 'chest', 'uarmL', 'uarmR', 'farmL', 'farmR', 'head']) { const b = o.B[n]; if (b.lost) continue; const r = /foot/.test(n) ? 0.15 : /arm/.test(n) ? 0.13 : /pelvis|spine|chest/.test(n) ? 0.27 : 0.17; let ex = p.x - b.p.x, ez = p.z - b.p.z; if (!/foot|head/.test(n)) { const u = V(0, 1, 0).applyQuaternion(b.q), l = clamp(ex * u.x + ez * u.z, -0.2, 0.2); ex -= u.x * l; ez -= u.z * l; } const l = Math.hypot(ex, ez) || 1e-3; if (l < r) { p.x += ex / l * (r - l); p.z += ez / l * (r - l); } } }
+    return p;
   }
+  phys0(w) { return this.world.heightAt(w.x, w.z, w.y + 0.25); }
   ankle(f) { // Knöchel aus Fußposition, Abrollwinkel und Hub
     const p = f.pitch, pz = p > 0 ? 0.118 : -0.075, dy = 0.085, dz = -pz, c = Math.cos(p), s = Math.sin(p);
     return V(0, dy * c - dz * s, pz + dy * s + dz * c).applyAxisAngle(Y, f.yaw).add(f.pos).add(V(0, f.lift + (f.rs || 0), 0)).add(V(0, Math.abs(f.kick || 0) * 0.16, 0)).addScaledVector(V(0, 0, 1).applyAxisAngle(Y, f.yaw), (f.rs || 0) * 0.35 + (f.kick || 0) * 0.5);
@@ -351,7 +355,7 @@ export class Animator {
   // Hand an einem Griff: Lage und Richtung der Klinge sind vorgegeben, Handgelenk und Ellbogen suchen die bequemste Haltung dazu
   gripArm(S, dt, chain, relOf, fkU, fkF) {
     const h = this.hands[S], s = h.s, t = this.t, U = 'uarm' + S, F = 'farm' + S, H = 'hand' + S, g = h.tgt, G = g.grip(), R = qy(this.yaw), base = t.chest, sh = OFF[U].a.clone().applyQuaternion(base.q).add(base.p), e = ss(h.w);
-    const d = G.d.clone().normalize(), E = G.e.clone().addScaledVector(d, -G.e.dot(d)).normalize(), P = G.p.clone().addScaledVector(d, G.at || 0).applyAxisAngle(Y, this.yaw).add(V(this.pos.x, this.groundY, this.pos.z)); d.applyQuaternion(R); E.applyQuaternion(R); const pole = (g.pole || V(s * 0.75, -0.75, -0.25)).clone().applyQuaternion(base.q), fist = V(-s * 0.024, -0.045, 0), qh = new Quaternion(), qU = t[U].q, qF = t[F].q, wr = V(), fd = V(), u = V(), hd = V(), th = V(); h.gf = h.gf || V(); if (h.fresh || !h.gd) { h.gd = V().subVectors(P, sh).normalize(); h.fresh = false; h.gu = h.ep = null; }
+    const d = G.d.clone().normalize(), E = G.e.clone().addScaledVector(d, -G.e.dot(d)).normalize(), P = G.p.clone().addScaledVector(d, G.at || 0).applyAxisAngle(Y, this.yaw).add(V(this.pos.x, this.groundY, this.pos.z)); d.applyQuaternion(R); E.applyQuaternion(R); const pole = (g.pole || V(s * 0.75, -0.75, -0.25)).clone().applyQuaternion(base.q), fist = V(-s * 0.0265, -0.012, 0), qh = new Quaternion(), qU = t[U].q, qF = t[F].q, wr = V(), fd = V(), u = V(), hd = V(), th = V(); h.gf = h.gf || V(); if (h.fresh || !h.gd) { h.gd = V().subVectors(P, sh).normalize(); h.fresh = false; h.gu = h.ep = null; }
     // Handgelenk und Ellbogen drehen stetig weiter statt zwischen zwei Lösungen zu springen
     const turn = (from, to, ax, mx) => { const f = V().copy(from).addScaledVector(ax, -from.dot(ax)); if (f.lengthSq() < 1e-4) return to; f.normalize(); let a = Math.acos(clamp(f.dot(to), -1, 1)); if (a <= mx) return to; const c = V().crossVectors(f, to); return f.applyAxisAngle(ax, (c.dot(ax) < 0 ? -1 : 1) * mx); }, gu0 = h.gu?.clone(), ep0 = h.ep?.clone(), sd = V(), pp = V();
     fd.copy(h.gd);
@@ -374,9 +378,10 @@ export class Animator {
     const el = V(0, -La, 0).applyQuaternion(qU).add(sh), ha = V(0, -Lb, 0).applyQuaternion(qF).add(el), p = V(), o = V(), lo = V(); const E0 = el.clone(), H0 = ha.clone(); let moved = false;
     const skipU = q => q === B.chest || q === B.spine; h.push = h.push || V(); h.pushE = h.pushE || V();
     el.add(h.pushE.clone().multiplyScalar(0.9)); ha.add(h.push.clone().multiplyScalar(0.9)); // sanfter Start aus dem letzten Bild
+    const fass = h.tgt?.fest || this.keys?.schlag?.[S], sk = q => (hold && q.prop === hold) || (fass && q.wer); // wer zupackt oder schlägt, darf mit der Hand an den anderen
     for (let it = 0; it < 7; it++) {
       let any = 0; lo.subVectors(ha, el).normalize(); const tip = 0.075 * (1 - Math.min(1, h.curl));
-      for (const [u, r] of [[0, 0.046], [0.25, 0.04], [0.5, 0.037], [0.74, 0.032], [1, 0.024], [1 + tip / Lb, 0.013]]) { p.lerpVectors(el, ha, u); if (u > 1) p.copy(ha).addScaledVector(lo, tip); const d = pushOut(solids, p, r, o, hold ? q => q.prop === hold && u > 0.55 : null); if (d > 0.0005) { any = Math.max(any, d); const k = Math.min(1, u); ha.addScaledVector(o, k > 0.45 ? 1 : k * 1.6); el.addScaledVector(o, (1 - k) * 1.0); } }
+      for (const [u, r] of [[0, 0.046], [0.25, 0.04], [0.5, 0.037], [0.74, 0.032], [1, 0.024], [1 + tip / Lb, 0.013]]) { p.lerpVectors(el, ha, u); if (u > 1) p.copy(ha).addScaledVector(lo, tip); const d = pushOut(solids, p, r, o, (hold || fass) && u > 0.55 ? sk : null); if (d > 0.0005) { any = Math.max(any, d); const k = Math.min(1, u); ha.addScaledVector(o, k > 0.45 ? 1 : k * 1.6); el.addScaledVector(o, (1 - k) * 1.0); } }
       p.lerpVectors(sh, el, 0.72); if (pushOut([B.chest, B.spine, B.head], p, 0.043, o) > 0.0005) { el.addScaledVector(o, 1.3); any = 1; }
       if (!any) break; moved = true;
       // Längen einhalten
@@ -401,15 +406,16 @@ export class Animator {
   // Arme drehen höchstens so schnell, wie Muskeln es können; nach einem Zielwechsel erst sanft
   calmArm(S, dt, relOf) {
     const h = this.hands[S], t = this.t, qc = t.chest.q.clone().conjugate(), L = h.lq || (h.lq = {}), id = h.tgt ? (h.tgt.grip ? h.tgt.item || 'g' : h.tgt) : null; if (id !== h.lid) { h.lid = id; h.since = 0; } h.since = (h.since ?? 1) + dt;
-    const skip = (this.mode !== 'stand' && !this.keys?.glied) || !h.lqT || this.time - h.lqT > 0.1, f = h.tgt?.fest ? 1.35 : h.tgt?.box ? 1 : lerp(0.42, 1, ss(h.since / 0.3)); h.lqT = this.time; let ch = false;
-    for (const [n, w] of [['uarm' + S, 17], ['farm' + S, 25], ['hand' + S, 30]]) { const r = qc.clone().multiply(t[n].q); if (!skip && L[n]) { const a = L[n].angleTo(r), mx = w * f * dt; if (a > mx) { r.copy(L[n].clone().slerp(r, mx / a)); t[n].q.copy(t.chest.q).multiply(r); ch = true; } } if (ch) { relOf(n); r.copy(qc).multiply(t[n].q); } (L[n] = L[n] || new Quaternion()).copy(r); }
+    // Alltag ruhig, Deckung zügig, Schläge schnell. Jeder Arm muss erst Fahrt aufnehmen.
+    const T = h.tgt, schnell = T?.fest || this.keys?.schlag?.[S], mittel = T?.box || T?.grip || this.mode === 'keys' || this.man || T?.speed >= 24 || this.fly || this.balArms > 0.3, frisch = !h.lqT || this.time - h.lqT > 0.1, f = (schnell ? 1.5 : mittel ? 0.85 : 0.46 * lerp(0.6, 1, ss(h.since / 0.35))) * (this.tempo || 1) * (1 - 0.3 * clamp(this.npc?.injury['uarm' + S] || 0, 0, 1)), acc = (schnell ? 420 : mittel ? 190 : 70) * dt; h.lqT = this.time; let ch = false;
+    for (const [n, w] of [['uarm' + S, 16], ['farm' + S, 21], ['hand' + S, 24]]) { const r = qc.clone().multiply(t[n].q); if (!frisch && L[n]) { const an = L[n].angleTo(r), v0 = L[n].v || 0, mx = Math.min(w * f, v0 + acc) * dt; if (an > mx) { r.copy(L[n].clone().slerp(r, mx / an)); t[n].q.copy(t.chest.q).multiply(r); ch = true; } } if (ch) { relOf(n); r.copy(qc).multiply(t[n].q); } const o = L[n] || (L[n] = new Quaternion()); o.v = frisch ? 0 : o.angleTo(r) / dt; const v = o.v; o.copy(r); o.v = v; }
   }
 
   // Zweite Hand am Schwert: echte Verbindung zum Griff, sobald sie dort liegt. Reißt ab, wenn zu viel Kraft daran zieht.
   secondHand(phys) {
     const n = this.npc; if (!this.hold) phys.holds.push(this.hold = { on: false, a: null, b: null, la: V(), lb: V(), maxF: 0 }); const G = this.hold; let on = false;
     for (const S of ['L', 'R']) { const o = S === 'L' ? 'R' : 'L', b = n.held[S], h = this.hands[o]; if (!b || b.kind !== 'schwert' || !b.rel || this.mode === 'limp' || h.tgt?.item !== b || h.wT < 0.5 || h.w < 0.75 || !(this.ctrl > 0.4) || this.B['hand' + o].lost || this.B['hand' + S].lost) continue;
-      const s = o === 'L' ? 1 : -1; G.a = this.B['hand' + o]; G.b = this.B['hand' + S]; G.la.set(-s * 0.024, -0.045, 0); G.lb.set(0, SECOND, 0).applyQuaternion(b.rel.q).add(b.rel.p); const l = G.a.toWorld(G.la, V()).distanceTo(G.b.toWorld(G.lb, V())); on = G.on ? l < 0.16 : l < 0.07; G.maxF = 420 * ss((h.w - 0.7) / 0.3); }
+      const s = o === 'L' ? 1 : -1; G.a = this.B['hand' + o]; G.b = this.B['hand' + S]; G.la.set(-s * 0.0265, -0.012, 0); G.lb.set(0, SECOND, 0).applyQuaternion(b.rel.q).add(b.rel.p); const l = G.a.toWorld(G.la, V()).distanceTo(G.b.toWorld(G.lb, V())); on = G.on ? l < 0.16 : l < 0.07; G.maxF = 420 * ss((h.w - 0.7) / 0.3); }
     G.on = on;
   }
 
@@ -433,6 +439,7 @@ export class Animator {
         const k = Math.sqrt(c * (0.15 + 0.85 * s)); gp *= k; gr *= k; b.amax = (n === 'pelvis' || n.startsWith('foot') ? 130 : 90) * (0.2 + 0.8 * c * s) * (arm0(n) && (this.hands[n.slice(-1)]?.tgt?.fest || this.keys?.schlag?.[n.slice(-1)]) ? 2.6 : this.tritt && n.endsWith(this.tritt.S) && /thigh|shin|foot/.test(n) ? 1.8 : 1); b.almax = 700 * (0.15 + 0.85 * c * s);
       }
       const arm = /^(uarm|farm|hand)/.test(n), e = arm ? this.eff[n.slice(-1)] : 1, ti = arm ? this.tired[n.slice(-1)] : 0; if (arm) { gp *= e * e; gr *= e; }
+      { const S = n.slice(-1), sn = arm && (this.hands[S]?.tgt?.fest || this.keys?.schlag?.[S]); b.wmax = this.mode === 'limp' ? (arm ? 20 : 16) : arm ? (sn ? 38 : n.startsWith('uarm') ? 15 : 20) : /thigh|shin|foot/.test(n) ? (this.tritt?.S === S ? 34 : 22) : n === 'head' ? 16 : 12; if (b.lost) b.wmax = 0; } // so schnell dreht sich kein Körperteil von selbst
       b.gp = gp; b.gr = gr; b.vmax = arm && c > 0.4 && this.mode === 'stand' && !b.lost ? 14 : 30; b.gscale = 1 - c * (keys ? 1 : 0.92) * (arm ? e * (1 - 0.22 * ti) : 1); b.adamp = c > 0.01 && !(arm && e < 0.6) ? 1.2 : 0.35;
       if (b.lost) { b.gp = b.gr = 0; b.gscale = 1; b.adamp = 0.5; const j = this.rag.joints[n]; if (j) { j.k = 0.6; j.maxT = 1.5; j.damp = 5; j.follow = 0; j.r0.copy(this.rel[n]); j.r1.copy(this.rel[n]); } continue; }
       const j = this.rag.joints[n];
@@ -441,22 +448,42 @@ export class Animator {
   }
 
   // Finger schließen sich nur so weit, bis sie etwas berühren
+  // Jeder Finger schließt für sich, Glied für Glied, bis er etwas berührt. Der Daumen kommt von der anderen Seite.
   fingers(dt) {
-    const B = this.B, w = V(), n0 = V(), k14 = 1 - Math.exp(-dt * 22);
-    for (const S of ['L', 'R']) { const h = this.hands[S], o = S === 'L' ? 'R' : 'L', hb = B['hand' + S]; h.sh = []; if (!this.body) continue; const real = n => B[n], add = n => { if (B[n].p.distanceTo(hb.p) < 0.42) h.sh.push(bodyShape(n, real)); }; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarm' + o, 'farm' + o, 'shinL', 'shinR', 'hand' + o]) add(n); for (const a of this.around) if (a.dist(hb.p, n0) < 0.16) h.sh.push(a); for (const b of this.world.bodies) if (b.group !== 'npc' && b.held && b.kind !== 'schwert' && b.p.distanceTo(hb.p) < 0.2 + b.radius) { h.sh.push(propShape(b)); if (b.handles) h.sh.push(handleShape(b)); } }
-    const hit = (h, hb, x, y, z, r) => { w.set(x, y, z).applyQuaternion(hb.q).add(hb.p); for (const q of h.sh) if (q.dist(w, n0) < r) return true; return false; }, R = 0.0085;
+    const B = this.B, w = V(), n0 = V(), k14 = 1 - Math.exp(-dt * 22), npc = this.npc;
+    for (const S of ['L', 'R']) {
+      const h = this.hands[S], o = S === 'L' ? 'R' : 'L', hb = B['hand' + S], it = npc.held[S]; h.sh = []; h.form = null; h.nah = 0; h.griff = null; if (!this.body) continue; const real = n => B[n], add = n => { if (B[n].p.distanceTo(hb.p) < 0.42) h.sh.push(bodyShape(n, real)); }; for (const n of ['chest', 'spine', 'pelvis', 'head', 'thighL', 'thighR', 'uarm' + o, 'farm' + o, 'shinL', 'shinR', 'hand' + o]) add(n);
+      for (const a of this.around) if (a.dist(hb.p, n0) < 0.16 && !(a.prop && GRIFF[a.prop.kind])) h.sh.push(a); for (const b of this.world.bodies) if (b.group !== 'npc' && b.held && !GRIFF[b.kind] && b.p.distanceTo(hb.p) < 0.2 + b.radius) { h.sh.push(propShape(b)); if (b.handles) h.sh.push(handleShape(b)); }
+      const zw = h.tgt?.item; if (it && GRIFF[it.kind] || zw && GRIFF[zw.kind]) { const b = it && GRIFF[it.kind] ? it : zw, L = it === b ? npc.itemLoc(S, b) : null; h.griff = b.kind; if (L) { const qi = L.q.clone().conjugate(); h.form = (x, y, z) => griffAbstand(b, w.set(x, y, z).sub(L.p).applyQuaternion(qi)); } else h.form = (x, y, z) => griffAbstand(b, b.toLocal(w.set(x, y, z).applyQuaternion(hb.q).add(hb.p), n0)); }
+      else if (!it && h.curl < 0.45 && h.w > 0.3) for (const b of this.world.bodies) { if (!b.small || b.held || !b.enabled) continue; const d = b.p.distanceTo(hb.p); if (d < 0.34) h.nah = Math.max(h.nah, clamp((0.34 - d) / 0.16, 0, 1)); } } // greift er gleich zu, formt sich die Hand schon vorher
+    const hit = (h, hb, x, y, z, r) => { if (h.form && h.form(x, y, z) < r) return true; w.set(x, y, z).applyQuaternion(hb.q).add(hb.p); for (const q of h.sh) if (q.dist(w, n0) < r) return true; return false; }, R = 0.0085, zu = { L: [], R: [] };
     for (const f of this.human.fingers) {
-      const h = this.hands[f.S], s = h.s, c = h.curl, n = noise(this.time * 0.6, 40 + (f.i === 'T' ? 5 : f.i) + s) * 0.07, hb = B['hand' + f.S];
-      if (f.i === 'T') { f.a.rotation.set(-0.6 + c * 0.35, 0, -s * (0.1 + c * 0.75)); f.b.rotation.z = -s * c * 0.8; continue; }
-      const want = Math.max(-0.12, c * (1 + (f.i - 1.5) * 0.09) + n), w1 = want * 1.35, w2 = want * 1.5; let g1 = w1, g2 = w2;
-      if (h.sh.length) { // erst das Grundglied, dann das Endglied schließen, jedes bis zum Kontakt
-        const X = f.a.position.x, Y0 = f.a.position.y, z = f.a.position.z; g1 = -0.42; for (let q = -0.42; q <= w1 + 1e-3; q += 0.12) { const k = -s * q, sx = Math.sin(k), cy = Math.cos(k); if (hit(h, hb, X + sx * f.l1 * 0.55, Y0 - cy * f.l1 * 0.55, z, R) || hit(h, hb, X + sx * f.l1, Y0 - cy * f.l1, z, R)) break; g1 = Math.min(w1, q); }
-        const k = -s * g1, x1 = X + Math.sin(k) * f.l1, y1 = Y0 - Math.cos(k) * f.l1; g2 = -0.25; for (let q = -0.25; q <= w2 + 1e-3; q += 0.13) { const m = k - s * q, sx = Math.sin(m), cy = Math.cos(m); if (hit(h, hb, x1 + sx * f.l2 * 0.5, y1 - cy * f.l2 * 0.5, z, R) || hit(h, hb, x1 + sx * f.l2 * 0.95, y1 - cy * f.l2 * 0.95, z, R)) break; g2 = Math.min(w2, q); }
+      const h = this.hands[f.S], s = h.s, G = GRIFF[h.griff], hb = B['hand' + f.S]; let c = h.curl; if (G && npc.held[f.S]) c = Math.max(c, 1.25); if (f.i === 'T') { this.daumen(f, h, s, c, G, hb, hit, zu[f.S], dt); continue; }
+      const los = clamp(1 - Math.abs(c - 0.35) / 0.35, 0, 1), n = (noise(this.time * 0.45 + f.i * 3.1, 40 + f.i * 7 + s) * 0.09 + (f.i - 1.2) * 0.055) * los, spr = G ? G.spreiz : h.nah > 0 ? 0.11 : c < 0.13 && h.w > 0.4 && h.sh.length ? 0.1 : 0, want = Math.max(-0.12, c * (1 + (f.i - 1.5) * 0.09) + n), w1 = lerp(want * 1.35, 0.4, h.nah), w2 = lerp(want * 1.5, 0.42, h.nah); let g1 = w1, g2 = w2;
+      if (h.sh.length || h.form) { // erst das Grundglied, dann das Endglied schließen, jedes bis zum Kontakt
+        const X = f.a.position.x, Y0 = f.a.position.y, z = f.a.position.z; g1 = -0.42; for (let q = -0.42; q <= w1 + 1e-3; q += 0.08) { const k = -s * q, sx = Math.sin(k), cy = Math.cos(k); if (hit(h, hb, X + sx * f.l1 * 0.55, Y0 - cy * f.l1 * 0.55, z, R) || hit(h, hb, X + sx * f.l1, Y0 - cy * f.l1, z, R)) break; g1 = Math.min(w1, q); }
+        const k = -s * g1, x1 = X + Math.sin(k) * f.l1, y1 = Y0 - Math.cos(k) * f.l1; g2 = -0.25; for (let q = -0.25; q <= w2 + 1e-3; q += 0.09) { const m = k - s * q, sx = Math.sin(m), cy = Math.cos(m); if (hit(h, hb, x1 + sx * f.l2 * 0.5, y1 - cy * f.l2 * 0.5, z, R) || hit(h, hb, x1 + sx * f.l2 * 0.95, y1 - cy * f.l2 * 0.95, z, R)) break; g2 = Math.min(w2, q); }
       }
-      const ap = (o, v) => o === undefined ? v : lerp(o, v, v < o ? Math.min(1, k14 * 2.2) : k14 * 0.8); f.c1 = ap(f.c1, g1); f.c2 = ap(f.c2, g2); f.c = f.c1 / 1.35; f.a.rotation.z = -s * f.c1; f.b.rotation.z = -s * f.c2; f.a.rotation.x = (1 - Math.min(1, Math.max(0, c) * 1.6)) * (f.i - 1.5) * 0.09;
+      const sch = 1.15 - f.i * 0.16, ap = (o, v) => o === undefined ? v : lerp(o, v, v < o ? Math.min(1, k14 * 2.2) : Math.min(1, k14 * (h.box ? 1.2 : 0.62) * sch)); f.c1 = ap(f.c1, g1); f.c2 = ap(f.c2, g2); f.c = f.c1 / 1.35; f.a.rotation.z = -s * f.c1; f.b.rotation.z = -s * f.c2; const sx = (1 - Math.min(1, Math.max(0, f.c) * 1.6)) * (f.i - 1.5) * 0.09 + (f.i - 1.5) * spr; f.sx = lerp(f.sx ?? sx, sx, k14 * 0.5); f.a.rotation.x = f.sx;
+      if (f.i < 2) { const X = f.a.position.x, Y0 = f.a.position.y, z = f.a.position.z, k = -s * f.c1, m = k - s * f.c2, x1 = X + Math.sin(k) * f.l1, y1 = Y0 - Math.cos(k) * f.l1; zu[f.S].push([X, Y0, z, x1, y1, z], [x1, y1, z, x1 + Math.sin(m) * f.l2, y1 - Math.cos(m) * f.l2, z]); }
     }
     for (const S of ['L', 'R']) { const F = this.human.fingers.filter(f => f.S === S && f.i !== 'T'), c = F.reduce((a, f) => a + (f.c || 0), 0) / 4, s = sgn(S), o = B['hand' + S].spheres[3].o; o.set(-s * Math.sin(Math.min(2.2, Math.max(0, c) * 1.9)) * 0.05, -0.022 - 0.055 * Math.max(0, Math.cos(Math.min(1.9, Math.max(0, c) * 1.6))), 0); }
   }
+  // Daumen: von abgespreizt nach gegenüber, bis er den Gegenstand oder die eigenen Finger berührt
+  daumen(f, h, s, c, G, hb, hit, fing, dt) {
+    const u0 = clamp(c / 1.05, 0, 1), T = G ? G.d : DAUMEN, P = f.a.position, zuF = (x, y, z, r) => { for (const [ax, ay, az, bx, by, bz] of fing) { const dx = bx - ax, dy = by - ay, dz = bz - az, u = clamp(((x - ax) * dx + (y - ay) * dy + (z - az) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1); if (Math.hypot(ax + dx * u - x, ay + dy * u - y, az + dz * u - z) < r) return true; } return false; }, st = (x, y, z) => hit(h, hb, x, y, z, 0.0105) || (c > 0.55 && zuF(x, y, z, 0.0185)), d1 = V(), d2 = V(), ri = (o, a, b, u) => o.set(-s * lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)).normalize(); let u1 = 0, u2 = 0; const z1 = G || c > 0.8 ? 1 : lerp(u0 * 0.8, 0.55, h.nah), z2 = z1;
+    for (let u = 0; u <= z1 + 1e-3; u += 0.1) { ri(d1, T[0], T[1], u); if (st(P.x + d1.x * f.l1, P.y + d1.y * f.l1, P.z + d1.z * f.l1) || st(P.x + d1.x * f.l1 * 0.6, P.y + d1.y * f.l1 * 0.6, P.z + d1.z * f.l1 * 0.6)) break; u1 = u; } ri(d1, T[0], T[1], u1); const x = P.x + d1.x * f.l1, y = P.y + d1.y * f.l1, z = P.z + d1.z * f.l1;
+    for (let u = 0; u <= z2 + 1e-3; u += 0.1) { ri(d2, [Math.abs(d1.x) * Math.sign(-s * d1.x), d1.y, d1.z], T[2], u); if (st(x + d2.x * f.l2, y + d2.y * f.l2, z + d2.z * f.l2) || st(x + d2.x * f.l2 * 0.5, y + d2.y * f.l2 * 0.5, z + d2.z * f.l2 * 0.5)) break; u2 = u; } ri(d2, [Math.abs(d1.x) * Math.sign(-s * d1.x), d1.y, d1.z], T[2], u2);
+    const k = 1 - Math.exp(-dt * (h.box ? 20 : 11)), q = new Quaternion().setFromUnitVectors(V(0, -1, 0), d1).multiply(new Quaternion().setFromAxisAngle(V(0, 1, 0), s * 0.5 * (G || c > 0.55 ? 1 : 0.3))), e = d2.clone().applyQuaternion(q.clone().conjugate()), q2 = new Quaternion().setFromUnitVectors(V(0, -1, 0), e); f.a.quaternion.slerp(q, k); f.b.quaternion.slerp(q2, k);
+  }
+}
+// Griffe: Fingerspreizung und Daumenweg (offen, Grundglied zu, Endglied zu) in Handkoordinaten [Richtung Handfläche, y, z]
+const DAUMEN = [[0.18, -0.74, 0.64], [0.62, -0.74, 0.12], [0.2, -0.72, -0.66]], OFFEN = [0.35, -0.35, 0.86];
+const GRIFF = { flasche: { spreiz: 0.03, d: [OFFEN, [0.98, -0.02, -0.1], [0.45, -0.88, -0.12]] }, apfel: { spreiz: 0.1, d: [OFFEN, [0.99, -0.05, 0.05], [0.6, -0.78, -0.1]] }, stein: { spreiz: 0.07, d: [OFFEN, [0.99, 0.02, 0.05], [0.5, -0.85, -0.1]] }, knueppel: { spreiz: 0, d: [OFFEN, [0.86, -0.46, -0.1], [0.1, -0.95, -0.3]] }, dolch: { spreiz: 0, d: [OFFEN, [0.75, -0.62, -0.1], [0.05, -0.95, -0.3]] }, schwert: { spreiz: 0, d: [OFFEN, [0.78, -0.6, -0.05], [0.05, -0.97, -0.25]] }, verbandskasten: { spreiz: 0, d: [OFFEN, [0.8, -0.2, -0.55], [0.3, -0.6, -0.7]] } };
+// Abstand zur wirklichen Form dessen, was in der Hand liegt (q im Raum des Gegenstands)
+function griffAbstand(b, q) {
+  const k = b.kind; if (k === 'apfel') return q.length() - 0.042; if (k === 'stein') return Math.hypot(q.x / 1.08, q.y / 0.82, q.z) - b.half.x * 0.97; if (k === 'verbandskasten') { const x = Math.max(0, Math.abs(q.x) - 0.05), y = Math.max(0, Math.abs(q.y - 0.137) - 0.007), z = Math.max(0, Math.abs(q.z) - 0.011); return Math.hypot(x, y, z); }
+  const [y0, y1, r0, r1] = k === 'flasche' ? [-0.115, 0.06, 0.0355, 0.034] : k === 'knueppel' ? [-0.28, 0.28, 0.019, 0.03] : k === 'dolch' ? [-0.095, 0.005, 0.013, 0.012] : [-0.31, -0.075, 0.0125, 0.0125], y = clamp(q.y, y0, y1), r = lerp(r0, r1, (y - y0) / (y1 - y0)); return Math.hypot(Math.max(0, Math.hypot(q.x, q.z) - r), q.y - y) || Math.hypot(q.x, q.z) - r;
 }
 // Griffstange an der Kiste
 const hl = new Vector3(), handleShape = b => ({ dist(w, n) { const q = b.toLocal(w, hl), H = b.handles, sx = Math.sign(q.x) || 1; n.set(q.x - sx * H.x, q.y - H.y, q.z - clamp(q.z, -H.l, H.l)); const l = n.length() || 1e-6; n.multiplyScalar(1 / l).applyQuaternion(b.q); return l - H.r; } });
