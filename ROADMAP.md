@@ -653,3 +653,7 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
   weak spots, exploits unconsciousness, retreats behind cover, learns what works, shows its reason in the HUD); every finger and an opposing thumb close
   until contact with a grip per item; blades are pushed out of bodies, ground and furniture and stop in the target; limb speed limits; parkour falls are
   near-misses now (each obstacle about 98–100 % in tests); nobody walks over a person lying down.
+- [x] **Kalle: real motion data and sensitive targets** (owner's request: search the internet for free code and data): walking and running use gait curves
+  from 64 recorded human strides, punches replay fist, elbow, hip and chest paths of real boxers (CMU motion capture, free for any use, credit in
+  public/kalle/README.md); new `ziele.js` picks chin, temple, liver, solar plexus, throat, neck, knee … by value and free line, each with its own effect;
+  lunges are timed so fist and blade arrive on target; fists no longer leave their path; limbs stuck in the other body on the ground are released.
