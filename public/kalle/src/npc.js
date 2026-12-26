@@ -6,11 +6,14 @@ import { Vector3, Quaternion, MathUtils } from 'three';
 import { buildHuman, buildRagdoll, BONES, NAMES } from './human.js';
 import { Animator, qy, noise, angDiff, PAR } from './animator.js';
 import { Brain } from './brain.js';
+import { Muskeln } from './muskeln.js';
+import { PIX } from './gesicht.js';
 import { Senses } from './senses.js';
 import { Hair } from './hair.js';
 import { Damage } from './damage.js';
 import { gripPose } from './sword.js';
 import { Color } from 'three';
+const QS = new Quaternion(), PS = new Vector3();
 const BLAU = new Color(0x4a4d72), VEIL = new Color(0x54304f);
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp;
@@ -256,7 +259,8 @@ export class NPC {
   render(a, dt, cam, H0) {
     const H = this.human, B = this.B, A = this.anim, U = H.uni, br = A.brv ?? 0, bd = A.breathDepth + (A.sigh || 0) * 2.2, calm = clamp(1.4 - bd * 0.35, 0.2, 1); for (const n of NAMES) { const b = B[n], o = H.bones[n]; o.position.lerpVectors(b.lp, b.p, a); o.quaternion.slerpQuaternions(b.lq, b.q, a);
       const x = H.bones[n + 'x']; if (x) { const X = this.dmg.X[n + 'x'], k = this.dmg.kink[n]; if (X?.used) { x.quaternion.slerpQuaternions(X.lq, X.q, a); x.position.lerpVectors(X.lp, X.p, a).add(V(0, -X.off, 0).applyQuaternion(x.quaternion)); } else { x.position.copy(o.position); x.quaternion.copy(o.quaternion); if (k?.q) x.quaternion.multiply(k.q); } } }
-    const r01 = br * 0.5 + 0.5; U.uBr.value = r01 * 0.0052 * bd; U.uBe.value = r01 * 0.0075 * (0.5 + calm) * Math.min(1.6, bd); U.uNos.value = (A.brIn ? r01 : 0) * 0.0007 * bd; U.uT.value += dt; U.uWet.value = this.wet; U.uSweat.value = this.sweat; U.uStub.value = this.hair.beard ? 1 : 0.55; { const q = this.brain; U.uAuge.value.set(q.schwell.L, q.schwell.R, q.lippe); U.uDreck.value.set(q.schmutz.v, q.schmutz.h); H.face.schwell[0] = q.schwell.L; H.face.schwell[1] = q.schwell.R; H.face.lids.forEach((l, i) => { for (const m of [l.up, l.lo]) { const M = m.material || m.children[0]?.material; if (!M) continue; M.userData.c = M.userData.c || M.color.clone(); M.color.copy(M.userData.c).lerp(VEIL, H.face.schwell[i] * 0.75); } }); H.face.lippen.forEach((m, i) => m.color.copy(H.face.lippenF[i]).lerp(BLAU, q.lippe * 0.75)); }
+    for (const S of ['L', 'R']) { const o = H.bones['sch' + S], c = H.bones.chest, z = H.schulter[S], lose = this.dmg.lost.has('uarm' + S); o.quaternion.copy(c.quaternion); if (!lose) o.quaternion.slerp(QS.copy(H.bones['uarm' + S].quaternion).multiply(z.qb), 0.5); o.position.copy(z.j).applyQuaternion(c.quaternion).add(c.position).sub(PS.copy(z.j).applyQuaternion(o.quaternion)); }
+    const r01 = br * 0.5 + 0.5; U.uBr.value = r01 * 0.0052 * bd; U.uBe.value = r01 * 0.0075 * (0.5 + calm) * Math.min(1.6, bd); U.uNos.value = (A.brIn ? r01 : 0) * 0.0007 * bd; U.uT.value += dt; U.uWet.value = this.wet; U.uSweat.value = this.sweat; U.uStub.value = this.hair.beard ? 1 : 0.55; { const q = this.brain; U.uAuge.value.set(q.schwell.L, q.schwell.R, q.lippe); U.uDreck.value.set(q.schmutz.v, q.schmutz.h); U.uSonne.value = this.sunVis * (1 - (this.world.rain || 0)); H.face.schwell[0] = q.schwell.L; H.face.schwell[1] = q.schwell.R; H.face.lippen.forEach((m, i) => m.color.copy(H.face.lippenF[i]).lerp(BLAU, q.lippe * 0.75)); }
     { // Stoff: Saum und Ärmel ziehen der Bewegung nach, Wind bläht das Shirt
       const w = this.world.wind, v = B.chest.v, tx = -v.x * 0.0052 + w.x * 0.0035, tz = -v.z * 0.0052 + w.z * 0.0035, ty = -v.y * 0.004, k = 190, c = 13 + this.wet * 25, h = Math.min(dt, 0.03); this.clothV.x += ((tx - this.clothP.x) * k - this.clothV.x * c) * h; this.clothV.y += ((ty - this.clothP.y) * k - this.clothV.y * c) * h; this.clothV.z += ((tz - this.clothP.z) * k - this.clothV.z * c) * h; this.clothP.addScaledVector(this.clothV, h); const l = this.clothP.length(); if (l > 0.02) this.clothP.multiplyScalar(0.02 / l); U.uCloth.value.copy(this.clothP).multiplyScalar(1 - this.wet * 0.6); U.uFlut.value = Math.min(0.006, Math.hypot(w.x, w.z) * 0.0011 + Math.max(0, v.length() - 1.5) * 0.0011) * (1 - this.wet * 0.7); }
     H.mesh.updateMatrixWorld(true);
@@ -268,7 +272,8 @@ export class NPC {
     this.lidT += dt * (1 - tired * 0.45); const t = this.lidT, f = H.face; f.target.blink = this.dmg.dead ? 0.45 : this.out ? 1 : (t < 0.07 ? t / 0.07 : t < 0.1 ? 1 : t < 0.25 ? 1 - (t - 0.1) / 0.15 : 0) * (this.lidA ?? 1);
     // Pupillen: Helligkeit und Erregung
     const sun = this.world.sunDir; if (sun && (this.svT = (this.svT || 0) - dt) < 0) { this.svT = 0.12; const h = B.head.p; let hit = false; for (let i = 1; i < 26 && !hit; i++) { const x = h.x + sun.x * i * 0.25, y = h.y + sun.y * i * 0.25, z = h.z + sun.z * i * 0.25; for (const s of this.phys.statics) if (Math.abs(x - s.c.x) < s.half.x && Math.abs(y - s.c.y) < s.half.y && Math.abs(z - s.c.z) < s.half.z) { hit = true; break; } } this.sunT = hit ? 0.12 : 1; } this.sunVis += ((this.sunT ?? 1) - this.sunVis) * Math.min(1, dt * 6);
+    this.muskeln = this.muskeln || new Muskeln(this); this.muskeln.update(dt);
     f.update(dt, L.eyeY, L.eyeP, 1.18 - this.sunVis * 0.25 + E.angst * 0.5 + clamp(this.totalPain, 0, 1) * 0.3);
-    if (cam) { const hr = this.hair; hr.wet = this.wet; hr.wind.copy(this.world.wind); hr.u.uVis.value = this.sunVis * (1 - (this.world.rain || 0) * 0.65); if (sun) hr.u.uSun.value.copy(sun); hr.update(dt, this, cam, H0); }
+    if (cam) { PIX.value = 0.8 * Math.tan(cam.fov * Math.PI / 360) / H0; const hr = this.hair; hr.wet = this.wet; hr.wind.copy(this.world.wind); hr.u.uVis.value = this.sunVis * (1 - (this.world.rain || 0) * 0.65); if (sun) hr.u.uSun.value.copy(sun); hr.update(dt, this, cam, H0); }
   }
 }

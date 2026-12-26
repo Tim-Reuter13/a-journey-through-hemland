@@ -140,7 +140,7 @@ export class Bewegung {
     let R = this.lies(this.t); const vd = Math.hypot(R[32], R[33]), ws = this.wf.length(), rate = this.rate = fest ? fest.rate : lerp(this.rate || 1, vd > 0.35 && ws > 0.35 && wl > 0.1 ? clamp(ws / vd, 0.88, 1.16) : 1, 1 - Math.exp(-dt * 5)); this.t += dt * f0 * rate; { const k = daten.clips[daten.zu[Math.min(daten.n - 1, Math.floor(this.t))]], k0 = daten.clips[daten.zu[Math.floor(this.t - dt * f0 * rate)]]; if (this.t > k0.b - 1.01 || k !== k0) this.t = k0.b - 1.01; } R = this.lies(this.t);
     // Der Körper bewegt sich so, wie die Aufnahme es vorgibt; zum Ziel wird nur sanft nachgeholfen
     const c = Math.cos(A.yaw), s = Math.sin(A.yaw), vx = (R[32] * c + R[33] * s) * rate, vz = (R[33] * c - R[32] * s) * rate, lim = fest ? 1.5 : kampf ? 0.4 + 0.5 * vd : 0.1 + 0.24 * vd; { const dx = this.wf.x - vx, dz = this.wf.z - vz, l = Math.hypot(dx, dz) || 1, m = Math.min(l, lim) / l, e = 1 - Math.exp(-dt * (kampf ? 11 : 7)); this.kor.x += (dx * m - this.kor.x) * e; this.kor.z += (dz * m - this.kor.z) * e; }
-    const v0x = A.vel.x, v0z = A.vel.z; const st = this.st = this.st || V(); st.multiplyScalar(Math.exp(-dt * 3.4)); /* Wucht eines Treffers schiebt ihn, die Füße setzen nach */ A.shoved = Math.max(0, (A.shoved || 0) - dt); A.vel.set(vx + this.kor.x + st.x, 0, vz + this.kor.z + st.z); A.pos.addScaledVector(A.vel, dt); (this.letzt = this.letzt || V()).copy(A.vel); const sp = A.vel.length();
+    const v0x = A.vel.x, v0z = A.vel.z; const st = this.st = this.st || V(); st.multiplyScalar(Math.exp(-dt * 3.4)); /* Wucht eines Treffers schiebt ihn, die Füße setzen nach */ A.shoved = Math.max(0, (A.shoved || 0) - dt); A.vel.set(vx + this.kor.x + st.x, 0, vz + this.kor.z + st.z); this.abstand(dt); A.pos.addScaledVector(A.vel, dt); (this.letzt = this.letzt || V()).copy(A.vel); const sp = A.vel.length();
     A.accV = (A.accV || V()).lerp(V((A.vel.x - v0x) / dt, 0, (A.vel.z - v0z) / dt), 0.05);
     { const dy = wrap(A.wantYaw - A.yaw), yr = R[34] * rate, soll = clamp(dy * (kampf ? 7 : 4.5), -3.8, 3.8), l = (kampf ? 1.6 : 0.4) + 0.4 * Math.abs(yr) + 1.1 * Math.min(1, sp); this.korY += (clamp(soll - yr, -l, l) - this.korY) * (1 - Math.exp(-dt * 9)); A.yawRate = A.yawV = yr + this.korY; A.yaw += A.yawRate * dt; }
     const c1 = Math.cos(A.yaw), s1 = Math.sin(A.yaw), run = A.run = ss((sp - 1.9) / 1.3); A.moving = false; A.moveBlend += ((sp > 0.25 ? 1 : 0) - A.moveBlend) * (1 - Math.exp(-dt * 7)); const mb = A.moveBlend;
@@ -185,6 +185,12 @@ export class Bewegung {
     if (fest?.fuss && fest.ziel) { // Tritt: Die Bahn des Fußes stammt aus der Aufnahme, bis zum Treffmoment wandert sie aufs Ziel
       const i = fest.fuss === 'L' ? 0 : 1, u = clamp((this.t - fest.von) / (fest.treff - fest.von), 0, 1), nach = clamp((this.t - fest.treff) / Math.max(1, fest.bis - fest.treff), 0, 1), w = nach > 0 ? 1 - ss(nach / 0.7) : ss(u), z = fest.ziel(); if (z && w > 0) { const b = Math.round(fest.treff) * C + 20 + i * 6, D = daten.D, g = { pos: V(A.pos.x + D[b] * c1 + D[b + 2] * s1, A.groundY, A.pos.z + D[b + 2] * c1 - D[b] * s1), lift: D[b + 1], pitch: D[b + 4], yaw: A.yaw + D[b + 3] }; if (nach === 0 || !fest.weg) fest.weg = z.clone().sub(A.ankle(g)); O.feet[fest.fuss].p.addScaledVector(fest.weg, w); } }
     A.phase = 0;
+  }
+
+  // Zwei Kämpfer laufen nicht ineinander: Je näher am Mindestabstand, desto weniger kommt er noch voran; ist er zu nah, weicht er zurück
+  abstand(dt) {
+    const A = this.A, b = A.npc?.brain, z = b?.foe; if (!A.duel || !z?.active || z.state !== 'up' || z.ringt || A.npc.ringt || A.time < (b.nahT || -1) || A.time < (z.brain.nahT || -1)) return; const dx = z.anim.pos.x - A.pos.x, dz = z.anim.pos.z - A.pos.z, l = Math.hypot(dx, dz) || 1, tritt = b.phaseK?.tritt, mn = tritt ? 0.72 : b.armed ? (z.brain.armed ? 1.16 : 1.05) : z.brain.armed ? 0.8 : 0.64; if (l > mn + 0.6) return;
+    const ux = dx / l, uz = dz / l, v = (A.vel.x - z.anim.vel.x * 0.5) * ux + (A.vel.z - z.anim.vel.z * 0.5) * uz, mx = clamp((l - mn) * 5.5, -1.5, 4); if (v > mx) { const k = Math.min(v - mx, 4); A.vel.x -= ux * k; A.vel.z -= uz * k; }
   }
 
   // Zusätzliche Hüftarbeit im Kampf, gefedert

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Body } from './physics.js';
 import { BONES, NAMES, J } from './human.js';
+import { ATTR } from './koerper.js';
 import { PAR } from './animator.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp } = THREE.MathUtils, R = Math.random, pick = a => a[(R() * a.length) | 0];
 const kind = n => n.replace(/x$/, '').replace(/[LR]$/, ''), SEG = /^(uarm|farm|thigh|shin)[LR]$/, KID = { uarm: 'farm', farm: 'hand', thigh: 'shin', shin: 'foot' };
@@ -30,14 +31,14 @@ const segEll = (a, d, L, c, r, pad) => { // Strecke gegen Ellipsoid
 
 export class Damage {
   constructor(npc) {
-    this.n = npc; this.H = npc.human; this.B = npc.B; const g = this.H.mesh.geometry; this.orig = {}; for (const k in g.attributes) this.orig[k] = g.attributes[k]; this.X = {}; this.save = {}; this.reset(true);
+    this.n = npc; this.H = npc.human; this.B = npc.B; const g = this.H.mesh.geometry; this.orig = {}; for (const k in g.attributes) this.orig[k] = g.attributes[k]; this.voll0 = g.userData.voll; this.X = {}; this.save = {}; this.reset(true);
   }
   reset(first) {
     const n = this.n, B = this.B, js = n.rag.joints; this.frac = {}; this.cutE = {}; this.kink = {}; this.org = {}; this.lost = new Set(); this.pieces = 1; this.fresh = 0;
     for (const m of NAMES) { this.frac[m] = 0; this.cutE[m] = 0; } for (const o of ORGANE) this.org[o[0]] = 1;
     this.o2 = 1; this.hr = 72; this.phase = 0; this.press = 1; this.arrest = 0; this.inner = 0; this.coughT = 3; this.cuts = []; this.extra = []; this.dead = false; this.why = ''; this.ptQ = [];
     if (!first) {
-      const g = this.H.mesh.geometry; if (g.attributes.position !== this.orig.position || this.painted) { g.dispose(); for (const k in this.orig) g.setAttribute(k, this.orig[k]); this.orig.aBl.array.fill(0); this.orig.aBl.needsUpdate = true; this.painted = false; }
+      const g = this.H.mesh.geometry; if (g.attributes.position !== this.orig.position || this.painted) { g.dispose(); for (const k in this.orig) g.setAttribute(k, this.orig[k]); g.userData.voll = this.voll0; this.H.neuIndex(); this.orig.aBl.array.fill(0); this.orig.aBl.needsUpdate = true; this.painted = false; }
       for (const k in this.X) { const b = this.X[k]; b.enabled = false; b.used = false; } for (const k in js) { const j = js[k]; j.off = !n.active; j.a = B[PAR[k]]; j.la.copy(j.la0); } for (const m in this.save) { const s = this.save[m], b = B[m]; b.spheres = s.sp; b.im = s.im; b.ii.copy(s.ii); b.mass = s.m; } this.save = {};
       for (const m of NAMES) { B[m].lost = false; B[m].piece = 0; } for (const m in this.X) this.X[m].piece = 0; n.anim.noHand = { L: false, R: false }; if (this.xg) this.xrayColors();
     }
@@ -162,17 +163,22 @@ export class Damage {
     for (const a of all) if (!g.has(a)) { const st = [a]; id++; while (st.length) { const c = st.pop(); if (g.has(c)) continue; g.set(c, id); st.push(...adj.get(c)); } } for (const a of NAMES) if (SEG.test(a) && !g.has(a + 'x')) { /* ungeteilt: gehört zu a */ } return g;
   }
   // Mesh an der Ebene teilen und beide Seiten verschließen
-  clip(P, N, Rd, inv, dist, pb, db, base) {
-    const g = this.H.mesh.geometry, A = g.attributes, K = [['position', 3], ['color', 3], ['aSkin', 1], ['aX', 3], ['aBl', 2], ['normal', 3], ['skinIndex', 4], ['skinWeight', 4]], src = K.map(([k]) => A[k].array), out = K.map(() => []), cnt = A.position.count, sd = new Float32Array(cnt), p = src[0], si = src[6], sw = src[7];
-    for (let i = 0; i < cnt; i++) { let D = 0, dom = 0, dw = -1; for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (w <= 0) continue; const b = si[i * 4 + k]; if (dist.has(b)) D += w; if (w > dw) { dw = w; dom = b; } } const x = p[i * 3] - P.x, y = p[i * 3 + 1] - P.y, z = p[i * 3 + 2] - P.z; sd[i] = inv.has(dom) && x * x + y * y + z * z < Rd * Rd ? (x * N.x + y * N.y + z * N.z) || 1e-6 : D > 0.5 ? 1 : -1; }
-    const put = (i, s) => { for (let a = 0; a < 6; a++) { const n = K[a][1]; for (let k = 0; k < n; k++) out[a].push(src[a][i * n + k]); } for (let k = 0; k < 4; k++) { let b = si[i * 4 + k]; const w = sw[i * 4 + k]; if (w > 0) { if (s > 0 && !dist.has(b)) b = db; else if (s < 0 && dist.has(b)) b = pb; } out[6].push(b); out[7].push(w); } };
-    const loop = [], mix = (i, j, t, s) => { for (let a = 0; a < 6; a++) { const n = K[a][1]; for (let k = 0; k < n; k++) out[a].push(lerp(src[a][i * n + k], src[a][j * n + k], t)); } out[6].push(s > 0 ? db : pb, 0, 0, 0); out[7].push(1, 0, 0, 0); };
-    for (let i = 0; i < cnt; i += 3) {
-      const s = [sd[i], sd[i + 1], sd[i + 2]], c = (s[0] > 0) + (s[1] > 0) + (s[2] > 0); if (c === 0 || c === 3) { for (let k = 0; k < 3; k++) put(i + k, c ? 1 : -1); continue; }
-      const lone = c === 1 ? s.findIndex(q => q > 0) : s.findIndex(q => q <= 0), a = i + lone, b = i + (lone + 1) % 3, d = i + (lone + 2) % 3, sl = sd[a] > 0 ? 1 : -1, cut = (u, v) => { const du = Math.abs(sd[u]) === 1 ? (p[u * 3] - P.x) * N.x + (p[u * 3 + 1] - P.y) * N.y + (p[u * 3 + 2] - P.z) * N.z : sd[u], dv = Math.abs(sd[v]) === 1 ? (p[v * 3] - P.x) * N.x + (p[v * 3 + 1] - P.y) * N.y + (p[v * 3 + 2] - P.z) * N.z : sd[v]; return du * dv < 0 ? du / (du - dv) : 0.5; }, t1 = cut(a, b), t2 = cut(a, d);
-      put(a, sl); mix(a, b, t1, sl); mix(a, d, t2, sl); mix(a, b, t1, -sl); put(b, -sl); put(d, -sl); mix(a, b, t1, -sl); put(d, -sl); mix(a, d, t2, -sl); for (const [u, t] of [[b, t1], [d, t2]]) loop.push(V(lerp(p[a * 3], p[u * 3], t), lerp(p[a * 3 + 1], p[u * 3 + 1], t), lerp(p[a * 3 + 2], p[u * 3 + 2], t)));
+  clip(P, N, Rd, inv, dist, pb, db, base) { // indiziertes Netz: nur geschnittene Dreiecke werden neu gebaut
+    const g = this.H.mesh.geometry, A = g.attributes, K = ATTR.map(k => [k, A[k].itemSize, A[k].array, A[k].normalized]), cnt = A.position.count, I = g.userData.voll, sd = new Float32Array(cnt), p = A.position.array, si = A.skinIndex.array.slice(), sw = A.skinWeight.array; K[2][2] = si;
+    for (let i = 0; i < cnt; i++) { let D = 0, dom = 0, dw = -1; for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!w) continue; const b = si[i * 4 + k]; if (dist.has(b)) D += w; if (w > dw) { dw = w; dom = b; } } const x = p[i * 3] - P.x, y = p[i * 3 + 1] - P.y, z = p[i * 3 + 2] - P.z; sd[i] = inv.has(dom) && x * x + y * y + z * z < Rd * Rd ? (x * N.x + y * N.y + z * N.z) || 1e-6 : D > 127 ? 1 : -1; }
+    const out = K.map(() => []), ix = []; let nn = cnt; // neue Punkte hinten anhängen
+    const seite = (i, s) => { for (let k = 0; k < 4; k++) { const b = si[i * 4 + k]; if (!sw[i * 4 + k]) continue; if (s > 0 && !dist.has(b)) si[i * 4 + k] = db; else if (s < 0 && dist.has(b)) si[i * 4 + k] = pb; } };
+    const mix = (i, j, t, s) => { K.forEach(([k, n, a], q) => { if (q === 2) out[q].push(s > 0 ? db : pb, 0, 0, 0); else if (q === 3) out[q].push(255, 0, 0, 0); else for (let c = 0; c < n; c++) { const u = a[i * n + c], w = a[j * n + c]; out[q].push(k === 'aMi' || (k === 'aZp' && c === 3) ? u : a instanceof Float32Array ? u + (w - u) * t : Math.round(u + (w - u) * t)); } }); return nn++; };
+    const loop = [], T = A.aZp.array;
+    for (let i = 0; i < I.length; i += 3) {
+      const v = [I[i], I[i + 1], I[i + 2]], s = v.map(q => sd[q]), c = (s[0] > 0) + (s[1] > 0) + (s[2] > 0); if (c === 0 || c === 3) { ix.push(...v); continue; }
+      const lone = c === 1 ? s.findIndex(q => q > 0) : s.findIndex(q => q <= 0), a = v[lone], b = v[(lone + 1) % 3], d = v[(lone + 2) % 3], sl = sd[a] > 0 ? 1 : -1, ab = q => Math.abs(sd[q]) === 1 ? (p[q * 3] - P.x) * N.x + (p[q * 3 + 1] - P.y) * N.y + (p[q * 3 + 2] - P.z) * N.z : sd[q], cut = (u, w) => { const du = ab(u), dv = ab(w); return du * dv < 0 ? du / (du - dv) : 0.5; }, t1 = cut(a, b), t2 = cut(a, d), m1 = mix(a, b, t1, sl), m2 = mix(a, d, t2, sl), k1 = mix(a, b, t1, -sl), k2 = mix(a, d, t2, -sl);
+      ix.push(a, m1, m2, k1, b, d, k1, d, k2); if (T[a * 4 + 3] !== 1) for (const [u, t] of [[b, t1], [d, t2]]) loop.push(V(lerp(p[a * 3], p[u * 3], t), lerp(p[a * 3 + 1], p[u * 3 + 1], t), lerp(p[a * 3 + 2], p[u * 3 + 2], t)));
     }
-    this.cap(out, P, N, loop, pb, db, base); g.dispose(); K.forEach(([k, n], a) => g.setAttribute(k, k === 'skinIndex' ? new THREE.Uint16BufferAttribute(out[a], n) : new THREE.Float32BufferAttribute(out[a], n)));
+    for (let i = 0; i < cnt; i++) seite(i, sd[i] > 0 ? 1 : -1);
+    const cp = [[], [], [], [], [], [], [], []]; this.cap(cp, P, N, loop, pb, db, base); const m = cp[0].length / 3, by = x => Math.round(Math.max(-1, Math.min(1, x)) * 127); // Schnittfläche: eigene Punkte, Farbe steckt im Muskelfeld
+    for (let i = 0; i < m; i++) { K.forEach(([k, n], q) => { const o = out[q]; if (k === 'position') o.push(cp[0][i * 3], cp[0][i * 3 + 1], cp[0][i * 3 + 2]); else if (k === 'normal') o.push(cp[5][i * 3], cp[5][i * 3 + 1], cp[5][i * 3 + 2]); else if (k === 'skinIndex') o.push(cp[6][i * 4], 0, 0, 0); else if (k === 'skinWeight') o.push(255, 0, 0, 0); else if (k === 'aBl') o.push(0, cp[4][i * 2 + 1]); else if (k === 'aMa') o.push(by(cp[1][i * 3]), by(cp[1][i * 3 + 1]), by(cp[1][i * 3 + 2]), 0); else if (k === 'aZp') o.push(255, 255, 255, 5); else for (let c = 0; c < n; c++) o.push(0); }); ix.push(nn++); }
+    g.dispose(); K.forEach(([k, n, a, norm], q) => { const z = new a.constructor(a.length + out[q].length); z.set(a); z.set(out[q], a.length); g.setAttribute(k, new THREE.BufferAttribute(z, n, norm)); }); g.userData.voll = new Uint32Array(ix); this.H.neuIndex();
   }
   cap(out, P, N, loop, pb, db, base) {
     if (loop.length < 3) return; const c = V(); for (const q of loop) { q.addScaledVector(N, -v0.copy(q).sub(P).dot(N)); c.add(q); } c.multiplyScalar(1 / loop.length); const u = V(1, 0, 0).addScaledVector(N, -N.x); if (u.lengthSq() < 0.1) u.set(0, 0, 1).addScaledVector(N, -N.z); u.normalize(); const v = V().crossVectors(N, u), M = 16, rad = new Float32Array(M);
@@ -204,11 +210,11 @@ export class Damage {
     const m = this.H.mesh.material; m.transparent = on; m.opacity = on ? 0.2 : 1; m.depthWrite = !on; m.needsUpdate = true; if (on && !this.xg) this.buildX(); if (this.xg) for (const o of this.xg) o.m.visible = on; if (on) this.xrayColors(); this.xon = on;
   }
   buildX() {
-    this.xg = []; const bo = this.H.bones, add = (n, geo, key, c, p, r) => { const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, flatShading: true })); if (p) o.position.set(...p); if (r) o.rotation.set(...r); o.renderOrder = -0.5; bo[n].add(o); this.xg.push({ m: o, key, c, n }); return o; }, W = 0xf0e6d0, cyl = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 7);
+    this.xg = []; const bo = this.H.bones, add = (n, geo, key, c, p, r) => { const o = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 })); if (p) o.position.set(...p); if (r) o.rotation.set(...r); o.renderOrder = -0.5; bo[n].add(o); this.xg.push({ m: o, key, c, n }); return o; }, W = 0xf0e6d0, cyl = (r0, r1, h) => new THREE.CylinderGeometry(r0, r1, h, 16);
     for (const S of ['L', 'R']) { for (const [k, r] of [['uarm', 0.0125], ['thigh', 0.0165], ['shin', 0.0145]]) { const L = BONES[k + S].h[1]; add(k + S, cyl(r * 1.7, r, L), k + S, W, [0, L / 2, 0]); add(k + S + 'x', cyl(r, r * 1.6, L), k + S, W, [0, -L / 2, 0]); add(k + S, new THREE.IcosahedronGeometry(r * 1.9, 0), k + S, W, [0, L, 0]); } for (const d of [0.012, -0.012]) { add('farm' + S, cyl(0.009, 0.007, 0.13), 'farm' + S, W, [0, 0.065, d]); add('farm' + S + 'x', cyl(0.007, 0.0095, 0.13), 'farm' + S, W, [0, -0.065, d]); } for (let i = 0; i < 4; i++) add('hand' + S, cyl(0.005, 0.004, 0.07), 'hand' + S, W, [0, 0.02, 0.03 - i * 0.02]); add('foot' + S, new THREE.BoxGeometry(0.045, 0.03, 0.2), 'foot' + S, W, [0, -0.01, 0.01]); }
     for (let i = 0; i < 6; i++) { const y = 0.09 - i * 0.036, w = 0.1 + 0.035 * Math.sin((i + 1) / 6 * 2.4); const o = add('chest', new THREE.TorusGeometry(1, 0.055, 5, 18), 'chest', W, [0, y, -0.004], [Math.PI / 2 + 0.18, 0, 0]); o.scale.set(w, 0.088, 0.1); } add('chest', new THREE.BoxGeometry(0.022, 0.15, 0.012), 'chest', W, [0, 0.01, 0.088]); for (const [n, a, b] of [['chest', -0.13, 0.17], ['spine', -0.09, 0.09]]) for (let y = a; y <= b; y += 0.032) add(n, new THREE.BoxGeometry(0.03, 0.022, 0.03), n === 'chest' ? 'spine' : n, W, [0, y, -0.07]);
-    for (const s of [1, -1]) { const o = add('pelvis', new THREE.TorusGeometry(0.06, 0.017, 6, 12, 4.4), 'pelvis', W, [s * 0.065, 0.01, -0.01], [0, s * 0.7, s > 0 ? -0.6 : 0.6 + Math.PI - 4.4]); o.scale.z = 1.4; add('chest', cyl(0.007, 0.007, 0.15), 'chest', W, [s * 0.085, 0.118, 0.03], [0, 0, Math.PI / 2]); } const sk = add('head', new THREE.IcosahedronGeometry(0.075, 2), 'head', W, [0, 0.035, -0.01]); sk.scale.set(0.93, 1.12, 1.22); sk.material.transparent = true; sk.material.opacity = 0.45; add('jaw', new THREE.BoxGeometry(0.07, 0.022, 0.06), 'head', W, [0, -0.035, 0.06]); for (let y = -0.15; y < -0.07; y += 0.024) add('head', new THREE.BoxGeometry(0.026, 0.017, 0.026), 'head', W, [0, y, -0.02]);
-    for (const o of ORGANE) { const m = add(o[2], new THREE.IcosahedronGeometry(1, 2), 'o:' + o[0], o[5], o[3]); m.scale.set(...o[4]); if (o[0] === 'herz') this.heartM = m; }
+    for (const s of [1, -1]) { const o = add('pelvis', new THREE.TorusGeometry(0.06, 0.017, 6, 12, 4.4), 'pelvis', W, [s * 0.065, 0.01, -0.01], [0, s * 0.7, s > 0 ? -0.6 : 0.6 + Math.PI - 4.4]); o.scale.z = 1.4; add('chest', cyl(0.007, 0.007, 0.15), 'chest', W, [s * 0.085, 0.118, 0.03], [0, 0, Math.PI / 2]); } const sk = add('head', new THREE.IcosahedronGeometry(0.075, 6), 'head', W, [0, 0.035, -0.01]); sk.scale.set(0.93, 1.12, 1.22); sk.material.transparent = true; sk.material.opacity = 0.45; add('jaw', new THREE.BoxGeometry(0.07, 0.022, 0.06), 'head', W, [0, -0.035, 0.06]); for (let y = -0.15; y < -0.07; y += 0.024) add('head', new THREE.BoxGeometry(0.026, 0.017, 0.026), 'head', W, [0, y, -0.02]);
+    for (const o of ORGANE) { const m = add(o[2], new THREE.IcosahedronGeometry(1, 6), 'o:' + o[0], o[5], o[3]); m.scale.set(...o[4]); if (o[0] === 'herz') this.heartM = m; }
   }
   xrayColors() { for (const o of this.xg) { const c = o.m.material; if (o.key.startsWith('o:')) { const h = this.org[o.key.slice(2)]; c.color.set(o.c).lerp(new THREE.Color(0x1c0406), (1 - h) * 0.9); c.emissive.set(0xff2010).multiplyScalar(h < 0.75 ? 0.35 : 0); } else { const f = this.frac[o.key]; c.color.set(o.c); c.emissive.set(f >= 1 ? 0xd01808 : f >= 0.5 ? 0x7a4a00 : 0).multiplyScalar(0.8); } } }
 }
