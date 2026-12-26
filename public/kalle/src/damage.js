@@ -84,7 +84,7 @@ export class Damage {
   // ── Kreislauf ──
   update(dt) {
     const n = this.n, O = this.org, B = this.B, E = n.brain.emo; this.fresh = Math.max(0, this.fresh - dt);
-    const pump = this.dead ? 0 : clamp(O.herz * 1.6, 0, 1), lung = (O.lungeL + O.lungeR) / 2 * (0.15 + 0.85 * O.luftroehre), loss = 1 - n.blood;
+    const pump = this.dead ? 0 : clamp(O.herz * 1.6, 0, 1), lung = (O.lungeL + O.lungeR) / 2 * (0.15 + 0.85 * O.luftroehre) * (1 - 0.97 * (n.wuerge || 0)), loss = 1 - n.blood;
     if (O.herz < 0.12) this.arrest += dt; const want = this.dead || O.herz < 0.12 ? 0 : (68 + loss * 150 + clamp(n.totalPain, 0, 1.2) * 22 + n.brain.puste * 65 + E.angst * 25) * (n.blood < 0.42 ? n.blood / 0.42 : 1); this.hr += (want - this.hr) * (1 - Math.exp(-dt * (this.dead ? 0.7 : 0.9)));
     this.phase += dt * this.hr / 60; const beat = this.phase % 1; this.pulse = this.hr > 8 ? Math.exp(-beat * 5) : 0; this.press = clamp(n.blood * 1.35 - 0.3, 0, 1) * pump * (this.hr > 8 ? 1 : 0);
     // Blutverlust: offene Adern spritzen im Takt des Herzens, Organe bluten nach innen
@@ -93,7 +93,7 @@ export class Damage {
     this.inner = clamp(this.inner, 0, 0.03); const inn = (1 - O.leber) * 0.007 + (1 - O.milz) * 0.007 + (1 - O.niereL) * 0.003 + (1 - O.niereR) * 0.003 + (1 - O.darm) * 0.0018 + (1 - O.magen) * 0.0015 + (1 - O.herz) * 0.02 + (2 - O.lungeL - O.lungeR) * 0.0016 + this.inner; this.rate = (art + inn) * this.press; n.blood = Math.max(0, n.blood - this.rate * dt);
     if (!this.dead) {
       const sup = lung * clamp(this.press * 1.7, 0, 1); this.o2 = clamp(this.o2 + (sup > 0.42 ? (sup - 0.3) * 0.25 : (sup - 0.42) * 0.22) * dt, 0, 1); if (lung < 0.85) n.brain.puste = Math.max(n.brain.puste, clamp((1 - lung) * 0.85, 0, 0.9));
-      if (this.o2 < 0.3 && !n.out) n.knockout(6, 'Luftnot'); if (this.o2 <= 0.01) this.die(O.herz < 0.12 ? 'Herz getroffen' : lung < 0.42 ? 'erstickt' : 'verblutet'); if (n.blood < 0.3) this.die('verblutet');
+      if (this.o2 < 0.3 && !n.out) n.knockout(6, 'Luftnot'); if (this.o2 <= 0.01) this.die(O.herz < 0.12 ? 'Herz getroffen' : n.wuerge > 0.3 ? 'erwürgt' : lung < 0.42 ? 'erstickt' : 'verblutet'); if (n.blood < 0.3) this.die('verblutet');
       if ((O.lungeL < 0.7 || O.lungeR < 0.7 || O.luftroehre < 0.6 || O.magen < 0.5) && !n.out && (this.coughT -= dt) < 0) { this.coughT = 2.2 + R() * 3.5; this.cough(); }
       if (this.numb && n.state === 'up') n.fall('gelähmt');
     }

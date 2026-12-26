@@ -270,20 +270,21 @@ export function buildHuman(look = {}) {
     const v = V(0, 0, 0); for (let i = 0; i < p.count; i++) if (face(i)) { const s = m.get(key(i)); v.copy(s).normalize().lerp(V(n.getX(i), n.getY(i), n.getZ(i)), 0.25).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
   }
 
-  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: new THREE.Color(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: V(0, 0, 0) }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 } };
+  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: new THREE.Color(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: V(0, 0, 0) }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 }, uAuge: { value: V(0, 0, 0) }, uDreck: { value: new THREE.Vector2() } };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uni);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSkin; attribute vec3 aX; attribute vec2 aBl; varying vec2 vBl; varying vec3 vB, vX; varying float vS; uniform float uBr,uBe,uNos,uFlut,uT; uniform vec3 uCloth;').replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSkin; attribute vec3 aX; attribute vec2 aBl; varying vec2 vBl; varying vec3 vB, vX; varying float vS; uniform float uBr,uBe,uNos,uFlut,uT; uniform vec3 uCloth, uAuge;').replace('#include <begin_vertex>', `#include <begin_vertex>
       vB = position; vS = aSkin; vX = aX; vBl = aBl;
       { // Atmung: Brustkorb hebt und weitet sich, Bauch wölbt sich vor, Nasenflügel weiten sich
         float tr = 1.-smoothstep(.15,.215,abs(position.x)); vec3 od = normalize(vec3(position.x*.55,0.,position.z+.0001)); float fr = .45+.55*smoothstep(-.08,.1,position.z);
         float ch = exp(-pow((position.y-1.36)/.085,2.)), be = exp(-pow((position.y-1.13)/.075,2.)); transformed += od*(uBr*ch + uBe*be*smoothstep(-.02,.09,position.z))*fr*tr; transformed.y += uBr*.45*smoothstep(1.2,1.42,position.y)*(1.-smoothstep(1.46,1.5,position.y))*tr;
-        if(position.y>1.615 && position.y<1.64 && position.z>.09) transformed.x += sign(position.x)*uNos*smoothstep(.004,.016,abs(position.x)); }`)
+        if(position.y>1.615 && position.y<1.64 && position.z>.09) transformed.x += sign(position.x)*uNos*smoothstep(.004,.016,abs(position.x));
+        if(position.y>1.6 && position.z>.03){ vec2 e = vec2(abs(position.x)-.036, position.y-1.659); float sw = position.x>0. ? uAuge.x : uAuge.y; transformed += normalize(vec3(position.x*.8,-.01,position.z))*.0075*sw*exp(-dot(e,e)/.00055); } }`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed += uCloth*aX.x; { float rp = sin(uT*8.5+position.x*34.+position.y*27.)*.6+sin(uT*13.+position.z*41.)*.4; transformed += normalize(vec3(uCloth.x,0.,uCloth.z)+vec3(1e-4))*rp*aX.x*uFlut; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vB, vX; varying vec2 vBl; varying float vS; float gBlood = 0.; uniform float uScalp,uStub,uWet,uSweat; uniform vec4 uC[12]; uniform vec3 uHairC; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed;
+      varying vec3 vB, vX; varying vec2 vBl; varying float vS; float gBlood = 0.; uniform float uScalp,uStub,uWet,uSweat; uniform vec4 uC[12]; uniform vec3 uHairC; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed; uniform vec3 uAuge; uniform vec2 uDreck;
       float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -292,6 +293,9 @@ export function buildHuman(look = {}) {
       { float dt1 = n3(vB*620.); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC*.9, vX.y*uStub*(.18+.6*smoothstep(.5,.75,dt1))*.8); // Bartschatten
         diffuseColor.rgb = mix(diffuseColor.rgb, uHairC*.55, clamp(vX.z*uScalp,0.,1.)); }
       diffuseColor.rgb *= 1.-uWet*.45*(1.-vS);
+      if(vB.y>1.45){ float sw = vB.x>0. ? uAuge.x : uAuge.y; vec2 e = vec2(abs(vB.x)-.035, (vB.y-1.662)*1.1); float k = exp(-dot(e,e)/.0007)*sw*step(.04,vB.z); k *= .75+.5*n3(vB*190.); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.45,.16,.2), vec3(.2,.1,.25), clamp(k*1.4,0.,1.)), clamp(k*.95,0.,.85)*vS); // Veilchen
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(.72,.76,1.02), uAuge.z*.75*vS*smoothstep(1.46,1.56,vB.y)); }
+      { float f = smoothstep(-.03,.05,vB.z)*uDreck.x + smoothstep(.03,-.05,vB.z)*uDreck.y; float q = n3(vB*13.)*.62+n3(vB*47.)*.26+n3(vB*160.)*.12; diffuseColor.rgb *= mix(vec3(1.), vec3(.5,.42,.34)*(.8+.4*q), clamp(smoothstep(.86-f*.42,1.04-f*.36,q)*.95,0.,.9)*(1.-vS*.5)); }
       float nz = n3(vB*70.)*.6 + n3(vB*170.)*.4;
       for(int i=0;i<12;i++){ // uW: Bindeposition+Radius, uI: Blut, Bluterguss, Verband, Laufnase
         if(uW[i].w<=0.) continue;
@@ -367,15 +371,16 @@ function buildFace(head, C) {
   const tears = [1, -1].map(s => { const t = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 6, 5), new THREE.MeshStandardMaterial({ color: 0xbfe4f2, roughness: 0.1, transparent: true, opacity: 0.85 })); t.scale.set(0.8, 1.6, 0.6); t.visible = false; g.add(t); return { m: t, s, t: s > 0 ? 0 : 0.5 }; });
   g.traverse(o => { o.castShadow = false; });
 
+  const schwell = [0, 0];
   const st = { blink: 0, open: 0, smile: 0, wide: 0, up: 0, lid: 0, browIn: 0, browUp: 0, pucker: 0, sneer: 0, cry: 0 };
   const cur = { ...st }; let sig = '';
   return {
-    target: st, cur, eyes, hair: hairM,
+    lippen: [mouth.material[0], mouth.material[2]], lippenF: [lipD.clone(), lip.clone()], target: st, cur, schwell, lids, eyes, hair: hairM,
     update(dt, yaw, pitch, dil) {
       const k = 1 - Math.exp(-dt * 14); for (const n in st) if (n !== 'blink') cur[n] += (st[n] - cur[n]) * k; cur.blink = st.blink;
       eyes.forEach((e, i) => { e.g.rotation.set(pitch, yaw + (i ? 0.03 : -0.03), 0, 'YXZ'); e.pup.scale.setScalar(dil); });
       const cl = Math.min(1, cur.blink + Math.max(0, cur.lid)), wd = Math.max(0, -cur.lid);
-      for (const l of lids) { l.up.rotation.x = -0.2 - wd * 0.42 + cl * 0.86 + pitch * 0.45 * (1 - cl); l.lo.rotation.x = 0.52 + wd * 0.15 - cl * 0.34 - cur.smile * 0.12; }
+      lids.forEach((l, i) => { const sw = schwell[i] || 0, c = Math.max(cl, sw * 0.62); l.up.rotation.x = -0.2 - wd * 0.42 * (1 - sw) + c * 0.86 + pitch * 0.45 * (1 - c); l.lo.rotation.x = 0.52 + wd * 0.15 * (1 - sw) - c * 0.34 - cur.smile * 0.12; });
       for (const b of brows) { b.g.position.y = b.y + cur.browUp * 0.007 - Math.max(0, cur.browIn) * 0.004; b.g.rotation.z = -b.s * (-cur.browIn * 0.42); b.g.position.x = b.s * (0.032 - Math.max(0, cur.browIn) * 0.003); }
       const o = cur.open, w = 0.0245 + Math.max(-0.15, cur.smile) * 0.0075 + cur.wide * 0.005 - cur.pucker * 0.011 - o * 0.002;
       const key = [o, cur.smile, w, cur.sneer].map(x => x.toFixed(3)).join(); if (key !== sig) {
