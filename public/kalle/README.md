@@ -60,15 +60,21 @@ Bewegungsdaten: The data used in this project was obtained from mocap.cs.cmu.edu
 BVH-Umwandlung von Bruce Hahne (cgspeed), bezogen über github.com/una-dinosauria/cmu-mocap; beide geben die Daten ohne Einschränkung frei.
 Die Skripte, die daraus `gang.js`, `hiebdaten.js` und `daten/bewegung.bin` (`mm.py`, vorher `punch2.py`) und `daten/aufstehen.bin` (`auf.py`) machen, liegen in `tools/kalle-mocap/` (Pfade oben in den Dateien anpassen).
 
-## Aussehen (seit 26.12.2026)
+## Aussehen (seit 27.12.2026)
 
-Alles ist selbst modelliert und gerechnet, es gibt keine fremden Modelle, Bilder oder Scans.
+Echte Scan- und Fotodaten, alle frei nutzbar:
 
-- `daten/mensch.gz` – Körpernetz beider Personen (Fassung A Kalle, B Ralf). Gebaut von `tools/kalle-skulptur` im Hauptprojekt: `sdf.h` beschreibt jeden Muskel, Kopf (nach echten Kopfmaßen), Ohren, Hände und Kleidung als Distanzfeld, `bau.cpp` macht daraus Netz, Gewichte, Muskelanteile, Hautdicke und Verdeckung. `g++ -O3 -march=native -ffast-math -o bau bau.cpp -lpthread && ./bau mensch.bin && gzip -9 mensch.bin`
-- `src/koerper.js` lädt das Netz, wählt Shirt an/aus, streut Haarwurzeln, prüft Taps gegen den bewegten Körper
-- `src/haut.js` Haut, Stoff, Mimik im Shader · `src/gesicht.js` Augen, Wimpern, Brauen, Zähne, Stoppeln, Körperhaar
-- `src/muskeln.js` 22 Muskelgruppen je Seite: Anspannung aus Gelenken, Last, Griff und Anstrengung; Posen
-- `src/hair.js` Einzelhaare an simulierten Führungssträhnen, Streuung wie bei echten Haaren (Glanz, Durchlicht, Innenglanz)
-- `src/licht.js` Himmel, Umgebungslicht, HDR-Bild, Lichthof, Tiefenunschärfe · `src/stoffe.js` Holz, Beton, Metall, Lack · `src/natur.js` Laub, Boden, Hügel
+- **Kopf, Gesichtszüge, 50 Gesichtsausdrücke, Zähne**: USC ICT-FaceKit, MIT (`daten/ICT-FaceKit-LICENSE.txt`). Statistisches Modell aus vielen Scans, keine einzelne echte Person.
+- **Körper, Fotohäute, T-Shirt, Jeans, Stoffbilder**: MakeHuman, CC0 (Hautbilder und Kleidung über öffentliche Spiegel auf GitHub bezogen). Schuhe: eigenes Modell.
+
+Dateien
+
+- `daten/mensch2.gz` Netz (Kopf und Körper am Hals vernäht), Gewichte, Muskelanteile, Masken, 13 Körperformen, 28 Gesichtszüge, Mimik · `daten/kleider.gz` Shirt, Jeans, Schuhe für alle Körperformen · `daten/haut/*.webp` 17 Häute (m Mann, f Frau), werden einzeln nachgeladen · `daten/regler.json` Gesichtsregler. Gebaut mit `tools/kalle-mensch` im Hauptprojekt: `ict.py`, `reg.py` (MakeHuman-Kopf auf den Scan legen), `netz2.py`, `packen.py`, `back.py` (Häute), `kleider.py`, `regler.py`.
+- `src/koerper.js` DNA → Form (`netz`), Mimik als Textur (`Mimik`), Haarwurzeln (`streuer`), Taps (`strahl`) · `src/haut.js` Haut-Shader auf der Fotohaut, Unterwäsche (immer an) · `src/gesicht.js` Augen, Wimpern, gezeichnete Brauen (`brauen`)
+- `src/kleidung.js` Stoff: Punkte an kurzer Leine über der Haut (`mx`), Fäden dazwischen, `schneide` trennt Dreiecke entlang eines Schnitts, `trenne` mit abgetrennten Gliedern, `haengt` lässt lose Stücke fallen, `fluss` verteilt Blut und Wasser. Orte immer in der Bindepose.
+- `src/rinnsal.js` Blut, das über die Haut nach unten läuft und unter Stoff aufgesogen wird
+- `src/creator.js` Character Creator (Alter 20 bis 80), `LEUTE` sind die Vorlagen, gespeichert unter `kalle-mensch-<id>` im Browser
+- `src/hair.js` Frisuren: `feld` gibt die Wuchsrichtung vom Wirbel aus, `karte` die Schädelform, Unterstränge laufen über `iS` zusammen
+- `src/muskeln.js`, `src/licht.js`, `src/stoffe.js`, `src/natur.js` wie bisher
 
 Geometrie nur über `human.neuIndex()` neu wählen: `geometry.userData.voll` hält immer das ganze Netz, `geometry.index` nur den sichtbaren Teil.

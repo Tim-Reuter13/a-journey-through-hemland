@@ -1,0 +1,6 @@
+// gcc -O3 -march=native -ffast-math -shared -fPIC -o rast.so rast.c -lm : Z-Puffer mit Normalen/Farben je Punkt
+#include <math.h>
+#include <stdlib.h>
+void rast(const float*p,const float*n,const float*c,int nt,const int*t,int W,int H,float*z,unsigned char*o){ // p: Bildkoordinaten x,y,tiefe
+ float L[3]={.42f,.55f,.72f},K[3]={-.75f,.15f,.3f}; for(int k=0;k<nt;k++){const int*q=t+3*k;const float*a=p+3*q[0],*b=p+3*q[1],*d=p+3*q[2];float D=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);if(fabsf(D)<1e-9f)continue;int x0=fmaxf(0,floorf(fminf(a[0],fminf(b[0],d[0])))),x1=fminf(W-1,ceilf(fmaxf(a[0],fmaxf(b[0],d[0])))),y0=fmaxf(0,floorf(fminf(a[1],fminf(b[1],d[1])))),y1=fminf(H-1,ceilf(fmaxf(a[1],fmaxf(b[1],d[1]))));
+  for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){float u=((x-a[0])*(d[1]-a[1])-(y-a[1])*(d[0]-a[0]))/D,v=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/D,w=1-u-v;if(u<-1e-4||v<-1e-4||w<-1e-4)continue;float zz=w*a[2]+u*b[2]+v*d[2];int i=y*W+x;if(zz<z[i])continue;z[i]=zz;float N[3],C[3];for(int j=0;j<3;j++){N[j]=w*n[3*q[0]+j]+u*n[3*q[1]+j]+v*n[3*q[2]+j];C[j]=w*c[3*q[0]+j]+u*c[3*q[1]+j]+v*c[3*q[2]+j];}float l=sqrtf(N[0]*N[0]+N[1]*N[1]+N[2]*N[2])+1e-9f;float s=0,r=0;for(int j=0;j<3;j++){s+=N[j]/l*L[j];r+=N[j]/l*K[j];}s=fmaxf(0,s*.85f+.15f);r=fmaxf(0,r);for(int j=0;j<3;j++){float e=C[j]*(s*.95f+r*.25f+.14f);o[3*i+j]=255*powf(fminf(1,e),.4545f);}}}}
