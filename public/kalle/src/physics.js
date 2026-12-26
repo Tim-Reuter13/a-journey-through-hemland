@@ -173,6 +173,7 @@ export class World {
         const c = B[j]; if (!c.enabled || (b.asleep && c.asleep)) continue;
         if (b.human && b.human === c.human && (b.piece !== c.piece ? this.time < (this.cutT || 0) : !this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
         if (this.boden && b.human && c.human && b.human !== c.human && this.boden.durch(b, c)) continue;
+        if (b.human && c.human && b.human !== c.human && b.owner?.ringt && b.owner.ringt === c.owner?.ringt && b.owner.ringt.griffweg?.(b, c)) continue;
         if (b.ignore === c || c.ignore === b || (b.ignoreNpc && c.group === 'npc') || (c.ignoreNpc && b.group === 'npc') || (b.ignoreArms && c.isArm) || (c.ignoreArms && b.isArm)) continue;
         const RR = b.radius + c.radius + 0.08 + (b.v.length() + c.v.length()) * dt;
         if (b.p.distanceToSquared(c.p) > RR * RR) continue;
@@ -254,7 +255,7 @@ export class World {
     const r = tQ[2].copy(a.q).conjugate().multiply(b.q);
     if (limitRel(j, r, tL)) {
       const e = rotVec(tQ[5].copy(a.q).multiply(tL).multiply(tQ[2].copy(b.q).conjugate()), tV[4]), em = e.length();
-      if (em > 1e-5) { j.hot = em > 0.004; e.multiplyScalar(1 / em); j.over = Math.max(j.over || 0, em); twist(a, b, e, Math.min(em, 0.35) / (wAng(a, e) + wAng(b, e))); }
+      if (em > 1e-5) { j.hot = em > 0.025; e.multiplyScalar(1 / em); j.over = Math.max(j.over || 0, em); const zart = em < 0.03 ? 0.25 : em < 0.12 ? 0.25 + (em - 0.03) * 8.3 : 1; twist(a, b, e, Math.min(em, 0.35) * zart / (wAng(a, e) + wAng(b, e))); /* kleine Überschreitung federt aus, große sperrt sofort */ }
     }
     // 3) Gelenkpunkt
     const ra = tV[5].copy(j.la).applyQuaternion(a.q), rb = tV[6].copy(j.lb).applyQuaternion(b.q);
@@ -263,7 +264,11 @@ export class World {
   }
 
   solveGrip(g, h) { // Punktverbindung mit begrenzter Haltekraft
-    const a = g.a, b = g.b; if (!b.enabled) return; const ra = tV[5].copy(g.la).applyQuaternion(a.q), rb = tV[6].copy(g.lb).applyQuaternion(b.q), d = tV[7].copy(a.p).add(ra).sub(b.p).sub(rb), l = d.length(); g.err = l; if (l < 1e-6) return; d.multiplyScalar(1 / l); const lam = Math.min(l / (wAt(a, ra, d) + wAt(b, rb, d)), g.maxF * h * h); push(b, rb, d, lam); push(a, ra, d, -lam);
+    const a = g.a, b = g.b; if (!b.enabled) return; const ra = tV[5].copy(g.la).applyQuaternion(a.q), rb = tV[6].copy(g.lb).applyQuaternion(b.q), d = tV[7].copy(a.p).add(ra).sub(b.p).sub(rb), l = d.length(); g.err = l; if (l < 1e-6) return; d.multiplyScalar(1 / l); const W = wAt(a, ra, d) + wAt(b, rb, d);
+    if (g.weich) { // Griff einer Hand: gibt nach und dämpft, statt zwischen fest und lose zu springen
+      const pa = tV[10].copy(g.la).applyQuaternion(a.pq).add(a.pp), pb = tV[11].copy(g.lb).applyQuaternion(b.pq).add(b.pp), dC = tV[15].copy(a.p).add(ra).sub(pa).sub(tV[8].copy(b.p).add(rb).sub(pb)), D = dC.length(), k = g.maxF / 0.035; if (D > 1e-8) { dC.multiplyScalar(1 / D); const Wd = wAt(a, ra, dC) + wAt(b, rb, dC), lt = Math.min(D * 0.22 / Wd, g.maxF * 0.7 * h * h); push(b, rb, dC, lt); push(a, ra, dC, -lt); }
+      const lam = Math.min(l / (W + 1 / (k * h * h)), g.maxF * h * h); push(b, rb, d, lam); push(a, ra, d, -lam); return; }
+    const lam = Math.min(l / W, g.maxF * h * h); push(b, rb, d, lam); push(a, ra, d, -lam);
   }
   solveGrab(h) {
     const g = this.grab, b = g.body; if (!b.enabled) return; b.wake();
@@ -287,7 +292,7 @@ export class World {
     if (b && vn < b._rv) { b._rv = vn; b._rn.copy(n).negate(); }
     a.touching = b || 'world'; if (b) b.touching = a;
     if (Math.abs(n.y) < 0.5) a.wallHit = 1;
-    const corr = Math.min(depth, 2.5 * h + Math.max(0, -vn) * h * 1.2), lam = corr / (wa + wb);
+    const corr = Math.min(depth, (!b ? 1.6 : a.human || b.human ? 0.5 : 1.2) * h + Math.max(0, -vn) * h * 1.05), lam = corr / (wa + wb);
     push(a, ra, n, lam); if (b) push(b, rb, n, -lam);
     // Reibung auf Positionsebene
     const ra2 = tV[8].copy(ra), lpA = tV[10].copy(ra2).applyQuaternion(tQ[5].copy(a.q).conjugate()).applyQuaternion(a.pq).add(a.pp);

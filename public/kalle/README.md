@@ -21,9 +21,12 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/dreck.js` | Ringen im Stehen (Kragen, Klammer, Schwitzkasten, Würgen) und schmutzige Tricks: Sand, Tiefschlag, Finger ins Auge, Beißen, Waffe vom Boden, Werfen, vorgetäuschtes Aufgeben |
 | `src/ringen.js` | Bodenkampf: zwei Körper in einem gemeinsamen Rahmen, Griffe sind kraftbegrenzte Gelenke; Würgen, Schläge, Drehen, Robben zur Waffe, Abwerfen |
 | `src/reflexe.js` | Unwillkürliches: Zucken, Trefferreflexe, Festkrallen, Adrenalin, Benommenheit, müde Arme, Husten, Spucken, Ausrutschen, Hören, Schmutz, Versöhnen |
+| `src/echt.js` | Kampfgefühl: Klingenbindung, Knaufschlag, steckende Klinge, Entwaffnen, Fehlhieb, Antäuschen, Handwechsel, Atempause, Zögern, Schreckstarre, Anprall an Wände |
 | `src/combat.js` | Reaktionen auf Verletzungen, Kampf ohne Waffe, Kriechen; gilt für Kalle und den Gegner |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
 | `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
+
+POV: Knopf oben rechts wechselt zwischen außen, Kalle und Ralf (`setPov` in `main.js`); die Kamera folgt dem wirklichen Kopf, `uPov` blendet ihn aus.
 
 Lokal: `python3 -m http.server` und `http://localhost:8000/` öffnen. `?test=1` hält die Schleife an, dann steuert `window.KALLE`
 (`step()`, `draw(1, 1/60)`, `npc`, `brain`) die Simulation von Hand.

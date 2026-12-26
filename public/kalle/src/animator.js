@@ -55,7 +55,7 @@ export class Animator {
 
   setMode(m, fade = 0.3) {
     if (this.mode === m && m !== 'keys') return;
-    for (const n of NAMES) this.snap[n].copy(this.t[n].q); this.snapP = this.t.pelvis.p.clone();
+    for (const n of NAMES) this.snap[n].copy(this.t[n].q); this.snapP = this.t.pelvis.p.clone(); this.snapR = this.snapR || {}; for (const n of NAMES) if (PAR[n]) (this.snapR[n] = this.snapR[n] || new Quaternion()).copy(this.snap[PAR[n]]).conjugate().multiply(this.snap[n]);
     this.mode = m; this.fade = fade; this.fadeT = 0; if (m !== 'keys') this.keys = null;
   }
   static fill(list) {
@@ -144,7 +144,11 @@ export class Animator {
     // Überblendung beim Moduswechsel
     if (this.fade > 0) {
       this.fadeT += dt; const u = ss(this.fadeT / this.fade);
-      if (u >= 1) this.fade = 0; else if (!real) {
+      if (u >= 1) this.fade = 0; else if (!real && this.keys?.glied) { // am Boden: Gelenk für Gelenk überblenden, das Becken rollt um die Körperachse
+        const R1 = {}; for (const n of NAMES) if (PAR[n]) R1[n] = t[PAR[n]].q.clone().conjugate().multiply(t[n].q); const q0 = this.snap.pelvis, dq = t.pelvis.q.clone().multiply(q0.clone().conjugate()); if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w); let an = 2 * Math.acos(clamp(dq.w, -1, 1)); const ax = V(dq.x, dq.y, dq.z); if (ax.lengthSq() < 1e-8) ax.set(0, 1, 0); ax.normalize(); const rs = this.keys.rolle || 0; if (rs && an > 1.9 && ax.dot(V(0, 1, 0).applyQuaternion(q0)) * rs < 0) { an = TAU - an; ax.negate(); }
+        t.pelvis.q.setFromAxisAngle(ax, an * u).multiply(q0); t.pelvis.p.lerpVectors(this.snapP, t.pelvis.p.clone(), u); if (rs) t.pelvis.p.y += 0.05 * Math.sin(Math.PI * u);
+        for (const n of NAMES) if (PAR[n]) { t[n].q.copy(t[PAR[n]].q).multiply(this.snapR[n].clone().slerp(R1[n], u)); relOf(n); }
+      } else if (!real) {
         for (const n of NAMES) t[n].q.slerpQuaternions(this.snap[n], t[n].q.clone(), u);
         t.pelvis.p.lerpVectors(this.snapP, t.pelvis.p.clone(), u);
         for (const n of NAMES) if (PAR[n]) relOf(n);
@@ -243,6 +247,7 @@ export class Animator {
         if (this.mode === 'stand' && !this.fly && !this.man && O.P.y < lowY) { const hy = hip.y - (hip.y - an.y - v) + (lowY - O.P.y) - an.y; O.P.y = lowY; const r = Math.sqrt(Math.max(0.02, mx * mx - hy * hy)); if (hz > r) { const k = Math.min((hz - r) / hz, 0.09 / hz + 0.25 * (hz - r) / hz); f.pos.x += (hip.x - an.x) * k; f.pos.z += (hip.z - an.z) * k; } } }
     }
     { const d = y0 - O.P.y; if (this.dipS === undefined || !this.moving && this.moveBlend < 0.05) { this.dipS = d; this.dipV = 0; } else { const w = 26; this.dipV += ((d - this.dipS) * w * w - 2 * w * this.dipV) * dt; this.dipS += this.dipV * dt; } O.P.y = y0 - clamp(this.dipS, d - 0.018, d + 0.02); } // gleitend statt ruckartig
+    { const o = V().subVectors(O.P, this.pos); o.y = O.P.y - this.groundY; const q = this.offS = this.offS || o.clone(), v = this.offV = this.offV || V(); if (this.time - (this.offT || 0) > 0.05 || this.fly || this.man) { q.copy(o); v.set(0, 0, 0); } else { const w = 38, h = dt / 2; for (let i = 0; i < 2; i++) { const a = V().subVectors(o, q).multiplyScalar(w * w).addScaledVector(v, -2 * w), l = a.length(); if (l > 34) a.multiplyScalar(34 / l); v.addScaledVector(a, h); q.addScaledVector(v, h); } O.P.set(this.pos.x + q.x, this.groundY + q.y, this.pos.z + q.z); } this.offT = this.time; } // Hüfte beschleunigt nie schneller, als Beine es können
     O.sp.set(pit * -0.2 + this.crouch * 0.25 + ll.z * 0.25, Math.cos(ph) * (0.06 + 0.03 * run) * m, -roll * 0.55 - ll.x * 0.2); O.ch.set(this.crouch * 0.2 + ll.z * 0.25, Math.cos(ph) * (0.075 + 0.07 * run) * m, -roll * 0.5 - ll.x * 0.2 + noise(T * 0.4, 14) * 0.012 * sway);
     { const c = -this.hipR.y * 0.62; O.sp.y += c * 0.45; O.ch.y += c * 0.55; }
     O.hd.set(-pit * 0.6 - this.crouch * 0.4, -Math.cos(ph) * (0.065 + 0.1 * run) * m, 0);
@@ -396,7 +401,7 @@ export class Animator {
   // Arme drehen höchstens so schnell, wie Muskeln es können; nach einem Zielwechsel erst sanft
   calmArm(S, dt, relOf) {
     const h = this.hands[S], t = this.t, qc = t.chest.q.clone().conjugate(), L = h.lq || (h.lq = {}), id = h.tgt ? (h.tgt.grip ? h.tgt.item || 'g' : h.tgt) : null; if (id !== h.lid) { h.lid = id; h.since = 0; } h.since = (h.since ?? 1) + dt;
-    const skip = this.mode !== 'stand' || !h.lqT || this.time - h.lqT > 0.1, f = h.tgt?.fest ? 1.35 : h.tgt?.box ? 1 : lerp(0.42, 1, ss(h.since / 0.3)); h.lqT = this.time; let ch = false;
+    const skip = (this.mode !== 'stand' && !this.keys?.glied) || !h.lqT || this.time - h.lqT > 0.1, f = h.tgt?.fest ? 1.35 : h.tgt?.box ? 1 : lerp(0.42, 1, ss(h.since / 0.3)); h.lqT = this.time; let ch = false;
     for (const [n, w] of [['uarm' + S, 17], ['farm' + S, 25], ['hand' + S, 30]]) { const r = qc.clone().multiply(t[n].q); if (!skip && L[n]) { const a = L[n].angleTo(r), mx = w * f * dt; if (a > mx) { r.copy(L[n].clone().slerp(r, mx / a)); t[n].q.copy(t.chest.q).multiply(r); ch = true; } } if (ch) { relOf(n); r.copy(qc).multiply(t[n].q); } (L[n] = L[n] || new Quaternion()).copy(r); }
   }
 
@@ -424,14 +429,14 @@ export class Animator {
       if (c > 0.01) {
         const S = n.slice(-1);
         if (n === 'pelvis') { gp = 30; gr = 34; } else if (n === 'chest') { gp = 24; gr = 26; } else if (n === 'spine') { gp = 22; gr = 22; } else if (n === 'head') { gp = 20; gr = 24; }
-        else if (n.startsWith('foot')) { gp = 34; gr = 26; } else if (n.startsWith('thigh') || n.startsWith('shin')) { gp = 22; gr = 22; } else { gp = 15; gr = 15; if (this.keys?.contact && this.keys.contact[S === 'L' ? 0 : 1] > 0.5 && n.startsWith('hand')) gp = 34; if (this.hands[S]?.tgt?.grip) { gp = n.startsWith('hand') ? 30 : 20; gr = 22; } if (this.hands[S]?.tgt?.fest || this.keys?.fest) { gp = n.startsWith('hand') ? 38 : 26; gr = 28; } }
-        const k = Math.sqrt(c * (0.15 + 0.85 * s)); gp *= k; gr *= k; b.amax = (n === 'pelvis' || n.startsWith('foot') ? 130 : 90) * (0.2 + 0.8 * c * s) * (arm0(n) && (this.hands[n.slice(-1)]?.tgt?.fest || this.keys?.fest) ? 2.6 : this.tritt && n.endsWith(this.tritt.S) && /thigh|shin|foot/.test(n) ? 1.8 : 1); b.almax = 700 * (0.15 + 0.85 * c * s);
+        else if (n.startsWith('foot')) { gp = 34; gr = 26; } else if (n.startsWith('thigh') || n.startsWith('shin')) { gp = 22; gr = 22; } else { gp = 15; gr = 15; if (this.keys?.contact && this.keys.contact[S === 'L' ? 0 : 1] > 0.5 && n.startsWith('hand')) gp = 34; if (this.hands[S]?.tgt?.grip) { gp = n.startsWith('hand') ? 30 : 20; gr = 22; } if (this.haelt?.[S] && !this.keys) { gp *= 0.5; gr *= 0.6; } if (this.hands[S]?.tgt?.fest || this.keys?.fest) { const zu = this.keys?.fest && !this.keys.schlag?.[S]; gp = n.startsWith('hand') ? (zu ? 24 : 36) : zu ? 19 : 26; gr = zu ? 22 : 28; if (this.haelt?.[S]) { gp *= 0.45; gr *= 0.7; } } }
+        const k = Math.sqrt(c * (0.15 + 0.85 * s)); gp *= k; gr *= k; b.amax = (n === 'pelvis' || n.startsWith('foot') ? 130 : 90) * (0.2 + 0.8 * c * s) * (arm0(n) && (this.hands[n.slice(-1)]?.tgt?.fest || this.keys?.schlag?.[n.slice(-1)]) ? 2.6 : this.tritt && n.endsWith(this.tritt.S) && /thigh|shin|foot/.test(n) ? 1.8 : 1); b.almax = 700 * (0.15 + 0.85 * c * s);
       }
       const arm = /^(uarm|farm|hand)/.test(n), e = arm ? this.eff[n.slice(-1)] : 1, ti = arm ? this.tired[n.slice(-1)] : 0; if (arm) { gp *= e * e; gr *= e; }
       b.gp = gp; b.gr = gr; b.vmax = arm && c > 0.4 && this.mode === 'stand' && !b.lost ? 14 : 30; b.gscale = 1 - c * (keys ? 1 : 0.92) * (arm ? e * (1 - 0.22 * ti) : 1); b.adamp = c > 0.01 && !(arm && e < 0.6) ? 1.2 : 0.35;
       if (b.lost) { b.gp = b.gr = 0; b.gscale = 1; b.adamp = 0.5; const j = this.rag.joints[n]; if (j) { j.k = 0.6; j.maxT = 1.5; j.damp = 5; j.follow = 0; j.r0.copy(this.rel[n]); j.r1.copy(this.rel[n]); } continue; }
       const j = this.rag.joints[n];
-      if (j) { j.r0.copy(j.r1); j.r1.copy(this.rel[n]); if (j.r0.dot(j.r1) < 0) j.r1.set(-j.r1.x, -j.r1.y, -j.r1.z, -j.r1.w); j.k = j.k0 * s * (c > 0 ? 1 : 0.5) + 0.5; j.maxT = j.maxT0 * (0.03 + s * (c > 0 ? 1 : 0.55)); j.damp = lerp(4, j.damp0, s); j.follow = s > 0.3 ? 1 : 0; if (arm && c > 0) { const k = PASSIVE[n.slice(0, 4)] * (0.6 + 0.4 * s); j.k = lerp(k, j.k, e * e); j.damp = lerp(PASSIVE_D[n.slice(0, 4)], j.damp, e); j.follow *= lerp(0.55, 1, e); } }
+      if (j) { j.r0.copy(j.r1); j.r1.copy(this.rel[n]); if (j.r0.dot(j.r1) < 0) j.r1.set(-j.r1.x, -j.r1.y, -j.r1.z, -j.r1.w); j.k = j.k0 * s * (c > 0 ? 1 : 0.5) + 0.5; j.maxT = j.maxT0 * (0.03 + s * (c > 0 ? 1 : 0.55)); j.damp = lerp(4, j.damp0, s); j.follow = s > 0.3 ? 1 : 0; if (arm && c > 0) { const k = PASSIVE[n.slice(0, 4)] * (0.6 + 0.4 * s); j.k = lerp(k, j.k, e * e); j.damp = lerp(PASSIVE_D[n.slice(0, 4)], j.damp, e); j.follow *= lerp(0.55, 1, e); } if (arm && this.haelt?.[n.slice(-1)] && this.npc.ringt) { j.k *= n.startsWith('hand') ? 0.08 : 0.4; j.damp = Math.max(j.damp, 25); } }
     }
   }
 

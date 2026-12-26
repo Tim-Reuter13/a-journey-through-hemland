@@ -270,7 +270,7 @@ export function buildHuman(look = {}) {
     const v = V(0, 0, 0); for (let i = 0; i < p.count; i++) if (face(i)) { const s = m.get(key(i)); v.copy(s).normalize().lerp(V(n.getX(i), n.getY(i), n.getZ(i)), 0.25).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
   }
 
-  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: new THREE.Color(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: V(0, 0, 0) }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 }, uAuge: { value: V(0, 0, 0) }, uDreck: { value: new THREE.Vector2() } };
+  const uni = { uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uC: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uI: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: new THREE.Color(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: V(0, 0, 0) }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 }, uAuge: { value: V(0, 0, 0) }, uPov: { value: 0 }, uDreck: { value: new THREE.Vector2() } };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, uni);
@@ -284,10 +284,11 @@ export function buildHuman(look = {}) {
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       transformed += uCloth*aX.x; { float rp = sin(uT*8.5+position.x*34.+position.y*27.)*.6+sin(uT*13.+position.z*41.)*.4; transformed += normalize(vec3(uCloth.x,0.,uCloth.z)+vec3(1e-4))*rp*aX.x*uFlut; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vB, vX; varying vec2 vBl; varying float vS; float gBlood = 0.; uniform float uScalp,uStub,uWet,uSweat; uniform vec4 uC[12]; uniform vec3 uHairC; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed; uniform vec3 uAuge; uniform vec2 uDreck;
+      varying vec3 vB, vX; varying vec2 vBl; varying float vS; float gBlood = 0.; uniform float uScalp,uStub,uWet,uSweat; uniform vec4 uC[12]; uniform vec3 uHairC; uniform vec4 uW[12]; uniform vec4 uI[12]; uniform float uPale, uRed; uniform vec3 uAuge; uniform vec2 uDreck; uniform float uPov;
       float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
       float n3(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+      if(uPov>.5 && vB.y>1.47 && abs(vB.x)<.14) discard; // Ego-Sicht: der eigene Kopf steht nicht im Bild
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72,.70,.62), vS*uPale*.6);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.12,.62,.55), vS*uRed*.7);
       { float dt1 = n3(vB*620.); diffuseColor.rgb = mix(diffuseColor.rgb, uHairC*.9, vX.y*uStub*(.18+.6*smoothstep(.5,.75,dt1))*.8); // Bartschatten
@@ -375,7 +376,7 @@ function buildFace(head, C) {
   const st = { blink: 0, open: 0, smile: 0, wide: 0, up: 0, lid: 0, browIn: 0, browUp: 0, pucker: 0, sneer: 0, cry: 0 };
   const cur = { ...st }; let sig = '';
   return {
-    lippen: [mouth.material[0], mouth.material[2]], lippenF: [lipD.clone(), lip.clone()], target: st, cur, schwell, lids, eyes, hair: hairM,
+    lippen: [mouth.material[0], mouth.material[2]], lippenF: [lipD.clone(), lip.clone()], target: st, cur, gruppe: g, schwell, lids, eyes, hair: hairM,
     update(dt, yaw, pitch, dil) {
       const k = 1 - Math.exp(-dt * 14); for (const n in st) if (n !== 'blink') cur[n] += (st[n] - cur[n]) * k; cur.blink = st.blink;
       eyes.forEach((e, i) => { e.g.rotation.set(pitch, yaw + (i ? 0.03 : -0.03), 0, 'YXZ'); e.pup.scale.setScalar(dil); });
