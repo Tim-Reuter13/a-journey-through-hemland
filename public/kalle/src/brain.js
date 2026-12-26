@@ -10,6 +10,7 @@ import { Fence } from './fence.js';
 import { Fists } from './fists.js';
 import { Dreck } from './dreck.js';
 import { Reflexe } from './reflexe.js';
+import { Echt } from './echt.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp, R = Math.random;
 const pick = a => a[(R() * a.length) | 0], rr = (a, b) => a + R() * (b - a), sg = S => S === 'L' ? 1 : -1, other = S => S === 'L' ? 'R' : 'L';
@@ -21,7 +22,7 @@ export class Brain {
     this.need = { durst: 0.35, hunger: 0.25, muede: 0.15, langweile: 0.3, warm: 0 };
     this.emo = { freude: 0.25, angst: 0, wut: 0, trauer: 0, ekel: 0, schreck: 0 };
     this.trust = 0.7; this.puste = 0; this.cur = null; this.idleT = 1; this.claim = { L: null, R: null }; this.holding = null; this.holdT = 0;
-    this.mouth = { open: 0, t: 0, chew: 0 }; this.f = { lid: 0, smile: 0 }; this.foc = null; this.focT = 0; this.focPrio = 0; this.player = V(0, 1.6, 6); this.autonomy = true; this.log = 'schaut sich um'; this.onSay = null; this.sayT = 0; this.handSeen = 0; this.seen = {}; this.last = {}; this.blinkQ = 0; this.guard = 0; this.sighT = 20; this.cold = false; this.initCourse(); this.initCombat(); this.initReflexe();
+    this.mouth = { open: 0, t: 0, chew: 0 }; this.f = { lid: 0, smile: 0 }; this.foc = null; this.focT = 0; this.focPrio = 0; this.player = V(0, 1.6, 6); this.autonomy = true; this.log = 'schaut sich um'; this.onSay = null; this.sayT = 0; this.handSeen = 0; this.seen = {}; this.last = {}; this.blinkQ = 0; this.guard = 0; this.sighT = 20; this.cold = false; this.initCourse(); this.initCombat(); this.initReflexe(); this.initEcht();
   }
   // ── Äußerungen ──
   say(t, d = 2.2, prio = 0) { if (this.npc.out || !this.npc.active) return; if (this.npc.dmg?.org.luftroehre < 0.5 && !t.startsWith('*')) t = '*röchel*'; if (this.sayT > 0 && prio < (this.sayP || 0)) return; this.sayT = d; this.sayP = prio; if (this.onSay) this.onSay(t, d); }
@@ -64,7 +65,7 @@ export class Brain {
   feelPain(bone, sev, kind, w, dir) {
     const n = this.npc; if (n.out) return; this.trust = clamp(this.trust - (kind === 'sturz' ? 0 : sev * 0.22), 0, 1); this.feel('schreck', 0.3 + sev * 0.6); this.feel('angst', sev * (kind === 'schuss' ? 0.8 : 0.3)); if (kind === 'schlag' || kind === 'ding') this.feel('wut', sev * 0.5); this.feel('freude', -sev);
     if (sev > 0.08) { this.voice(sev > 0.85 ? 'schrei' : sev > 0.35 ? 'au' : 'uff', 0.4 + sev * 0.6, 0.35 + sev * 0.6, 0.3 + sev * 0.5); const W = { head: ['Au, mein Kopf!', 'Meine Birne!'], hand: ['Au! Meine Hand!', 'Meine Finger!'], foot: ['Mein Fuß! Au au au!', 'Aua, mein Zeh!'], shin: ['Aaah, mein Schienbein!', 'Schienbein!! Warum immer das?'], thigh: ['Mein Bein!', 'Aaah, mein Oberschenkel!'], spine: ['Uff… mein Bauch…', 'Mein Magen…'], chest: ['Agh… meine Brust!', 'Uff! Luft…'], pelvis: ['Meine Hüfte!', 'Au, nicht da!'], uarm: ['Mein Arm!', 'Aua, mein Arm!'], farm: ['Au! Mein Arm!', 'Mein Unterarm!'] }; if (sev > 0.18) this.say(pick(W[bone.replace(/[LR]$/, '')]), 1.8, 2); }
-    if (n.state === 'up' && w && this.foe && this.alive(this.foe) && this.cur?.name === 'kampf') { if (sev > 0.75 && R() < 0.5) { this.stop(); this.run('getroffen', this.reel(dir), 3, 'taumelt getroffen'); } this.holding = null; } else if (n.state === 'up' && w && sev > 0.12) { const A = this.A; if (A.mode === 'keys' && this.cur && !this.cur.sit) return; this.cur && this.stop(); this.run('schmerz', this.painReact(w, true), 3, 'hält sich ' + this.where(w)); }
+    if (n.state === 'up' && w && this.foe && this.alive(this.foe) && this.cur?.name === 'kampf') { if (kind !== 'schlag' && sev > 0.8 && this.starrT <= 0) this.starre(bone); else if (sev > 0.75 && R() < 0.5) { this.stop(); this.run('getroffen', this.reel(dir), 3, 'taumelt getroffen'); } this.holding = null; } else if (n.state === 'up' && w && sev > 0.12) { const A = this.A; if (A.mode === 'keys' && this.cur && !this.cur.sit) return; this.cur && this.stop(); this.run('schmerz', this.painReact(w, true), 3, 'hält sich ' + this.where(w)); }
     else if (w && !this.reachOf(w)) { this.holding = w; this.holdT = 6; }
   }
   *reel(dir) { const A = this.A; A.torsoT.set(0.35, rr(-0.3, 0.3), 0); A.crouch0 = 0.2; const d = V(dir?.x || 0, 0, dir?.z || 0); if (d.lengthSq() > 0.01) A.vel.addScaledVector(d.normalize(), 0.9); yield* this.wait(0.45); }
@@ -153,7 +154,7 @@ export class Brain {
     if ((this.sighT -= dt) < 0) { this.sighT = rr(30, 70); A.sigh = 1; if (!n.out) this.snd.breath(false, 0.5); }
     if (A.brIn !== this.pIn) { this.pIn = A.brIn; const near = clamp(1.6 - this.player.distanceTo(n.headPos) * 0.45, 0, 1), k = Math.max(this.puste * 0.9, near * 0.35, clamp(n.totalPain, 0, 1) * 0.3) * (n.out ? 0.5 : 1); if (k > 0.12) this.snd.breath(A.brIn, k); if (!A.brIn && this.cold) n.fx.breath(n, 1); }
     if (this.cold) { A.tremble0 = 0.75; } else A.tremble0 = 0; A.tremble0 += this.absturz * 0.9; n.sweat = clamp(n.sweat + dt * (N.warm > 0.35 ? 0.05 : -0.03), 0, 1); const rain = this.W.rain || 0; n.wet = clamp(n.wet + dt * (rain * 0.075 - (rain ? 0 : 0.011)), 0, 1);
-    this.attention(dt); this.wornHands(dt); this.posture(dt); this.faceUpdate(dt); this.reflex(dt);
+    this.attention(dt); this.wornHands(dt); this.posture(dt); this.faceUpdate(dt); this.reflex(dt); this.echtTick(dt);
   }
   lyingMind(dt) { if (this.npc.cr) return; const w = this.worst(0.15), A = this.A; if (w) { const S = this.holdHand(w); if (this.claim[S] !== 'wunde') { this.holding = w; A.setHand(S, this.holdTarget(w, S, false), 3.5); this.claim[S] = 'wunde'; } this.log = 'hält sich ' + this.where(w); this.focus(() => this.npc.B[w.bone].p, 0.5, 2); } if (R() < dt * 0.4 * this.npc.totalPain) this.voice(pick(['stoehn', 'uff', 'hm']), 0.5, 0.3); }
   attention(dt) {
@@ -395,3 +396,4 @@ Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fence)
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fists));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Dreck));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Reflexe));
+Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Echt));

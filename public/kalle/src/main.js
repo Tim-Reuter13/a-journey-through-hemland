@@ -33,20 +33,32 @@ function callFoe(at) {
 }
 function dismissFoe() { if (!foe?.active) return; foe.brain.stop(); foe.brain.foe = null; brain.foe = null; foe.setActive(false); if (brain.cur?.name === 'kampf') brain.stop(); }
 const say2 = (t, d) => { b2.textContent = t; b2T = d; b2.classList.add('on'); };
-const resize = () => { renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 56 : 42; cam.updateProjectionMatrix(); };
+const pov0 = () => { try { return !!pov; } catch { return false; } }; // vor dem ersten Bild gibt es die Ego-Sicht noch nicht
+const resize = () => { renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = pov0() ? (cam.aspect < 1 ? 88 : 72) : cam.aspect < 1 ? 56 : 42; cam.updateProjectionMatrix(); };
 let sized = false; addEventListener('resize', () => { sized = false; }); resize(); // Größe erst direkt vor dem Zeichnen ändern, sonst blitzt die leere Leinwand auf
 
 // ── Kamera ──
-const C = { yaw: 0.45, pitch: 0.2, dist: 4.4, tgt: V(0, 1, 0), dy: 0, dp: 0, shake: 0 };
+const C = { near0: cam.near, py: 0, pp: 0, yaw: 0.45, pitch: 0.2, dist: 4.4, tgt: V(0, 1, 0), dy: 0, dp: 0, shake: 0 };
 function camera(dt) {
   C.yaw += C.dy; C.pitch = clamp(C.pitch + C.dp, -0.05, 1.35); C.dy *= Math.exp(-dt * 9); C.dp *= Math.exp(-dt * 9);
   const c = npc.B.chest.p, p = npc.dmg.lost.has('pelvis') ? c : npc.B.pelvis.p, k = 1 - Math.exp(-dt * 4.5), duel = foe?.active && !foe.dmg.dead && (brain.foe || foe.brain.foe) && C.dist > 2.2 ? clamp(1 - (foe.B.chest.p.distanceTo(c) - 5) / 3, 0, 1) : 0; C.tgt.lerp(V((c.x + p.x) / 2, Math.max(0.35, (c.y + p.y) / 2 - 0.12), (c.z + p.z) / 2).lerp(npc.B.head.p, 1 - THREE.MathUtils.smoothstep(C.dist, 1.1, 2.6)), k * (C.dist < 1.6 ? 1.6 : 1)); C.off = C.off || V(); C.off.lerp(duel ? foe.B.chest.p.clone().sub(c).multiplyScalar(0.42 * duel).setY(0) : V(), 1 - Math.exp(-dt * 2.5)); C.tg0 = C.tg0 || V();
   const cp = Math.cos(C.pitch), o = V(Math.sin(C.yaw) * cp, Math.sin(C.pitch), Math.cos(C.yaw) * cp); const tg = C.tg0.copy(C.tgt).add(C.off); cam.position.copy(tg).addScaledVector(o, C.dist + C.off.length() * 0.5); cam.position.y = Math.max(0.15, cam.position.y); C.shake *= Math.exp(-dt * 4);
-  if (C.shake > 0.002) cam.position.add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(C.shake)); cam.lookAt(tg); brain.player.copy(cam.position);
+  if (C.shake > 0.002) cam.position.add(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(C.shake)); cam.lookAt(tg); brain.player.copy(cam.position); if (pov) povCam(dt);
   for (const f of W.fades) { // verdeckt der Block die Sicht, wird er durchsichtig
     let hit = false; for (let i = 1; i < 14 && !hit; i++) { const u = i / 14, x = C.tgt.x + (cam.position.x - C.tgt.x) * u, y = C.tgt.y + (cam.position.y - C.tgt.y) * u, z = C.tgt.z + (cam.position.z - C.tgt.z) * u; hit = y < f.H + 0.05 && Math.abs(x - f.x) < f.hx + 0.05 && Math.abs(z - f.z) < f.hz + 0.02 && u > 0.12; }
     f.o += ((hit ? 0.22 : 1) - f.o) * (1 - Math.exp(-dt * 8)); for (const m of f.m) { m.opacity = f.o; m.depthWrite = f.o > 0.9; } }
   const l = V(C.tgt.x, 0, C.tgt.z); W.sun.target.position.set(Math.round(l.x * 2) / 2 * (Math.abs(l.x) > 3 ? 0.6 : 0.35), 0, l.z > 7 ? Math.round(l.z) : l.z * 0.35); W.sun.position.set(9, 8.5, 8).add(W.sun.target.position);
+}
+
+// ── Ego-Sicht: die Kamera sitzt in den Augen, folgt dem wirklichen Kopf und lässt sich mit dem Finger ein Stück wegdrehen ──
+let pov = null; const PQ = new THREE.Quaternion(), HALB = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI), EYE = V(0, 1.667, 0.112).sub(BONES.head.c), PP = V(), PE = new THREE.Euler();
+function setPov(n) {
+  if (pov) { pov.human.uni.uPov.value = 0; pov.human.face.gruppe.visible = true; pov.hair.show?.(true); } pov = n; C.py = C.pp = 0; C.pn = true; cam.near = n ? 0.035 : C.near0; if (n) { n.human.uni.uPov.value = 1; n.human.face.gruppe.visible = false; n.hair.show?.(false); } cam.fov = n ? (innerWidth < innerHeight ? 88 : 72) : innerWidth < innerHeight ? 56 : 42; cam.updateProjectionMatrix(); const b = $('pov'); b.setAttribute('aria-pressed', !!n); b.textContent = n ? 'POV ' + (n === npc ? 'Kalle' : 'Ralf') : 'POV'; if (n) hint('Du siehst mit seinen Augen. Wischen dreht den Blick, noch mal tippen wechselt.');
+}
+function povCam(dt) {
+  if (!pov.active || pov.dmg.lost.has('head')) { setPov(null); return; } const h = pov.human.bones.head, d = pov.state === 'up' || pov.state === 'rising' ? 15 : 24; if (C.pn) { PQ.copy(h.quaternion); PP.copy(EYE).applyQuaternion(h.quaternion).add(h.position); C.pn = false; }
+  PQ.slerp(h.quaternion, 1 - Math.exp(-dt * d)); PP.lerp(V().copy(EYE).applyQuaternion(h.quaternion).add(h.position), 1 - Math.exp(-dt * 45)); if (!ptr.size) { const k = Math.exp(-dt * 0.9); C.py *= k; C.pp *= k; }
+  PE.setFromQuaternion(PQ.clone().multiply(HALB), 'YXZ'); const L = pov.anim.look; { const z = pov.brain.foe, on = z?.active && pov.state === 'up' && !pov.ringt && !pov.out && pov.brain.cur?.name === 'kampf' && !/holt|flieht/.test(pov.brain.log); C.pf = (C.pf || 0) + ((on ? 1 : 0) - (C.pf || 0)) * (1 - Math.exp(-dt * 4)); if (z && C.pf > 0.01) { const e = z.B.chest.p, y = Math.atan2(PP.x - e.x, PP.z - e.z); let dy = (y - PE.y) % 6.2832; if (dy > Math.PI) dy -= 6.2832; if (dy < -Math.PI) dy += 6.2832; PE.y += dy * 0.72 * C.pf; PE.x -= 0.14 * C.pf; } } /* im Kampf bleibt der Blick am Gegner */ PE.y += C.py + L.eyeY * 0.35; PE.x = clamp(PE.x + C.pp - L.eyeP * 0.35 - 0.05, -1.5, 1.5); PE.z *= pov.out || pov.state === 'down' ? 0.9 : 0.5; cam.position.copy(PP); if (C.shake > 0.002) { PE.x += (Math.random() - 0.5) * C.shake * 0.9; PE.y += (Math.random() - 0.5) * C.shake * 0.9; } cam.quaternion.setFromEuler(PE);
 }
 
 // ── Treffererkennung ──
@@ -106,7 +118,7 @@ cv.addEventListener('pointermove', e => {
   const o = ptr.get(e.pointerId); if (!o) return; const dx = e.clientX - o.x, dy = e.clientY - o.y; o.x = e.clientX; o.y = e.clientY;
   if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); C.dist = clamp(C.dist * pinch / (d || 1), 0.5, 13); pinch = d; C.dy = -dx * 0.0025; return; }
   if (!drag) return; if (drag.blade) { drag.moved = true; for (const q of e.getCoalescedEvents?.() || [e]) bladeMove(q); return; } if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 9) drag.moved = true;
-  if (drag.grab) { setRay(e); const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(V()), phys.grab.target), h = ray.ray.intersectPlane(pl, V()); if (h) { h.y = clamp(h.y, 0.05, 2.9); const c = C.tgt; h.x = clamp(h.x, c.x - 2.2, c.x + 2.2); h.z = clamp(h.z, c.z - 2.2, c.z + 2.2); phys.grab.target.copy(h); } } else if (drag.moved) { C.dy = -dx * 0.0062; C.dp = dy * 0.0045; }
+  if (drag.grab) { setRay(e); const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(cam.getWorldDirection(V()), phys.grab.target), h = ray.ray.intersectPlane(pl, V()); if (h) { h.y = clamp(h.y, 0.05, 2.9); const c = C.tgt; h.x = clamp(h.x, c.x - 2.2, c.x + 2.2); h.z = clamp(h.z, c.z - 2.2, c.z + 2.2); phys.grab.target.copy(h); } } else if (drag.moved && pov) { C.py = clamp(C.py - dx * 0.0055, -1.9, 1.9); C.pp = clamp(C.pp - dy * 0.0045, -1.1, 1); } else if (drag.moved) { C.dy = -dx * 0.0062; C.dp = dy * 0.0045; }
 });
 const endGrab = () => { if (phys.grab) { for (const n of people) n.brain.letGo(); phys.grab = null; } };
 const npcNear = e => people.some(n => { if (!n.active) return false; const p = n.B.chest.p.clone().project(cam); return Math.hypot((p.x + 1) / 2 * innerWidth - e.clientX, (1 - p.y) / 2 * innerHeight - e.clientY) < innerHeight * 0.32 / Math.max(0.6, cam.position.distanceTo(n.B.chest.p) / 3.2); });
@@ -156,6 +168,7 @@ let hintT = 0; const hint = t => { $('hint').textContent = t; hintT = 6; };
 tabs(); chips(); hint('Zieh an Kalle. Wischen dreht die Kamera, zwei Finger zoomen.');
 $('slow').onclick = () => { slow = slow === 1 ? 0.25 : 1; $('slow').setAttribute('aria-pressed', slow !== 1); };
 const near = on => { C.dist = on ? 1.15 : 4.4; $('near').setAttribute('aria-pressed', on); if (on) { C.yaw = npc.anim.yaw + 0.45; C.pitch = 0.08; } }; $('near').onclick = () => near(C.dist > 1.8);
+$('pov').onclick = () => setPov(!pov ? npc : pov === npc && foe?.active ? foe : null);
 $('snd').onclick = () => { sound.unlock(); sound.setOn(!sound.on); $('snd').setAttribute('aria-pressed', sound.on); };
 $('reset').onclick = () => { brain.course = null; brain.foe = null; dismissFoe(); brain.stop(); npc.dropAll(); npc.heal(); npc.out = false; npc.stun = 0; W.reset(); fx.clean(); npc.place(V(0, 0, 0.5), 0.2); npc.anim.keys = null; brain.trust = 0.7; Object.assign(brain.emo, { freude: 0.3, angst: 0, wut: 0, trauer: 0, ekel: 0, schreck: 0 }); quake = wind = rain = 0; sound.rain(false); brain.cold = false; npc.wet = npc.sweat = 0; mark.wind = mark.mond = mark.regen = mark.kalt = false; phys.gravity = -9.81; chips(); };
 $('card').onclick = () => { const c = $('card'); c.setAttribute('aria-expanded', c.getAttribute('aria-expanded') !== 'true'); };
@@ -168,9 +181,11 @@ const mood = () => { const E = brain.emo; if (npc.dmg.dead) return 'tot'; if (np
 // ── Sprechblase ──
 const bub = $('bubble'); let bT = 0; brain.onSay = (t, d) => { bub.textContent = t; bT = d; bub.classList.add('on'); };
 const pv = V(); function bubble(dt) { bT = bubble1(bub, bT, npc, dt); if (foe) b2T = bubble1(b2, b2T, foe, dt); }
-function bubble1(bub, bT, n, dt) { if (bT <= 0) return 0; bT -= dt; if (bT <= 0 || !n.active) { bub.classList.remove('on'); return 0; } pv.copy(n.human.bones.head.position).add(V(0, 0.27, 0)).project(cam); const w = bub.offsetWidth, h = bub.offsetHeight, x = clamp((pv.x + 1) / 2 * innerWidth - w / 2, 6, innerWidth - w - 6), y = clamp((1 - pv.y) / 2 * innerHeight - h - 8, 8, innerHeight - 200); bub.style.transform = `translate(${x}px,${y}px)`; return bT; }
+function bubble1(bub, bT, n, dt) { if (bT <= 0) return 0; bT -= dt; if (bT <= 0 || !n.active) { bub.classList.remove('on'); return 0; } if (n === pov) { bub.style.transform = `translate(${(innerWidth - bub.offsetWidth) / 2}px,${innerHeight * 0.17}px)`; return bT; } pv.copy(n.human.bones.head.position).add(V(0, 0.27, 0)).project(cam); const w = bub.offsetWidth, h = bub.offsetHeight, x = clamp((pv.x + 1) / 2 * innerWidth - w / 2, 6, innerWidth - w - 6), y = clamp((1 - pv.y) / 2 * innerHeight - h - 8, 8, innerHeight - 200); bub.style.transform = `translate(${x}px,${y}px)`; return bT; }
 
 // ── Hauptschleife ──
+let stop = 0, stopN = 0, herz = 0; W.treffer = (s, n) => { const t = phys.time; C.shake = Math.max(C.shake, s * 0.03 * (pov ? (n === pov ? 1.6 : 0.5) : 1)); if (s > 0.3 && t - stopN > 0.35) { stopN = t; stop = 0.025 + 0.06 * s; sound.tone(78, 36, 0.3 * s, 0.15); } };
+function not(real) { const n = pov || npc, k = n.dmg.dead ? 1 : clamp(Math.max((0.72 - n.blood) * 1.9, (0.75 - n.dmg.o2) * 1.6, brain.foe ? (n.brain.wack || 0) * 0.35 : 0), 0, 1), s = $('tunnel').style; not.k = (not.k || 0) + ((n.out ? 1 : k) - (not.k || 0)) * (1 - Math.exp(-real * 3)); const p = 0.5 + 0.5 * Math.max(0, Math.sin(herz * 6.28)); s.opacity = (not.k * (pov && n.out ? 1 : 0.55 + 0.3 * p)).toFixed(3); s.background = pov && n.out ? '#000' : ''; if (k > 0.25 && !n.dmg.dead && brain.npc.active) { herz += real * clamp(n.dmg.hr, 50, 190) / 60; if (Math.floor(herz) !== not.h) { not.h = Math.floor(herz); sound.tone(58, 40, 0.34 * k, 0.11); setTimeout(() => sound.tone(50, 34, 0.24 * k, 0.12), 170); } } }
 let slow = 1, acc = 0, last = performance.now(), ui = 0, ft = 16, slowN = 0; const H = 1 / 60;
 phys.onImpact = b => { if (b.group === 'npc' || b.held) return; const i = b.impact; if (i < 1.1) return; const now = phys.time; if (b.lastS && now - b.lastS < 0.09) return; b.lastS = now; for (const n of people) if (n.active) n.brain.hoert(b.p, i * (b.small ? 0.4 : 0.7)); b.isBall && b.half.x > 0.1 ? sound.bounce(i) : sound.knock(i * (b.small ? 0.5 : 1)); };
 export function step() {
@@ -188,7 +203,7 @@ export function draw(a, dt) {
   if (!sized) { sized = true; resize(); } camera(dt / (slow === 1 ? 1 : slow)); renderer.render(scene, cam);
 }
 function frame(t) {
-  requestAnimationFrame(frame); const real = Math.min(0.1, (t - last) / 1000); last = t; const dt = real * slow; acc = Math.min(acc + dt, 0.07); while (acc >= H) { step(); acc -= H; } draw(acc / H, dt); sound.beat(real); bubble(real);
+  requestAnimationFrame(frame); const real = Math.min(0.1, (t - last) / 1000); last = t; not(real); const dt = real * slow * (stop > 0 ? 0.12 : 1); stop -= real; acc = Math.min(acc + dt, 0.07); while (acc >= H) { step(); acc -= H; } draw(acc / H, dt); sound.beat(real); bubble(real);
   if (hintT > 0 && (hintT -= real) <= 0) $('hint').textContent = '';
   if ((ui -= real) < 0) { ui = 0.15; bars.forEach((b, i) => b.style.setProperty('--v', BARS[i][1]().toFixed(2))); $('mood').textContent = mood(); { const l = npc.dmg.list(); inj.textContent = l.slice(0, 6).join(' · ') + (l.length > 6 ? ' …' : ''); } $('doing').textContent = brain.log + (brain.course?.full && brain.course.t0 ? ' · ' + (phys.time - brain.course.t0).toFixed(0) + ' s' : ''); }
   ft += (real * 1000 - ft) * 0.03; if (ft > 27 && ++slowN > 90 && dpr > 0.9 && !q.has('test')) { slowN = 0; dpr = Math.max(0.85, dpr * 0.82); if (dpr < 1.1) W.sun.shadow.mapSize.width > 1024 && (W.sun.shadow.mapSize.set(1024, 1024), W.sun.shadow.map?.dispose(), W.sun.shadow.map = null); sized = false; ft = 18; }

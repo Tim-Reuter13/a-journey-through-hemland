@@ -84,7 +84,7 @@ export class Damage {
   // ── Kreislauf ──
   update(dt) {
     const n = this.n, O = this.org, B = this.B, E = n.brain.emo; this.fresh = Math.max(0, this.fresh - dt);
-    const pump = this.dead ? 0 : clamp(O.herz * 1.6, 0, 1), lung = (O.lungeL + O.lungeR) / 2 * (0.15 + 0.85 * O.luftroehre) * (1 - 0.97 * (n.wuerge || 0)), loss = 1 - n.blood;
+    const pump = this.dead ? 0 : clamp(O.herz * 1.6, 0, 1), lung = (O.lungeL + O.lungeR) / 2 * (0.15 + 0.85 * O.luftroehre) * (1 - 0.97 * (n.wuerge || 0)) * (1 - 0.22 * (n.last || 0)), loss = 1 - n.blood;
     if (O.herz < 0.12) this.arrest += dt; const want = this.dead || O.herz < 0.12 ? 0 : (68 + loss * 150 + clamp(n.totalPain, 0, 1.2) * 22 + n.brain.puste * 65 + E.angst * 25) * (n.blood < 0.42 ? n.blood / 0.42 : 1); this.hr += (want - this.hr) * (1 - Math.exp(-dt * (this.dead ? 0.7 : 0.9)));
     this.phase += dt * this.hr / 60; const beat = this.phase % 1; this.pulse = this.hr > 8 ? Math.exp(-beat * 5) : 0; this.press = clamp(n.blood * 1.35 - 0.3, 0, 1) * pump * (this.hr > 8 ? 1 : 0);
     // Blutverlust: offene Adern spritzen im Takt des Herzens, Organe bluten nach innen
