@@ -639,3 +639,11 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
   that is only held out does not cut.
 - [x] **NPC-Labor: old physics bugs**: sleeping bodies no longer shoot away when they wake up, arms no longer flip between two
   elbow solutions, and he no longer collapses when he brakes from a run.
+- [x] **NPC-Labor: no more wobbling** (owner's request: "a lot of the movement is still wobbly"): firmer, critically damped
+  muscles for trunk, head and arms, a smooth pelvis path that yields before the foot lands, less trunk twist, and arms only
+  flail when something really pushes him, not when he starts or stops running by himself.
+- [x] **NPC-Labor: arm stuck behind the back** (owner's report): bandaging a wound on the back wrapped the arm round the body.
+  Hands no longer cross the midline behind the back, and a watchdog leads a trapped arm back to the front.
+- [x] **NPC-Labor: fist fighting** (owner's request): `src/fists.js`, button "Faustkampf" — seven punches, two kicks, shoving,
+  guard, slipping, counters, knockdowns and giving up. Only real physical contact of fist or foot counts, forearms block.
+  In sword fights they also kick, and whoever has lost his sword defends himself.

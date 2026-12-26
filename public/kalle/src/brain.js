@@ -7,6 +7,7 @@ import { BOUND } from './world.js';
 import { Course } from './parcours.js';
 import { Combat } from './combat.js';
 import { Fence } from './fence.js';
+import { Fists } from './fists.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp, R = Math.random;
 const pick = a => a[(R() * a.length) | 0], rr = (a, b) => a + R() * (b - a), sg = S => S === 'L' ? 1 : -1, other = S => S === 'L' ? 'R' : 'L';
@@ -46,7 +47,7 @@ export class Brain {
     if (this.cur) { if (this.cur.prio > prio) return false; this.stop(); } this.cur = { name, gen, prio, label }; this.log = label; this.last[name] = this.npc.phys.time; return true;
   }
   stop() { const c = this.cur; if (!c) return; this.cur = null; if (this.inGen === c) c.kill = true; else try { c.gen.return(); } catch (e) { console.warn(e); } this.neutral(); }
-  neutral() { const A = this.A; this.guard = 0; this.mouth.pucker = 0; A.want.set(0, 0, 0); A.torsoT.set(0, 0, 0); A.headAddT.set(0, 0, 0); A.crouch0 = 0; A.shrug = 0; A.turnRate = 5; this.claim.L = this.claim.R = null; A.freeHands(); A.feet.forEach(f => { f.raise = 0; f.kick = 0; f.air = false; }); this.mouth.chew = 0; this.f.lid = 0; this.f.smile = 0; A.swagger = 0; A.hipBack = 0; A.stance = 0; A.man = null; A.fly = null; A.balF = 0; this.cpOn = false; this.cpFast = false; if (this.role === 'kalle') this.npc.world.water.visible = false; this.npc.dropAll(this.wantSword || (this.foe && this.alive(this.foe))); this.phaseK = null; this.bounced = false; this.A.duel = null; if (this.armed) { if (this.sw) { this.sw.clip = null; this.sw.two = 0; } this.gripHands(this.armed); this.hut('trage', 5); } else this.sw = null; this.npc.later(0.4, () => { for (const b of this.W.props) if (!b.held) { b.ignoreNpc = false; b.ignoreArms = false; } }); this.idleT = rr(0.3, 1.2); if (A.mode === 'keys' && this.npc.state === 'up') this.npc.stand(); }
+  neutral() { const A = this.A; this.guard = 0; this.mouth.pucker = 0; A.want.set(0, 0, 0); A.torsoT.set(0, 0, 0); A.headAddT.set(0, 0, 0); A.crouch0 = 0; A.shrug = 0; A.turnRate = 5; this.claim.L = this.claim.R = null; A.freeHands(); A.feet.forEach(f => { f.raise = 0; f.kick = 0; f.air = false; }); this.mouth.chew = 0; this.f.lid = 0; this.f.smile = 0; A.swagger = 0; A.hipBack = 0; A.stance = 0; A.tritt = null; this.phaseK = null; this.schlagS = null; this.dArt = null; A.man = null; A.fly = null; A.balF = 0; this.cpOn = false; this.cpFast = false; if (this.role === 'kalle') this.npc.world.water.visible = false; this.npc.dropAll(this.wantSword || (this.foe && this.alive(this.foe))); this.phaseK = null; this.bounced = false; this.A.duel = null; if (this.armed) { if (this.sw) { this.sw.clip = null; this.sw.two = 0; } this.gripHands(this.armed); this.hut('trage', 5); } else this.sw = null; this.npc.later(0.4, () => { for (const b of this.W.props) if (!b.held) { b.ignoreNpc = false; b.ignoreArms = false; } }); this.idleT = rr(0.3, 1.2); if (A.mode === 'keys' && this.npc.state === 'up') this.npc.stand(); }
   interrupt() { this.holding = null; this.stop(); }
   hand(S, t, rate) { this.claim[S] = t ? 'aktion' : null; this.A.setHand(S, t, rate); }
   focus(t, d = 2, prio = 1) { if (this.focT > 0 && prio < this.focPrio) return; this.foc = t; this.focT = d; this.focPrio = prio; }
@@ -68,6 +69,7 @@ export class Brain {
   worst(min = 0.2) { let b = null; for (const w of this.npc.wounds) if (!w.band && !this.reachOf(w) && w.pain > min && (!b || w.pain > b.pain)) b = w; return b; }
   holdHand(w) { const S = this.holdHand0(w), D = this.npc.dmg; return D.can(S) ? S : D.can(other(S)) && !w.bone.endsWith(other(S)) ? other(S) : S; }
   holdHand0(w) { // welche Hand kommt am besten hin?
+    if (this.reachOf(w) > 0) return w.local.x >= 0 ? 'L' : 'R'; // nach hinten nur auf der eigenen Seite
     const m = w.bone.match(/^(uarm|farm|hand)([LR])$/); if (m) return other(m[2]); const n = this.npc, bad = S => n.injury['uarm' + S] + n.injury['farm' + S] + n.injury['hand' + S] + (n.held[S] ? 0.3 : 0); const x = /thigh|shin|foot/.test(w.bone) ? sg(w.bone.slice(-1)) : w.local.x + (R() - 0.5) * 0.02; return (x * 3 + bad('R') - bad('L')) > 0 ? 'L' : 'R';
   }
   // Wie gut kommt er da hin? 0 leicht, 1 nur mit Mühe, 2 gar nicht (Schulterblätter, mittlerer Rücken)
@@ -153,6 +155,7 @@ export class Brain {
   }
   lyingMind(dt) { if (this.npc.cr) return; const w = this.worst(0.15), A = this.A; if (w) { const S = this.holdHand(w); if (this.claim[S] !== 'wunde') { this.holding = w; A.setHand(S, this.holdTarget(w, S, false), 3.5); this.claim[S] = 'wunde'; } this.log = 'hält sich ' + this.where(w); this.focus(() => this.npc.B[w.bone].p, 0.5, 2); } if (R() < dt * 0.4 * this.npc.totalPain) this.voice(pick(['stoehn', 'uff', 'hm']), 0.5, 0.3); }
   attention(dt) {
+    this.freeArms(dt);
     const L = this.A.look, n = this.npc; this.focT -= dt; if (this.focT <= 0) { this.focPrio = 0; this.foc = null; }
     if (!this.foc && !n.out) { // etwas Interessantes suchen
       const c = [], h = n.headPos, add = (p, w, d) => { const k = p.distanceTo(h); if (k > 0.5 && k < 13) c.push([p, w / (1 + k * 0.12), d]); };
@@ -161,6 +164,12 @@ export class Brain {
       let s = c.reduce((a, o) => a + o[1], 0) * R(); for (const o of c) if ((s -= o[1]) <= 0) { this.foc = o[0]; this.focT = o[2]; break; }
     }
     L.target = this.foc ? (typeof this.foc === 'function' ? this.foc() : this.foc) : null; if (L.target && !isFinite(L.target.x)) L.target = null;
+  }
+  // Hängt eine Hand hinter dem Rücken fest, führt er sie außen herum wieder nach vorn
+  freeArms(dt) {
+    const n = this.npc, A = this.A, c = n.B.chest; this.behind = this.behind || { L: 0, R: 0 }; if (n.state !== 'up' || A.mode !== 'stand') { this.behind.L = this.behind.R = 0; return; } const q = c.q.clone().conjugate();
+    for (const S of ['L', 'R']) { if (n.B['farm' + S].lost || this.freeing?.[S] > 0) { if (this.freeing?.[S] > 0 && (this.freeing[S] -= dt) <= 0 && A.hands[S].tgt?.frei) A.setHand(S, null, 3); continue; } const s = sg(S), h = n.B['hand' + S].p.clone().sub(c.p).applyQuaternion(q), f = n.B['farm' + S].p.clone().sub(c.p).applyQuaternion(q), hang = h.y < -0.62 && f.x * s > 0.1; const b = !hang && ((h.z < -0.07 && h.x * s < 0.16 && h.y < 0.14) || (f.z < -0.13 && f.x * s < 0.17));
+      this.behind[S] = b ? this.behind[S] + dt : Math.max(0, this.behind[S] - dt * 3); if (this.behind[S] > (this.log === 'kommt hinten nicht ran' ? 2.4 : 0.7)) { this.behind[S] = 0; if (A.hands[S].tgt?.grip) continue; (this.freeing = this.freeing || { L: 0, R: 0 })[S] = 0.7; this.claim[S] = null; if (this.holding) this.holding = null; A.setHand(S, { frei: 1, frame: 'chest', p: V(s * 0.4, -0.3, 0.16), n: V(-s, 0, 0), curl: 0.3, pole: V(s, -0.3, -0.5), speed: 9 }, 6); } }
   }
   idleLook(dt) { const y = this.A.lookYawWorld || 0; if (Math.abs(y) > 1.15 && this.foc && this.focT > 0.4) this.A.wantYaw = this.A.yaw + y * 0.8; }
   wornHands(dt) { // freie Hand hält blutende / schmerzende Stelle, auch beim Gehen
@@ -238,7 +247,7 @@ export class Brain {
   }
   *bandage() {
     const k = this.W.kit, n = this.npc, A = this.A; const todo = () => n.wounds.filter(w => (w.bleed > 0.03 || w.sev > 0.4) && !w.band && !w.palm && this.reachOf(w) < 2).sort((a, b) => b.bleed + b.sev - a.bleed - a.sev)[0]; if (!todo()) { const back = n.wounds.find(w => this.reachOf(w) === 2 && !w.band && (w.bleed > 0.03 || w.sev > 0.4)); if (back) { yield* this.backTry(back); this.say('Hinten schaff ich’s nicht. Verbindest du mich?', 2.6, 3); yield* this.wait(1.4); return; } this.say('Bin doch gar nicht verletzt.', 1.6); yield* this.wait(1); return; } this.say(pick(['Verbandskasten… wo ist der?', 'Ich brauch ’nen Verband!']), 2); if (!(yield* this.approach(k))) { this.say('Ich komm nicht an den Kasten!', 2); return; } const S0 = this.goodHand(); yield* this.reach(S0, () => k.p, { max: 1.2, tol: 0.16 }); this.snd.noise(1500, 1, 0.2, 0.08); this.hand(S0, null); A.torsoT.set(0, 0, 0); A.crouch0 = 0; yield* this.wait(0.3); this.log = 'verbindet sich';
-    for (let next = todo(); next; next = todo()) { const w = next; const S = this.holdHand(w), g = k => /thigh|shin|foot/.test(w.bone); this.holding = null; this.claim[S] = null; if (g()) { A.torsoT.set(0.6, 0, 0); A.crouch0 = /shin|foot/.test(w.bone) ? 0.8 : 0.2; } else A.torsoT.set(0.2, 0, 0); this.focus(() => n.B[w.bone].p, 3.2, 3); const t = this.holdTarget(w, S, false); t.osc = { d: V(1, 0, 0), f: 9, a: 0.05 }; this.hand(S, t, 5); if (!new RegExp(other(S) + '$').test(w.bone) || !/arm|hand/.test(w.bone)) { const o = this.holdTarget(w, other(S), false); o.osc = { d: V(-1, 0.3, 0), f: 9, a: 0.05 }; if (!/arm|hand/.test(w.bone)) this.hand(other(S), o, 5); } this.snd.tear(); for (let q = 0; q < 1; q += this.dt / 1.9) { w.band = Math.max(w.band, q); yield; } w.band = 1; w.bleed *= 0.1; w.pain *= 0.4; w.sev *= 0.6; n.injury[w.bone] *= 0.5; this.voice('uff', 0.35, 0.2); this.hand('L', null); this.hand('R', null); yield* this.wait(0.3); }
+    for (let next = todo(); next; next = todo()) { const w = next; const S = this.holdHand(w), g = k => /thigh|shin|foot/.test(w.bone); this.holding = null; this.claim[S] = null; if (g()) { A.torsoT.set(0.6, 0, 0); A.crouch0 = /shin|foot/.test(w.bone) ? 0.8 : 0.2; } else A.torsoT.set(0.2, 0, 0); this.focus(() => n.B[w.bone].p, 3.2, 3); const back = this.reachOf(w) > 0, t = this.holdTarget(w, S, false); t.osc = { d: V(1, 0, 0), f: 9, a: back ? 0.02 : 0.05 }; this.hand(S, t, 5); if (!back) if (!new RegExp(other(S) + '$').test(w.bone) || !/arm|hand/.test(w.bone)) { const o = this.holdTarget(w, other(S), false); o.osc = { d: V(-1, 0.3, 0), f: 9, a: 0.05 }; if (!/arm|hand/.test(w.bone)) this.hand(other(S), o, 5); } this.snd.tear(); for (let q = 0; q < 1; q += this.dt / 1.9) { w.band = Math.max(w.band, q); yield; } w.band = 1; w.bleed *= 0.1; w.pain *= 0.4; w.sev *= 0.6; n.injury[w.bone] *= 0.5; this.voice('uff', 0.35, 0.2); this.hand('L', null); this.hand('R', null); yield* this.wait(0.3); }
     A.crouch0 = 0; A.torsoT.set(0, 0, 0); this.feel('angst', -0.4); this.say(pick(['Hält. Hoffentlich.', 'So. Fast wie neu.', 'Das gibt ’ne Narbe.']), 2); yield* this.wait(0.8);
   }
   sitKeys(seat, relax = 0) { return [{ t: 0, p: [0, 0.95, 0], hw: [0, 0], fl: [0.12, 0, 0, 0], fr: [-0.12, 0, 0, 0] }, { t: 0.6, p: [0, 0.76, -0.12], pr: [0.55, 0, 0], c: [0.25, 0, 0], h: [-0.2, 0], hl: [0.2, 0.62, 0.1], hr: [-0.2, 0.62, 0.1], hw: [0.6, 0.6] }, { t: 1.2, p: [0, seat + 0.115, -0.3], pr: [0.02 - relax * 0.12, 0, 0], c: [0.12, 0, 0], h: [0, 0], fl: [0.13, 0, 0.1, 0], fr: [-0.13, 0, 0.1, 0], hl: [0.13, seat + 0.19, 0.02], hr: [-0.13, seat + 0.19, 0.02], hw: [1, 1], el: [1, -0.1, -0.8], er: [-1, -0.1, -0.8], cu: [0.4, 0.4] }]; }
@@ -381,3 +390,4 @@ export class Brain {
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Course));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Combat));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fence));
+Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fists));

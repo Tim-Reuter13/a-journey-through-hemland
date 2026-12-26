@@ -17,6 +17,7 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/blood.js` | Blut: Tropfen, Flecken nach Aufprallwinkel, Läufer, Lachen, Trocknen |
 | `src/sword.js` | Schwerter, Ständer, Griff, Klingenprüfung (trifft nur, wo die Klinge durchging) |
 | `src/fence.js` | Fechten: Huten, Hiebe, Stich, Paraden, Nachschlag, Schwert aufheben, Duell, Aufgeben. Das Schwert folgt einer Bahn, die Hände halten sich daran fest |
+| `src/fists.js` | Faustkampf: sieben Schläge, zwei Tritte, Stoßen, Deckung, Auspendeln, Benommenheit und K. o. Treffer zählen nur bei echtem Kontakt |
 | `src/combat.js` | Reaktionen auf Verletzungen, Kampf ohne Waffe, Kriechen; gilt für Kalle und den Gegner |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
 | `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
