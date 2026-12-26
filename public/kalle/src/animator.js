@@ -289,10 +289,10 @@ export class Animator {
     const K = this.keys; K.time = Math.min(K.end, K.time + dt * K.speed); if (K.time >= K.end) K.done = true;
     while (K.ev < K.keys.length && K.keys[K.ev].t <= K.time) { const e = K.keys[K.ev++].ev; if (e && K.onEvent) K.onEvent(e); }
     const P = K.cur = K.dyn ? K.dyn(K.time) : this.evalKeys(K), R = qy(K.frame.yaw), wd = a => V(a[0], a[1], a[2]).applyQuaternion(R).add(K.frame.pos);
-    O.P.copy(wd(P.p)); O.Qp.copy(R).multiply(qe(...P.pr)); O.sp.set(P.c[0] * 0.5, P.c[1] * 0.5, P.c[2] * 0.5); O.ch.copy(O.sp); O.hd.set(P.h[0], P.h[1], 0);
+    O.P.copy(wd(P.p)); O.Qp.copy(R).multiply(P.roh ? P.roh.q : qe(...P.pr)); O.sp.set(P.c[0] * 0.5, P.c[1] * 0.5, P.c[2] * 0.5); O.ch.copy(O.sp); O.hd.set(P.h[0], P.h[1], 0);
     for (const f of this.feet) {
       const a = P[f.S === 'L' ? 'fl' : 'fr'], g = { ...f, pitch: a[3], yaw: 0, lift: 0, raise: 0, rs: 0, kick: 0, pos: V(a[0], a[1], a[2]) }; const an = this.ankle(g).applyQuaternion(R).add(K.frame.pos);
-      O.feet[f.S] = { p: an, q: R.clone().multiply(qe(a[3], f.s * 0.1, 0)), pole: V(...P[f.S === 'L' ? 'kl' : 'kr']).applyQuaternion(R) };
+      const ro = P.roh?.[f.S]; O.feet[f.S] = { p: ro ? wd(ro.p) : an, q: R.clone().multiply(ro ? ro.q : qe(a[3], f.s * 0.1, 0)), pole: V(...P[f.S === 'L' ? 'kl' : 'kr']).applyQuaternion(R) };
       const i = f.s > 0 ? 0 : 1; O.arm[f.S] = { x: -0.1, z: 0.12, y: 0.1, e: 0.3, w: 0, key: P.hw[i] > 0.01 ? { p: wd(P[i ? 'hr' : 'hl']), w: P.hw[i], pole: V(...P[i ? 'er' : 'el']).applyQuaternion(R), curl: P.cu[i], n: K.palm ? K.palm.clone().applyQuaternion(R) : null } : null };
     }
     K.contact = P.gc;
@@ -327,7 +327,7 @@ export class Animator {
       const wt = h.loc.clone().add(OFF[U].a).applyQuaternion(base.q).add(base.p), wp2 = (g.pole || V(s * 0.6, -0.5, -0.7)).clone().applyQuaternion(base.q), e = ss(h.w);
       if (tgt) { wt.lerpVectors(tgt, wt.clone(), e); wp2.lerp(pole, 1 - e); w = lerp(w, 1, e); } else w = e;
       tgt = wt; pole = wp2; if (h.wT) h.curlT = g.curl ?? 0.3; else h.curlT = 0.32;
-    } else if (!a.key) { h.curlT = 0.45 + 0.2 * (this.run || 0) + this.tense * 0.3; h.fresh = true; }
+    } else if (!a.key) { h.curlT = this.bew?.kampf ? 1.1 : 0.45 + 0.2 * (this.run || 0) + this.tense * 0.3; h.fresh = true; }
     if (tgt && w > 0.001) {
       // Hand auf einem Bogen um die Schulter von der Ruhehaltung zum Ziel führen; so bleibt der Ellbogen immer ein Scharnier
       const pu = V(0, 0, -1).applyQuaternion(fkU), a0 = V(0, -LEN.ua, 0).applyQuaternion(fkU).add(V(0, -LEN.fa - LEN.ha, 0).applyQuaternion(fkF)), b0 = V().subVectors(tgt, sh), ra = a0.length(), rb = b0.length() || 1e-3, r = lerp(ra, rb, w);

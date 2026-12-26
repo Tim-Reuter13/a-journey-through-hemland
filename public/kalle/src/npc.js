@@ -1,6 +1,7 @@
 // Kalle: Körper + Reflexe. Hier liegt alles, was "von selbst" passiert –
 // Treffer spüren, taumeln, fallen, sich abfangen, aufstehen, bluten, humpeln, Wunden halten.
 // Was er *will*, steht in brain.js.
+import { daten, aufPose } from './bewegung.js';
 import { Vector3, Quaternion, MathUtils } from 'three';
 import { buildHuman, buildRagdoll, BONES, NAMES } from './human.js';
 import { Animator, qy, noise, angDiff, PAR } from './animator.js';
@@ -114,7 +115,7 @@ export class NPC {
     const tone = this.out ? 0.02 : 0.35 + 0.65 * clamp(this.blood * 1.5 - 0.45, 0, 1); A.tone += (tone - A.tone) * (1 - Math.exp(-dt * (this.out ? 9 : 2.5)));
     for (const n of NAMES) { const mx = this.state === 'falling' ? 0.55 : this.state === 'down' ? 0.42 : 1 - this.injury[n] * 0.35; A.str[n] += (mx - A.str[n]) * (1 - Math.exp(-dt * (A.str[n] > mx ? 8 : 3.2))); }
     A.limp.L = clamp((this.pain.thighL + this.pain.shinL + this.pain.footL) * 0.8 + (this.injury.thighL + this.injury.shinL + this.injury.footL) * 0.5, 0, 1); A.limp.R = clamp((this.pain.thighR + this.pain.shinR + this.pain.footR) * 0.8 + (this.injury.thighR + this.injury.shinR + this.injury.footR) * 0.5, 0, 1);
-    { const b = this.brain; A.stilArt = !b ? 0 : (this.injury.spine || 0) > 0.35 ? 3 : (b.wack || 0) > 0.3 || this.dmg.o2 < 0.75 ? 2 : b.emo.trauer > 0.5 || b.need.muede > 0.8 || this.blood < 0.72 ? 1 : 0; } // Bauch halten, benommen, müde und traurig gehen anders
+    { const b = this.brain; A.stilArt = !b ? 0 : (this.injury.spine || 0) > 0.35 ? 3 : (b.wack || 0) > 0.3 || this.dmg.o2 < 0.75 ? 2 : b.emo.trauer > 0.5 || b.need.muede > 0.8 || this.blood < 0.72 ? 1 : 0; const li = A.limp; if (Math.max(li.L, li.R) > 0.1 && A.stilArt !== 3) A.stilArt = li.R >= li.L ? 4 : 5; } // Bauch halten, benommen, müde und traurig gehen anders
     A.accel = (A.shoved > 0 || A.stagger > 0.5 ? lerp(2.2, 6.5, this.balance) : lerp(1.7, A.want.length() > 2 || A.vel.length() > 2 ? 3.9 : 2.7, this.balance) * (1 - 0.35 * (A.load || 0))) * (1 - 0.4 * Math.max(A.limp.L, A.limp.R));
     A.update(dt); this.heldItems(dt);
   }
@@ -191,6 +192,8 @@ export class NPC {
   rise() {
     const A = this.anim, B = this.B, f = V(0, 0, 1).applyQuaternion(B.chest.q), up = V(0, 1, 0).applyQuaternion(B.pelvis.q), supine = f.y > -0.1; let d = supine ? up.clone().negate() : up.clone(); d.y = 0; if (d.lengthSq() < 0.02) d.set(0, 0, 1);
     const yaw = Math.atan2(d.x, d.z), pos = B.pelvis.p.clone(); pos.y = this.phys.heightAt(pos.x, pos.z, pos.y + 0.1); A.freeHands(); for (const n of NAMES) { A.t[n].q.copy(B[n].q); A.t[n].p.copy(B[n].p); }
+    const seite = V(1, 0, 0).applyQuaternion(B.pelvis.q).y, W = (daten.auf || []).filter(k => (k.lage === 'rücken') === supine).flatMap(k => [[k, false, k.seite], [k, true, -k.seite]]).map(([k, sp, s]) => [k, sp, Math.abs(s - seite) + Math.random() * 0.35 + (k === this.letztAuf ? 0.3 : 0)]).sort((a, b) => a[2] - b[2])[0], heil = ['uarm', 'farm', 'hand', 'thigh', 'shin', 'foot'].every(b => ['L', 'R'].every(S => !B[b + S].lost && this.injury[b + S] < 0.75));
+    if (W && heil && pos.y < 0.3) { this.letztAuf = W[0]; const v = clamp(1.5 - this.totalPain * 0.35 - (1 - this.blood) * 0.7 - this.brain.need.muede * 0.3, 0.6, 1.5); A.playKeys({ pos, yaw }, [{ t: 0 }, { t: W[0].dauer }], { speed: v, fade: 0.55, dyn: t => aufPose(W[0], W[1], t) }).glied = 1; } else // nach echter Aufnahme, sonst mit Stützpunkten
     A.playKeys({ pos, yaw }, supine ? SUPINE() : PRONE, { speed: clamp(1.15 - this.totalPain * 0.3 - (1 - this.blood) * 0.6 - this.brain.need.muede * 0.25, 0.45, 1.2), fade: 0.7 }); this.riseKeys = supine; this.state = 'rising'; this.stateT = 0; this.riseK = 0; const zf = this.brain.foe, zl = zf && this.brain.alive(zf) && zf.state === 'up' && !zf.ringt ? zf.B.pelvis.p.distanceTo(B.pelvis.p) : 9; if (supine && zl < 2.3 && !this.brain.friede && this.dmg.can('L') && this.dmg.can('R') && Math.random() < 0.75) { this.riseK = 1.1 + Math.random() * 1.2; this.riseP = 0; const K = A.playKeys({ pos, yaw }, [{ t: 0 }, { t: 9 }], { fade: 0.55, dyn: () => this.krebs() }); K.glied = 1; this.brain.log = 'kriecht rückwärts weg'; if (Math.random() < 0.6) this.brain.say(['Bleib weg!', 'Warte… warte!', 'Nein, nein…'][Math.random() * 3 | 0], 1.5, 3); } A.ctrl = 0.05; if (this.totalPain > 0.3) this.sound.voice('uff', 0.5);
   }
   // Auf Händen und Fersen rückwärts: die Augen bleiben beim anderen
@@ -204,7 +207,7 @@ export class NPC {
   }
   ghost(on) { for (const n of NAMES) this.B[n].noStat = on; } // beim Klettern führen die Keyframes, nicht die Wandkollision
   // Von einer Keyframe-Haltung zurück in den freien Stand
-  stand() { this.ghost(false); const A = this.anim, K = A.keys; if (K) { const c = K.cur || A.evalKeys(K), R = qy(K.frame.yaw), p = V(c.p[0], 0, c.p[2]).applyQuaternion(R).add(K.frame.pos); p.y = K.frame.pos.y + Math.max(0, c.p[1] - 0.95); const yaw = K.frame.yaw, loc = [c.fl, c.fr].map(a => { const w = V(a[0], 0, a[2]).sub(V(c.p[0], 0, c.p[2])); return [w.x, 0, w.z]; }); A.setMode('stand', 0.35); A.resetFeet(p, yaw, loc); } else A.setMode('stand', 0.35); this.state = 'up'; this.stateT = 0; A.look.w = 1; }
+  stand() { this.ghost(false); const A = this.anim, K = A.keys; if (K) { const c = K.cur || A.evalKeys(K), R = qy(K.frame.yaw), p = V(c.p[0], 0, c.p[2]).applyQuaternion(R).add(K.frame.pos); p.y = K.frame.pos.y + Math.max(0, c.p[1] - 0.95); const yaw = K.frame.yaw + (c.dreh || 0), loc = [c.fl, c.fr].map(a => { const w = V(a[0], 0, a[2]).sub(V(c.p[0], 0, c.p[2])).applyAxisAngle(V(0, 1, 0), -(c.dreh || 0)); return [w.x, 0, w.z]; }); A.setMode('stand', 0.35); A.resetFeet(p, yaw, loc); } else A.setMode('stand', 0.35); this.state = 'up'; this.stateT = 0; A.look.w = 1; }
 
   // ── Körperhaushalt ──
   physiology(dt) {

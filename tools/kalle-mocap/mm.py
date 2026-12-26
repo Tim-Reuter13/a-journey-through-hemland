@@ -10,12 +10,16 @@ gehen = '16_11 16_12 16_13 16_17 16_18 16_19 16_20 16_33 16_34 16_47 16_58 38_04
 dreh = '09_12 69_06 69_11 69_12 69_13 69_15 69_16 69_17 69_18 69_20 69_24 69_28 69_31 69_34 69_38 69_39 69_42 69_45 69_48 69_50 69_56 113_17 131_09'
 renn = '16_08 16_35 16_36 16_37 16_39 16_41 16_42 16_43 16_44 16_45 16_48 16_49 16_51 16_53 16_55 16_57 35_17 35_19 35_22 09_01 09_03 104_06 104_08 104_09 104_10 104_53 104_54 104_56 104_57 127_03 127_04 127_05 127_09 127_11 127_16 127_17 127_18 127_19 127_20'
 steh = '137_28 40_10 113_21'
-stil = {1: '91_13 113_10', 2: '91_09', 3: '91_26'}
-CL = [(c, 0, a) for a, l in (('g', gehen), ('d', dreh), ('r', renn), ('s', steh)) for c in l.split()] + [(c, k, 't') for k, l in stil.items() for c in l.split()]
+boxen = '13_17 13_18 14_01 14_02 14_03 15_13 17_10 79_08 80_10'
+tritt = '141_14 143_24 144_05 144_10 135_04 135_07 135_11 74_04 74_05 74_06'
+stil = {1: '91_13 113_10', 2: '91_09', 3: '91_26', 4: '91_16 91_24 91_25 139_22'}
+CL = [(c, 0, a) for a, l in (('g', gehen), ('d', dreh), ('r', renn), ('s', steh), ('k', boxen), ('f', tritt)) for c in l.split()] + [(c, k, 't') for k, l in stil.items() for c in l.split()]
 FPS = 30; BEIN = .838; DY = .085
 def roty(a): return Ro.from_euler('y', np.asarray(a)[:, None])
 def yaw_of(M): return np.unwrap(np.arctan2(M[:, 0, 2], M[:, 2, 2]))
-def clip(name):
+from ereig import tritte
+FAUST = __import__('pickle').load(open('/home/claude/moc/faust.pkl', 'rb'))
+def clip(name, art='g'):
     m = load(f'{WURZEL}/data/{int(name.split("_")[0]):03d}/{name}.bvh'); st = max(1, round(1 / FPS / m['dt'])); ix = m['ix']; P0 = m['P'] * BEIN / .86
     G0 = m['G'][0]; P = gf(P0[1:], 1.2, axis=0)[::st]; G = m['G'][1:][::st]; D = lambda b: G[:, ix[b]] @ G0[ix[b]].T
     p = lambda b: P[:, ix[b]]
@@ -23,6 +27,12 @@ def clip(name):
     # Blickrichtung des Körpers: Becken und Schultern geglättet
     sh = p('LeftArm') - p('RightArm'); hp = p('LeftUpLeg') - p('RightUpLeg'); w = sh / np.linalg.norm(sh, axis=1)[:, None] + hp / np.linalg.norm(hp, axis=1)[:, None]
     yaw = np.unwrap(np.arctan2(-w[:, 2], w[:, 0])); yaw = gf(yaw, .17 * r, mode='nearest')
+    ereig = []; kampf = art in 'kf'
+    if kampf: # Blickrichtung = dorthin, wo die Schläge und Tritte hingehen
+        E = [(a / 4, c / 4, an, h[0]) for f, h, a, c, an in FAUST if f == name] if art == 'k' else [(q['a'] / 4, q['c'] / 4, q['an'], q['s'][0]) for q in tritte(name)]
+        if art == 'f': ereig = [[q['s'][0], round(q['a'] / 4, 1), round(q['c'] / 4, 1), round(q['e'] / 4, 1), q['h'], q['weit'], q['sp']] for q in tritte(name)]
+        basis = gf(yaw, .45 * r, mode='nearest'); d = np.array([(e[2] - basis[min(n - 1, int(e[1]))] + np.pi) % (2 * np.pi) - np.pi for e in E]); t0 = np.array([e[1] for e in E]); med = np.median(d); gut = abs(d - med) < .7; gut |= not gut.any(); W0 = np.exp(-(((np.arange(n)[:, None] - t0[gut]) / (.7 * r)) ** 2) / 2) + 1e-6
+        yaw = basis + (W0 * d[gut]).sum(1) / W0.sum(1); yaw = gf(yaw, .15 * r, mode='nearest')
     root = gf((p('LeftUpLeg') + p('RightUpLeg'))[:, [0, 2]] / 2, .16 * r, axis=0, mode='nearest'); Y = roty(yaw); Yi = Y.inv()
     # Füße
     F = []; boden = []
@@ -47,10 +57,12 @@ def clip(name):
     loc = lambda q: Yi.apply(np.stack([q[:, 0] - root[:, 0], q[:, 1] if q.shape[1] > 2 else np.zeros(n), q[:, -1] - root[:, 1]], 1))
     hm = (p('LeftUpLeg') + p('RightUpLeg')) / 2; pc = hm + R(H).apply([0, .035, 0]); pc[:, 1] += DY - ay0 - kor
     pl = loc(pc); mz = np.mean([loc(fe[i][0])[:, 2] for i in (0, 1)], 0); vv = np.linalg.norm(np.gradient(root, dt, axis=0), axis=1); m0 = (vv < .12) & kon[0] & kon[1]; hv = np.median((pl[:, 2] - mz)[m0]) if m0.sum() > 15 else .095
-    ver = np.clip(hv - .04, 0, .1); pl[:, 1] += .009; Qh = Yi * R(H); Qc = R(H).inv() * R(C); Qk = R(C).inv() * R(D('Head'))
+    ver = .05 if kampf else np.clip(hv - .04, 0, .1); pl[:, 1] += .009; Qh = Yi * R(H); Qc = R(H).inv() * R(C); Qk = R(C).inv() * R(D('Head'))
     eh, ec, ek = [q.as_euler('YXZ')[:, [1, 0, 2]] for q in (Qh, Qc, Qk)]
     # Neutralhaltung angleichen: jeder Darsteller steht im Skelett etwas anders, Kalle aber immer gleich
-    v0 = np.median(np.linalg.norm(np.gradient(root, dt, axis=0), axis=1)); ze = (.02 + .03 * v0, .05 + .02 * v0); eh[:, 0] += ze[0] - np.median(eh[:, 0]); ec[:, 0] += ze[1] - np.median(ec[:, 0]); ek[:, 0] -= np.median(ek[:, 0] + eh[:, 0] + ec[:, 0]) - .03
+    v0 = np.median(np.linalg.norm(np.gradient(root, dt, axis=0), axis=1)); ze = (.02 + .03 * v0, .05 + .02 * v0); roh = (np.median(eh[:, 0]), np.median(ec[:, 0]))
+    if kampf: ze = (np.clip(roh[0], -.05, .15), np.clip(roh[1], .06, .3))
+    eh[:, 0] += ze[0] - np.median(eh[:, 0]); ec[:, 0] += ze[1] - np.median(ec[:, 0]); ek[:, 0] -= np.median(ek[:, 0] + eh[:, 0] + ec[:, 0]) - .03
     for e in (eh, ec, ek): e[:, 2] -= np.clip(np.median(e[:, 2]), -.08, .08)
     if name[:4] == '127_': pl[:, 1] += .03
     cols = [pl, eh, ec, ek]
@@ -64,11 +76,18 @@ def clip(name):
         cols += [np.stack([l[:, 0], hy[i], l[:, 2], fyl, np.where(kon[i] & (abs(pi) < .05), 0, pi), kp], 1)]
     vr = np.gradient(root, dt, axis=0); vl = Yi.apply(np.stack([vr[:, 0], np.zeros(n), vr[:, 1]], 1)); yr = np.gradient(yaw, dt)
     cols += [np.stack([vl[:, 0], vl[:, 2], yr, kon[0] * 1., kon[1] * 1.], 1)]
-    return dict(name=name, D=np.concatenate(cols, 1), root=root, yaw=yaw, n=n, dt=dt, ay0=ay0, pit0=pit0)
+    if art == 'k': # Schläge kennzeichnen, damit die Beinarbeit nicht mitten in einem Schlag einsteigt
+        fl = np.zeros(n); 
+        for a, c, an, _ in E: fl[max(0, int(a) - 1):int(c) + 7] = 1
+        for S in ('Left', 'Right'): h = Yi.apply(p(S + 'Hand') - p('Spine1')); fl[np.linalg.norm(np.gradient(gf(h, 1, axis=0), dt, axis=0), axis=1) > 2.2] = 1
+        cols[-1] = np.concatenate([cols[-1], fl[:, None]], 1)
+    else: cols[-1] = np.concatenate([cols[-1], np.zeros((n, 1))], 1)
+    print(name, art, 'neigung', np.round(roh, 2), 'vorn', round(float(np.median(cols[6][:, 2] - cols[7][:, 2])), 2)) if kampf else None
+    return dict(ereig=ereig, name=name, D=np.concatenate(cols, 1), root=root, yaw=yaw, n=n, dt=dt, ay0=ay0, pit0=pit0)
 if __name__ == '__main__':
     A = []
     for c, s, a in CL:
-        try: q = clip(c)
+        try: q = clip(c, a)
         except Exception as e: print(c, 'FEHLER', repr(e)[:100]); continue
         q['stil'] = s; q['art'] = a; A.append(q)
     print(len(A), 'Clips', sum(q['n'] for q in A), 'Bilder', sum(q['n'] for q in A) / FPS, 's')
@@ -76,10 +95,10 @@ if __name__ == '__main__':
     # Packen: zweite Differenzen als Zickzack-Varints
     SK = 2000; out = bytearray(); kopf = []
     for q in A:
-        D = q['D'].copy(); D = np.concatenate([D[:, :-2], (D[:, -2:-1] + 2 * D[:, -1:]) / SK], 1); I = np.round(D * SK).astype(np.int64); d = I.copy(); d[1:] = np.diff(I, axis=0); d2 = d.copy(); d2[2:, :-1] = np.diff(d[1:, :-1], axis=0); z = np.where(d2 >= 0, 2 * d2, -2 * d2 - 1).T.ravel()
+        D = q['D'].copy(); D = np.concatenate([D[:, :-3], (D[:, -3:-2] + 2 * D[:, -2:-1] + 4 * D[:, -1:]) / SK], 1); I = np.round(D * SK).astype(np.int64); d = I.copy(); d[1:] = np.diff(I, axis=0); d2 = d.copy(); d2[2:, :-1] = np.diff(d[1:, :-1], axis=0); z = np.where(d2 >= 0, 2 * d2, -2 * d2 - 1).T.ravel()
         for x in z.tolist():
             while x > 127: out.append(x & 127 | 128); x >>= 7
             out.append(x)
-        kopf.append([q['name'], q['n'], q['stil'], q['art']])
+        kopf.append([q['name'], q['n'], q['stil'], q['art']] + ([q['ereig']] if q['ereig'] else []))
     H = json.dumps(dict(sk=SK, sp=I.shape[1], fps=FPS, clips=kopf), separators=(',', ':')).encode()
     import os; os.makedirs(os.path.dirname(ZIEL), exist_ok=True); open(ZIEL, 'wb').write(struct.pack('<I', len(H)) + H + bytes(out)); print('Spalten', I.shape[1], 'Größe', os.path.getsize(ZIEL))

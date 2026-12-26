@@ -662,3 +662,9 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
   1.4 MB). `public/kalle/src/bewegung.js` searches the best matching moment by feet, speed and the path of the next second,
   hides the switches with inertialization and locks standing feet. Recorded styles for sad/tired, dazed and belly pain.
   Fights, limping, climbing and shoves stay procedural/physical. Database builder: `tools/kalle-mocap/mm.py`.
+- [x] **NPC lab: combat from real recordings** (owner's request: "the same for combat"): footwork and guard come from six
+  boxers via motion matching (filtered by lead foot), punches and kicks play as full-body clips whose fist or foot is warped
+  onto the target, two new kicks (side kick, head kick), sword strokes borrow legs, hips and torso from a punch with the same
+  weight transfer (the blade path stays authored), limping and getting up from the ground are recorded too. Light hits push
+  him and the feet catch up; strong ones still belong to the physics. Data: `daten/bewegung.bin` (130 clips, 2 MB) and
+  `daten/aufstehen.bin`; builders in `tools/kalle-mocap/`.

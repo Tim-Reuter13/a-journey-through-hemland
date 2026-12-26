@@ -213,7 +213,7 @@ export class Brain {
 
   // ── Bausteine ──
   *wait(t) { for (let e = 0; e < t; e += this.dt) yield; }
-  speed(run) { const n = this.npc, l = Math.max(this.A.limp.L, this.A.limp.R); return (run ? lerp(3.5, 2.4, this.puste) : 1.28 - this.need.muede * 0.25 - this.emo.trauer * 0.35 + this.emo.angst * 0.3 + this.emo.wut * 0.25) * (1 - l * 0.62) * lerp(0.6, 1, n.blood) * (run ? 1 : [1, 0.85, 0.62, 0.85][this.A.stilArt || 0]); }
+  speed(run) { const n = this.npc, l = Math.max(this.A.limp.L, this.A.limp.R); return (run ? lerp(3.5, 2.4, this.puste) : 1.28 - this.need.muede * 0.25 - this.emo.trauer * 0.35 + this.emo.angst * 0.3 + this.emo.wut * 0.25) * (1 - l * 0.62) * lerp(0.6, 1, n.blood) * (run ? 1 : [1, 0.85, 0.62, 0.85, 1, 1][this.A.stilArt || 0]); }
   *walk(to, o = {}) {
     const A = this.A, n = this.npc; if (A.mode !== 'stand') n.stand(); if (A.groundY > 0.7 && !o.top) yield* this.climbDown(); const g = V(clamp(to.x, BOUND.x0, BOUND.x1), 0, clamp(to.z, BOUND.z0, BOUND.z1)); let path = o.top ? [[to.x, to.z]] : this.W.path(A.pos, g, o.ign), stuck = 0, re = 0; const lp = A.pos.clone(); let lt = 0;
     while (path.length) {
