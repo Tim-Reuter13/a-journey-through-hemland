@@ -657,3 +657,8 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
   from 64 recorded human strides, punches replay fist, elbow, hip and chest paths of real boxers (CMU motion capture, free for any use, credit in
   public/kalle/README.md); new `ziele.js` picks chin, temple, liver, solar plexus, throat, neck, knee … by value and free line, each with its own effect;
   lunges are timed so fist and blade arrive on target; fists no longer leave their path; limbs stuck in the other body on the ground are released.
+- [x] **NPC lab: motion matching** (owner's request: "how do the best games like GTA 6 make movement so realistic"; he rated
+  the old movement 2/10): everyday movement now comes from 21 minutes of real motion capture (107 CMU clips, mirrored,
+  1.4 MB). `public/kalle/src/bewegung.js` searches the best matching moment by feet, speed and the path of the next second,
+  hides the switches with inertialization and locks standing feet. Recorded styles for sad/tired, dazed and belly pain.
+  Fights, limping, climbing and shoves stay procedural/physical. Database builder: `tools/kalle-mocap/mm.py`.

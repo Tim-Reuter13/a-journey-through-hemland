@@ -6,6 +6,7 @@ import { BONES, J, LEN, NAMES } from './human.js';
 import { rotVec, limitRel } from './physics.js';
 import { bodyShape, statShape, propShape, pushOut } from './solid.js';
 import { SECOND } from './sword.js';
+import { Bewegung } from './bewegung.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp;
 const ss = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -161,8 +162,17 @@ export class Animator {
     this.drive(dt); this.fingers(dt);
   }
 
-  // ── Stehen, Gehen, Rennen, Taumeln ──
-  stand(dt, O, br) {
+  // ── Alltag aus echten Aufnahmen; Kampf, Stöße, Verletzungen und gezielte Schritte gerechnet ──
+  stand(dt, O, br) { const M = this.bew = this.bew || new Bewegung(this); if (M.darf()) M.schritt(dt, O, br); else { this.standFrei(dt, O, br); M.danach(O, dt); } }
+  huefte(S, O) { return OFF['thigh' + S].a.clone().applyQuaternion(O.Qp).add(O.P); }
+  qe(x, y, z) { return qe(x, y, z); }
+  qy(a) { return qy(a); }
+  eul(q) { return new Euler().setFromQuaternion(q, 'YXZ'); }
+  // Schwerpunkt über den Füßen halten: l = wie stark, mb = Gehanteil, wg = Gewicht auf einer Seite
+  schwer(dt, l, mb, wg, Ry) { const c = V(); let M = 0; for (const n of NAMES) { const b = this.B[n]; if (b.lost) continue; c.addScaledVector(b.p, b.mass); M += b.mass; } if (this.carryProp) { c.addScaledVector(this.carryProp.p, this.carryProp.mass); M += this.carryProp.mass; } c.multiplyScalar(1 / M); const st = this.feet.filter(f => f.planted && !f.raise && !(f.rs > 0.02)), g = V(); if (st.length && !this.fly && !this.man) { for (const f of st) g.addScaledVector(V(0, 0, 0.035).applyAxisAngle(Y, f.yaw).add(f.pos), 1 / st.length); g.sub(c).applyQuaternion(Ry.clone().conjugate()); this.comErr = Math.hypot(g.x, g.z); this.com.x = clamp(this.com.x + (g.x + (st.length > 1 ? wg * 0.055 : 0)) * 1.6 * dt * l, -0.07, 0.07); this.com.z = clamp(this.com.z + g.z * 1.6 * dt * l, -0.13, 0.09); } this.com.multiplyScalar(1 - Math.min(1, dt * (0.25 + mb * 6))); }
+
+  // ── Stehen, Gehen, Rennen, Taumeln (gerechnet) ──
+  standFrei(dt, O, br) {
     const T = this.time, W = this.world, want = this.want;
     const dv = V().subVectors(want, this.vel); dv.y = 0; this.shoved = Math.max(0, (this.shoved || 0) - dt); this.offBal = Math.max(this.shoved > 0 ? 1 : 0, (this.offBal || 0) - dt * 1.6); this.stagger = lerp(this.stagger, Math.max(0, dv.length() - 1.3) * Math.max(this.offBal, clamp((0.75 - (this.npc?.balance ?? 1)) * 2, 0, 1)), 0.2); // nur ein echter Stoß lässt ihn taumeln, nicht das eigene Losrennen
     const am = this.accel * (0.35 + 0.65 * this.ctrl) * (this.shoved > 0 ? 0.42 : 1) * (this.duelW > 0.5 && !this.duel?.stoss && !this.tritt && this.feet.every(f => f.planted) && want.length() > this.vel.length() ? 0.5 : 1), l = dv.length(); if (l > 1e-4) this.vel.addScaledVector(dv, Math.min(1, am * dt / l)); this.accV = (this.accV || V()).lerp(dv.multiplyScalar(l > 1e-4 ? Math.min(am, l / dt) / l : 0), 0.12);
@@ -232,7 +242,7 @@ export class Animator {
     const off = V(g.lat * gk + wg * 0.055 + noise(T * 0.55, 11) * 0.008 * sway, 0, noise(T * 0.6, 12) * 0.009 * sway - this.torso.x * 0.1 * (1 - mb) + g.vor * gk - (this.hipBackS = lerp(this.hipBackS || 0, this.hipBack || 0, 1 - Math.exp(-dt * 6))));
     { const w = (13 - 3 * (this.load || 0)) * (1 - 0.42 * clamp(-this.sink / 0.16, 0, 1)), z = 0.9; this.sinkV += (-this.sink * w * w - 2 * z * w * this.sinkV) * dt; this.sink = clamp(this.sink + this.sinkV * dt, -0.34, 0.03); if (this.sink <= -0.34 || this.sink >= 0.03) this.sinkV *= 0.2; }
     // Schwerpunkt über den Füßen halten: Arm nach vorn, Kiste vor dem Bauch oder ein Bein in der Luft verschieben die Hüfte
-    { const c = V(); let M = 0; for (const n of NAMES) { const b = this.B[n]; if (b.lost) continue; c.addScaledVector(b.p, b.mass); M += b.mass; } if (this.carryProp) { c.addScaledVector(this.carryProp.p, this.carryProp.mass); M += this.carryProp.mass; } c.multiplyScalar(1 / M); const st = this.feet.filter(f => f.planted && !f.raise && !(f.rs > 0.02)), g = V(); if (st.length && !this.fly && !this.man) { for (const f of st) g.addScaledVector(V(0, 0, 0.035).applyAxisAngle(Y, f.yaw).add(f.pos), 1 / st.length); g.sub(c).applyQuaternion(Ry.clone().conjugate()); this.comErr = Math.hypot(g.x, g.z); const l = (1 - mb) * (1 - 0.75 * this.duelW); this.com.x = clamp(this.com.x + (g.x + (st.length > 1 ? wg * 0.055 : 0)) * 1.6 * dt * l, -0.07, 0.07); this.com.z = clamp(this.com.z + g.z * 1.6 * dt * l, -0.13, 0.09); } this.com.multiplyScalar(1 - Math.min(1, dt * (0.25 + mb * 6))); off.x += this.com.x; off.z += this.com.z; }
+    this.schwer(dt, (1 - mb) * (1 - 0.75 * this.duelW), mb, wg, Ry); off.x += this.com.x; off.z += this.com.z;
     { const dw = this.duelW, L = this.duel?.lead ?? this.leadS ?? 1; this.leadS = L; this.hipT = this.hipT || V(); this.hipT.set(this.duel ? this.duel.shift : 0, dw * (-L * 0.4) + (this.duel ? this.duel.hip : 0), 0); this.hipR = this.hipR || V(); this.hipRV = this.hipRV || V(); swing(this.hipR, this.hipRV, this.hipT, (this.duel?.w || 15) + 2, 0.95, dt); off.z += this.hipR.x - 0.01 * dw; }
     const bob = g.y * gk;
     const pl = lm === 'L' ? this.phase : (this.phase + 0.5) % 1, dip = lv * m * (pl < stance ? Math.sin(Math.PI * pl / stance) : 0);
@@ -317,7 +327,7 @@ export class Animator {
       const wt = h.loc.clone().add(OFF[U].a).applyQuaternion(base.q).add(base.p), wp2 = (g.pole || V(s * 0.6, -0.5, -0.7)).clone().applyQuaternion(base.q), e = ss(h.w);
       if (tgt) { wt.lerpVectors(tgt, wt.clone(), e); wp2.lerp(pole, 1 - e); w = lerp(w, 1, e); } else w = e;
       tgt = wt; pole = wp2; if (h.wT) h.curlT = g.curl ?? 0.3; else h.curlT = 0.32;
-    } else if (!a.key) { h.curlT = 0.32 + this.tense * 0.4; h.fresh = true; }
+    } else if (!a.key) { h.curlT = 0.45 + 0.2 * (this.run || 0) + this.tense * 0.3; h.fresh = true; }
     if (tgt && w > 0.001) {
       // Hand auf einem Bogen um die Schulter von der Ruhehaltung zum Ziel führen; so bleibt der Ellbogen immer ein Scharnier
       const pu = V(0, 0, -1).applyQuaternion(fkU), a0 = V(0, -LEN.ua, 0).applyQuaternion(fkU).add(V(0, -LEN.fa - LEN.ha, 0).applyQuaternion(fkF)), b0 = V().subVectors(tgt, sh), ra = a0.length(), rb = b0.length() || 1e-3, r = lerp(ra, rb, w);

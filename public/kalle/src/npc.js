@@ -114,6 +114,7 @@ export class NPC {
     const tone = this.out ? 0.02 : 0.35 + 0.65 * clamp(this.blood * 1.5 - 0.45, 0, 1); A.tone += (tone - A.tone) * (1 - Math.exp(-dt * (this.out ? 9 : 2.5)));
     for (const n of NAMES) { const mx = this.state === 'falling' ? 0.55 : this.state === 'down' ? 0.42 : 1 - this.injury[n] * 0.35; A.str[n] += (mx - A.str[n]) * (1 - Math.exp(-dt * (A.str[n] > mx ? 8 : 3.2))); }
     A.limp.L = clamp((this.pain.thighL + this.pain.shinL + this.pain.footL) * 0.8 + (this.injury.thighL + this.injury.shinL + this.injury.footL) * 0.5, 0, 1); A.limp.R = clamp((this.pain.thighR + this.pain.shinR + this.pain.footR) * 0.8 + (this.injury.thighR + this.injury.shinR + this.injury.footR) * 0.5, 0, 1);
+    { const b = this.brain; A.stilArt = !b ? 0 : (this.injury.spine || 0) > 0.35 ? 3 : (b.wack || 0) > 0.3 || this.dmg.o2 < 0.75 ? 2 : b.emo.trauer > 0.5 || b.need.muede > 0.8 || this.blood < 0.72 ? 1 : 0; } // Bauch halten, benommen, müde und traurig gehen anders
     A.accel = (A.shoved > 0 || A.stagger > 0.5 ? lerp(2.2, 6.5, this.balance) : lerp(1.7, A.want.length() > 2 || A.vel.length() > 2 ? 3.9 : 2.7, this.balance) * (1 - 0.35 * (A.load || 0))) * (1 - 0.4 * Math.max(A.limp.L, A.limp.R));
     A.update(dt); this.heldItems(dt);
   }
