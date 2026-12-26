@@ -29,7 +29,7 @@ export const Kopf = {
   ergebnis(k, ok) { for (const q of [k, 'T:' + this.taktik]) { const e = this.klappt[q] = this.klappt[q] || { ok: 0, nein: 0 }; e.ok *= 0.94; e.nein *= 0.94; e[ok ? 'ok' : 'nein'] += 1; } },
   // Wie gern nimmt er diese Technik jetzt? Erfahrung mal passende Schwachstelle
   gewicht(k, w = 1, seite) {
-    const e = this.klappt[k], L = this.L; if (e) w *= clamp((1 + 2 * e.ok) / (1 + e.ok + 1.2 * e.nein), 0.3, 1.9); if (!L) return w; const z = ZONE[k], S = seite || 'm', T = this.taktik;
+    const e = this.klappt[k], L = this.L, Zi = L && this.foe?.B ? (L.zi = L.zi || {})[k] ??= this.zielFuer(k) || 0 : null; if (Zi) w *= 0.35 + clamp(Zi.w, 0, 1.6); if (e) w *= clamp((1 + 2 * e.ok) / (1 + e.ok + 1.2 * e.nein), 0.3, 1.9); if (!L) return w; const z = ZONE[k], S = seite || 'm', T = this.taktik;
     if (z === 'bein') w *= 1 + 2.2 * Math.max(L.bein.L, L.bein.R) + (T === 'bein' ? 2.2 : 0); if (z === 'kopf') w *= 1 + (L.auge.L + L.auge.R) * 0.5 + (L.z.brain.wack || 0) * 0.5; if (z === 'rumpf') w *= 1 + (/chest|spine|pelvis/.test(L.wunde || '') ? 1.1 : 0) + L.puste * 0.4; if (S !== 'm') { w *= 1 + clamp(L.auge[S], 0, 1) * 1.1 + L.arm[S] * 0.45 + (L.wseite === S ? 0.5 : 0); if (T === 'arm' && L.arme === S && z !== 'bein') w *= 2.4; } if (L.wankt || L.ruecken || L.blind) w *= z === 'bein' ? 0.4 : k === 'oberR' || k === 'oberL' || k === 'gerade' || k === 'ueberhand' ? 1.7 : 1; return w;
   },
   waehle(liste) { let s = 0; for (const x of liste) s += Math.max(0, x[1]); let q = s * R(); for (const x of liste) if ((q -= Math.max(0, x[1])) <= 0) return x[0]; return liste[0][0]; },

@@ -1,5 +1,6 @@
 // Erzeugt pro Physikschritt die Wunschhaltung: prozeduraler Gang mit fest stehenden Füßen,
 // Zwei-Knochen-IK, Schichten für Atmung/Gewicht/Blick/Gesten. Das Ragdoll folgt ihr mit Muskelkraft.
+import { gang, kurve, takt } from './gang.js';
 import { Vector3, Quaternion, Euler, MathUtils } from 'three';
 import { BONES, J, LEN, NAMES } from './human.js';
 import { rotVec, limitRel } from './physics.js';
@@ -164,7 +165,7 @@ export class Animator {
   stand(dt, O, br) {
     const T = this.time, W = this.world, want = this.want;
     const dv = V().subVectors(want, this.vel); dv.y = 0; this.shoved = Math.max(0, (this.shoved || 0) - dt); this.offBal = Math.max(this.shoved > 0 ? 1 : 0, (this.offBal || 0) - dt * 1.6); this.stagger = lerp(this.stagger, Math.max(0, dv.length() - 1.3) * Math.max(this.offBal, clamp((0.75 - (this.npc?.balance ?? 1)) * 2, 0, 1)), 0.2); // nur ein echter Stoß lässt ihn taumeln, nicht das eigene Losrennen
-    const am = this.accel * (0.35 + 0.65 * this.ctrl) * (this.shoved > 0 ? 0.42 : 1) * (this.duelW > 0.5 && !this.tritt && this.feet.every(f => f.planted) && want.length() > this.vel.length() ? 0.5 : 1), l = dv.length(); if (l > 1e-4) this.vel.addScaledVector(dv, Math.min(1, am * dt / l)); this.accV = (this.accV || V()).lerp(dv.multiplyScalar(l > 1e-4 ? Math.min(am, l / dt) / l : 0), 0.12);
+    const am = this.accel * (0.35 + 0.65 * this.ctrl) * (this.shoved > 0 ? 0.42 : 1) * (this.duelW > 0.5 && !this.duel?.stoss && !this.tritt && this.feet.every(f => f.planted) && want.length() > this.vel.length() ? 0.5 : 1), l = dv.length(); if (l > 1e-4) this.vel.addScaledVector(dv, Math.min(1, am * dt / l)); this.accV = (this.accV || V()).lerp(dv.multiplyScalar(l > 1e-4 ? Math.min(am, l / dt) / l : 0), 0.12);
     this.vel.y = 0; const sp = this.vel.length(), wants = want.length();
     if (sp < 0.03 && wants < 0.01) this.vel.set(0, 0, 0);
     this.pos.addScaledVector(this.vel, dt);
@@ -172,7 +173,7 @@ export class Animator {
     const Ry = qy(this.yaw), fwd = V(0, 0, 1).applyQuaternion(Ry), loc = V().copy(this.vel).applyQuaternion(Ry.clone().conjugate());
     const run = ss((sp - 1.9) / 1.3), stag = clamp(this.stagger / 1.2, 0, 1), amp = clamp(sp / 1.25, 0, 1.25), fw = sp > 0.05 ? loc.z / sp : 1;
     this.run = run;
-    const stride = (0.52 + 0.55 * sp) * (1 - 0.25 * (this.load || 0)) * (1 - 0.3 * stag) * (1 - 0.18 * this.slump), freq = clamp(sp / stride, 0.7, 2.2), stance = lerp(0.585, 0.39, run);
+    const kurz = (1 - 0.25 * (this.load || 0)) * (1 - 0.3 * stag) * (1 - 0.18 * this.slump) * 0.95, freq = clamp(takt(sp) / kurz, 0.5, 2.2), stance = lerp(0.6, 0.3, run);
     const wasMoving = this.moving; const D = this.duel && sp < 2.1 && !this.man && !this.fly ? this.duel : null; this.duelW = lerp(this.duelW || 0, D ? 1 : 0, 1 - Math.exp(-dt * 6)); this.moving = !D && (sp > 0.12 || wants > 0.05);
     if (this.moving && !wasMoving) { // mit dem hinteren Fuß losgehen
       const d = this.feet.map(f => V().subVectors(f.pos, this.pos).dot(this.vel.lengthSq() > 0.01 ? this.vel : want)); this.phase = d[0] < d[1] ? stance - 0.02 : (stance - 0.02 + 0.5) % 1;
@@ -194,7 +195,7 @@ export class Animator {
           if (f.planted) this.startSwing(f, swD);
           f.sw = clamp((ph - stance) / (1 - stance), 0, 1); f.timed = false;
           const rem = (1 - f.sw) * swD, off = V(f.s * lerp(0.085, 0.05, run) * (1 + stag * 0.7), 0, 0).applyAxisAngle(Y, this.yaw + this.yawRate * rem * 0.8);
-          f.to.copy(this.pos).addScaledVector(this.vel, rem + stD * lerp(0.5, 0.56, run)).add(off); f.toYaw = this.yaw + this.yawRate * rem * 0.5 + f.s * 0.09; this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5);
+          f.to.copy(this.pos).addScaledVector(this.vel, rem + stD * lerp(0.5, 0.42, run)).add(off); f.toYaw = this.yaw + this.yawRate * rem * 0.5 + f.s * 0.09; this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5);
         }
       }
     } else { // im Stand: Füße nur nachsetzen, wenn sie falsch stehen
@@ -210,11 +211,11 @@ export class Animator {
       if (this.fly) { ground += this.groundY; continue; }
       f.rs = f.air ? f.raise : lerp(f.rs || 0, f.raise || 0, 1 - Math.exp(-dt * 13));
       if (!f.planted) {
-        const u = f.sw, hy = f.to.y - f.from.y, e = this.man && Math.abs(hy) > 0.05 ? (hy > 0 ? ss((u - 0.22) / 0.78) : ss(u / 0.72)) : ss(u); f.pos.lerpVectors(f.from, f.to, e); const up = f.to.y - f.from.y; f.pos.y = lerp(f.from.y, f.to.y, up > 0.05 ? ss(u * (this.man ? 2.3 : 1.9)) : this.man && up < -0.05 ? ss((u - 0.45) / 0.55) : e);
+        const u = f.sw, fgang = this.moving && !this.man && fw > 0.6 && lv < 0.1, hy = f.to.y - f.from.y, e = this.man && Math.abs(hy) > 0.05 ? (hy > 0 ? ss((u - 0.22) / 0.78) : ss(u / 0.72)) : ss(u); f.pos.lerpVectors(f.from, f.to, e); const up = f.to.y - f.from.y; f.pos.y = lerp(f.from.y, f.to.y, up > 0.05 ? ss(u * (this.man ? 2.3 : 1.9)) : this.man && up < -0.05 ? ss((u - 0.45) / 0.55) : e);
         f.lift = Math.sin(Math.PI * Math.pow(u, 0.8)) * (0.045 + 0.05 * amp + 0.13 * run + Math.abs(up) * 0.25) * (1 - 0.5 * this.slump) * (D ? 0.8 : 1) + (this.moving ? Math.sin(Math.PI * Math.pow(u, 0.55)) * (0.055 * amp + 0.09 * run) * Math.max(0.3, fw) * (1 - 0.6 * this.limp[f.S]) : 0) + Math.sin(Math.PI * Math.pow(u, 0.7)) * (this.man ? f.xl || 0 : 0); f.yaw = f.fromYaw + angDiff(f.toYaw, f.fromYaw) * e;
         { const q = this.feet[f.s > 0 ? 1 : 0], dx = f.pos.x - q.pos.x, dz = f.pos.z - q.pos.z, fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), al = dx * fx + dz * fz, la = dx * fz - dz * fx; if (Math.abs(al) < 0.26 && Math.abs(la) < 0.125 && Math.abs(f.pos.y + f.lift - q.pos.y - (q.rs || 0)) < 0.35) { const sd = f.side = f.side || (la * f.s > -0.06 ? f.s : -f.s), k = 1 - ss((Math.abs(al) - 0.12) / 0.14), wd = 0.125 + 0.1 * Math.min(1, Math.abs(Math.sin(f.yaw - q.yaw))), m = (wd * sd - la) * k; f.pos.x += fz * m; f.pos.z -= fx * m; } } // Schwungfuß um den Standfuß herum
-        f.pitch = lerp(f.fromPitch || 0, 0, ss(u * 1.35)) + (u > 0.55 ? -0.3 * a2 * ss((u - 0.55) / 0.45) * (1 - run * 0.7) : 0) + run * 0.5 * Math.sin(Math.PI * u) * a2;
-      } else if (this.moving) { const u = f.u; f.pitch = u < 0.16 ? -0.3 * a2 * (1 - run * 0.7) * (1 - u / 0.16) : u > 0.5 ? ss((u - 0.5) / 0.5) * (0.78 + 0.2 * run) * a2 * (1 - 0.6 * this.limp[f.S]) : 0; }
+        f.pitch = lerp(f.fromPitch || 0, 0, ss(u * 1.35)) + (u > 0.55 ? -0.3 * a2 * ss((u - 0.55) / 0.45) * (1 - run * 0.7) : 0) + run * 0.5 * Math.sin(Math.PI * u) * a2; if (fgang) f.pitch = lerp(f.pitch, clamp(kurve('fp', sp, lerp(lerp(0.6, 0.35, run), 1, u)), -0.42, 1.05), Math.min(1, a2 * 1.2));
+      } else if (this.moving) { const u = f.u; if (fw > 0.6 && lv < 0.1 && !this.man) { const p = clamp(kurve('fp', sp, u * lerp(0.6, 0.35, run)), -0.42, 1.0); f.pitch = (Math.abs(p) < 0.06 ? 0 : p - Math.sign(p) * 0.06) * Math.min(1, a2 * 1.2); } else f.pitch = u < 0.16 ? -0.3 * a2 * (1 - run * 0.7) * (1 - u / 0.16) : u > 0.5 ? ss((u - 0.5) / 0.5) * (0.78 + 0.2 * run) * a2 * (1 - 0.6 * this.limp[f.S]) : 0; }
       else f.pitch += (0 - f.pitch) * 0.2;
       ground += f.pos.y;
     }
@@ -227,18 +228,19 @@ export class Animator {
     let wt = this.weightT; if (lv > 0.1 && !this.moving) wt = (lm === 'L' ? -1 : 1) * Math.max(Math.abs(wt), lv); if (this.feet[0].raise) wt = -1.5; else if (this.feet[1].raise) wt = 1.5;
     this.weight += (wt * (1 - mb) - this.weight) * (1 - Math.exp(-dt * 2.6));
     const wg = this.weight, mid = (stance / 2) * TAU, lat = Math.cos(ph - mid), sway = this.sway * (1 - mb);
-    const off = V(lat * 0.02 * m * (1 - run * 0.6) + wg * 0.055 + noise(T * 0.55, 11) * 0.008 * sway, 0, noise(T * 0.6, 12) * 0.009 * sway - this.torso.x * 0.1 * (1 - mb) - (this.hipBackS = lerp(this.hipBackS || 0, this.hipBack || 0, 1 - Math.exp(-dt * 6))));
+    const g = gang(Math.max(0.35, sp), this.phase), gk = mb * Math.max(0.35, fw) * (1 - 0.35 * lv); // echte Kurven
+    const off = V(g.lat * gk + wg * 0.055 + noise(T * 0.55, 11) * 0.008 * sway, 0, noise(T * 0.6, 12) * 0.009 * sway - this.torso.x * 0.1 * (1 - mb) + g.vor * gk - (this.hipBackS = lerp(this.hipBackS || 0, this.hipBack || 0, 1 - Math.exp(-dt * 6))));
     { const w = (13 - 3 * (this.load || 0)) * (1 - 0.42 * clamp(-this.sink / 0.16, 0, 1)), z = 0.9; this.sinkV += (-this.sink * w * w - 2 * z * w * this.sinkV) * dt; this.sink = clamp(this.sink + this.sinkV * dt, -0.34, 0.03); if (this.sink <= -0.34 || this.sink >= 0.03) this.sinkV *= 0.2; }
     // Schwerpunkt über den Füßen halten: Arm nach vorn, Kiste vor dem Bauch oder ein Bein in der Luft verschieben die Hüfte
     { const c = V(); let M = 0; for (const n of NAMES) { const b = this.B[n]; if (b.lost) continue; c.addScaledVector(b.p, b.mass); M += b.mass; } if (this.carryProp) { c.addScaledVector(this.carryProp.p, this.carryProp.mass); M += this.carryProp.mass; } c.multiplyScalar(1 / M); const st = this.feet.filter(f => f.planted && !f.raise && !(f.rs > 0.02)), g = V(); if (st.length && !this.fly && !this.man) { for (const f of st) g.addScaledVector(V(0, 0, 0.035).applyAxisAngle(Y, f.yaw).add(f.pos), 1 / st.length); g.sub(c).applyQuaternion(Ry.clone().conjugate()); this.comErr = Math.hypot(g.x, g.z); const l = (1 - mb) * (1 - 0.75 * this.duelW); this.com.x = clamp(this.com.x + (g.x + (st.length > 1 ? wg * 0.055 : 0)) * 1.6 * dt * l, -0.07, 0.07); this.com.z = clamp(this.com.z + g.z * 1.6 * dt * l, -0.13, 0.09); } this.com.multiplyScalar(1 - Math.min(1, dt * (0.25 + mb * 6))); off.x += this.com.x; off.z += this.com.z; }
     { const dw = this.duelW, L = this.duel?.lead ?? this.leadS ?? 1; this.leadS = L; this.hipT = this.hipT || V(); this.hipT.set(this.duel ? this.duel.shift : 0, dw * (-L * 0.4) + (this.duel ? this.duel.hip : 0), 0); this.hipR = this.hipR || V(); this.hipRV = this.hipRV || V(); swing(this.hipR, this.hipRV, this.hipT, (this.duel?.w || 15) + 2, 0.95, dt); off.z += this.hipR.x - 0.01 * dw; }
-    const bob = lerp(-Math.cos(2 * ph) * 0.017, Math.cos(2 * (ph - mid)) * -0.035, run) * m;
+    const bob = g.y * gk;
     const pl = lm === 'L' ? this.phase : (this.phase + 0.5) % 1, dip = lv * m * (pl < stance ? Math.sin(Math.PI * pl / stance) : 0);
     O.P.copy(off).applyQuaternion(Ry).add(this.pos); O.P.y = this.groundY + (this.fly ? this.fly.y : 0) + 0.953 + bob - 0.02 * run - 0.024 * m * (1 - run * 0.5) - this.crouch * 0.42 - this.slump * 0.012 - Math.abs(wg) * 0.012 - dip * 0.05 - stag * 0.06 + br * 0.002 + this.sink;
     this.lean.lerp(V(clamp(this.accV.x * 0.068, -0.4, 0.4), 0, clamp(this.accV.z * 0.068, -0.4, 0.4)), 1 - Math.exp(-dt * 7));
     const ll = this.lean.clone().applyQuaternion(Ry.clone().conjugate());
-    const pit = 0.02 + ll.z * 0.6 + (0.03 * sp + run * 0.1) * Math.max(0, fw) + this.crouch * 0.25, roll = lat * 0.034 * m * (1 + this.swagger) + wg * 0.07 + dip * 0.12 * (lm === 'L' ? -1 : 1);
-    O.Qp.copy(Ry).multiply(qe(pit, -Math.cos(ph) * 0.07 * m * (1 + this.swagger) + this.hipR.y, roll - ll.x * 0.5));
+    const pit = 0.02 + ll.z * 0.6 + (0.03 * sp + run * 0.1) * Math.max(0, fw) + this.crouch * 0.25, roll = g.rol * gk * (0.8 + this.swagger) + wg * 0.07 + dip * 0.12 * (lm === 'L' ? -1 : 1);
+    O.Qp.copy(Ry).multiply(qe(pit + g.pit * gk, g.yaw * gk * (1 + this.swagger * 0.6) + this.hipR.y, roll - ll.x * 0.5));
     const lowY = O.P.y - 0.155, y0 = O.P.y;
     // Schon vor dem Aufsetzen einfedern, damit das Becken nicht bei jedem Schritt absackt
     if (this.moving) for (const f of this.feet) if (!f.planted && f.sw > 0.45) { const hip = OFF['thigh' + f.S].a.clone().applyQuaternion(O.Qp).add(O.P), an = this.ankle(f), hz = Math.hypot(hip.x - an.x, hip.z - an.z), v = Math.sqrt(Math.max(0.05, 0.7022 - hz * hz)), o = hip.y - an.y - v; if (o > 0) O.P.y -= o * ss((f.sw - 0.45) / 0.55); }
@@ -249,16 +251,16 @@ export class Animator {
     }
     { const d = y0 - O.P.y; if (this.dipS === undefined || !this.moving && this.moveBlend < 0.05) { this.dipS = d; this.dipV = 0; } else { const w = 26; this.dipV += ((d - this.dipS) * w * w - 2 * w * this.dipV) * dt; this.dipS += this.dipV * dt; } O.P.y = y0 - clamp(this.dipS, d - 0.018, d + 0.02); } // gleitend statt ruckartig
     { const o = V().subVectors(O.P, this.pos); o.y = O.P.y - this.groundY; const q = this.offS = this.offS || o.clone(), v = this.offV = this.offV || V(); if (this.time - (this.offT || 0) > 0.05 || this.fly || this.man) { q.copy(o); v.set(0, 0, 0); } else { const w = 38, h = dt / 2; for (let i = 0; i < 2; i++) { const a = V().subVectors(o, q).multiplyScalar(w * w).addScaledVector(v, -2 * w), l = a.length(); if (l > 34) a.multiplyScalar(34 / l); v.addScaledVector(a, h); q.addScaledVector(v, h); } O.P.set(this.pos.x + q.x, this.groundY + q.y, this.pos.z + q.z); } this.offT = this.time; } // Hüfte beschleunigt nie schneller, als Beine es können
-    O.sp.set(pit * -0.2 + this.crouch * 0.25 + ll.z * 0.25, Math.cos(ph) * (0.06 + 0.03 * run) * m, -roll * 0.55 - ll.x * 0.2); O.ch.set(this.crouch * 0.2 + ll.z * 0.25, Math.cos(ph) * (0.075 + 0.07 * run) * m, -roll * 0.5 - ll.x * 0.2 + noise(T * 0.4, 14) * 0.012 * sway);
+    O.sp.set(pit * -0.2 + this.crouch * 0.25 + ll.z * 0.25, g.cy * gk * 0.42, -roll * 0.5 - ll.x * 0.2); O.ch.set(this.crouch * 0.2 + ll.z * 0.25 + g.cp * gk, g.cy * gk * 0.58, -roll * 0.42 - ll.x * 0.2 + noise(T * 0.4, 14) * 0.012 * sway);
     { const c = -this.hipR.y * 0.62; O.sp.y += c * 0.45; O.ch.y += c * 0.55; }
-    O.hd.set(-pit * 0.6 - this.crouch * 0.4, -Math.cos(ph) * (0.065 + 0.1 * run) * m, 0);
+    O.hd.set(-pit * 0.6 - this.crouch * 0.4 - (g.pit + g.cp) * gk * 0.7, -(g.yaw + g.cy) * gk * 0.85, -roll * 0.08);
     for (const f of this.feet) O.feet[f.S] = { p: this.ankle(f), q: qe(f.pitch, f.yaw, 0), yaw: f.yaw, pole: V(f.s * (0.1 + this.crouch * 0.4), 0, 1).applyAxisAngle(Y, this.yaw + clamp(angDiff(f.yaw, this.yaw), -0.7, 0.7) * 0.75) };
     if (this.tritt) { const K = this.tritt, F = O.feet[K.S]; F.p.lerp(K.p.clone().applyAxisAngle(Y, this.yaw).add(V(this.pos.x, this.groundY, this.pos.z)), K.w); F.q = qe(K.pitch, this.yaw + K.yaw, 0); F.pole = K.kn.clone().applyAxisAngle(Y, this.yaw); F.yaw = this.yaw + K.yaw; } // Tritt: das Bein folgt seiner eigenen Bahn
     // Armpendel
-    const c = Math.cos(ph), cl = Math.cos(ph + 0.55), aS = (0.17 + 0.33 * run) * m * Math.max(0.25, fw), wind = stag;
+    const wind = stag, am2 = mb * Math.max(0.25, fw), stil = this.armStil = this.armStil || 0.8 + Math.random() * 0.25; // jeder schwingt die Arme etwas anders
     for (const f of this.feet) {
-      const s = f.s, sw = s * lerp(cl, c, run) * aS, n = noise(T * 0.5, 20 + s);
-      O.arm[f.S] = { x: sw - 0.04 + n * 0.03 + this.slump * -0.06 + wind * Math.sin(T * 6.5 + s) * 0.55, z: 0.09 + this.tense * 0.1 + run * 0.12 + wind * 0.7 + (this.balArms || 0) * (0.75 + 0.12 * Math.sin(T * 3.1 + s)) + Math.abs(n) * 0.02, y: 0.12, e: 0.2 + 0.1 * m + run * 1.15 + this.tense * 0.35 + Math.max(0, -sw) * 0.7 + wind * 0.6 + noise(T * 0.4, 30 + s) * 0.05, w: 0.05 };
+      const s = f.s, q = gang(Math.max(0.35, sp), this.phase, (this.phase + (s < 0 ? 0.5 : 0)) % 1, this.gA = this.gA || {}), sw = (q.ax * stil + 0.02) * am2, n = noise(T * 0.5, 20 + s);
+      O.arm[f.S] = { x: sw - 0.04 * (1 - am2) + n * 0.03 + this.slump * -0.06 + wind * Math.sin(T * 6.5 + s) * 0.55, z: lerp(0.09, 0.075 + Math.max(-0.02, q.az) * 0.8, am2) + this.tense * 0.1 + run * 0.05 + wind * 0.7 + (this.balArms || 0) * (0.75 + 0.12 * Math.sin(T * 3.1 + s)) + Math.abs(n) * 0.02, y: 0.12, e: lerp(0.2, q.ae, am2) + this.tense * 0.35 + wind * 0.6 + noise(T * 0.4, 30 + s) * 0.05, w: 0.05 };
     }
   }
   clearFoot(f, p) { // Platz neben dem anderen Fuß finden
@@ -407,8 +409,9 @@ export class Animator {
   calmArm(S, dt, relOf) {
     const h = this.hands[S], t = this.t, qc = t.chest.q.clone().conjugate(), L = h.lq || (h.lq = {}), id = h.tgt ? (h.tgt.grip ? h.tgt.item || 'g' : h.tgt) : null; if (id !== h.lid) { h.lid = id; h.since = 0; } h.since = (h.since ?? 1) + dt;
     // Alltag ruhig, Deckung zügig, Schläge schnell. Jeder Arm muss erst Fahrt aufnehmen.
-    const T = h.tgt, schnell = T?.fest || this.keys?.schlag?.[S], mittel = T?.box || T?.grip || this.mode === 'keys' || this.man || T?.speed >= 24 || this.fly || this.balArms > 0.3, frisch = !h.lqT || this.time - h.lqT > 0.1, f = (schnell ? 1.5 : mittel ? 0.85 : 0.46 * lerp(0.6, 1, ss(h.since / 0.35))) * (this.tempo || 1) * (1 - 0.3 * clamp(this.npc?.injury['uarm' + S] || 0, 0, 1)), acc = (schnell ? 420 : mittel ? 190 : 70) * dt; h.lqT = this.time; let ch = false;
-    for (const [n, w] of [['uarm' + S, 16], ['farm' + S, 21], ['hand' + S, 24]]) { const r = qc.clone().multiply(t[n].q); if (!frisch && L[n]) { const an = L[n].angleTo(r), v0 = L[n].v || 0, mx = Math.min(w * f, v0 + acc) * dt; if (an > mx) { r.copy(L[n].clone().slerp(r, mx / an)); t[n].q.copy(t.chest.q).multiply(r); ch = true; } } if (ch) { relOf(n); r.copy(qc).multiply(t[n].q); } const o = L[n] || (L[n] = new Quaternion()); o.v = frisch ? 0 : o.angleTo(r) / dt; const v = o.v; o.copy(r); o.v = v; }
+    const T = h.tgt, schnell = T?.fest || this.keys?.schlag?.[S], mittel = T?.box || T?.grip || this.mode === 'keys' || this.man || T?.speed >= 24 || this.fly || this.balArms > 0.3, frisch = !h.lqT || this.time - h.lqT > 0.1, f = (schnell ? 1.5 : mittel ? 0.85 : 0.46 * lerp(0.6, 1, ss(h.since / 0.35))) * (this.tempo || 1) * (1 - 0.3 * clamp(this.npc?.injury['uarm' + S] || 0, 0, 1)), acc = (schnell ? 420 : mittel ? 190 : 70) * dt; h.lqT = this.time; let ch = false, gl = 1; const GL = [['uarm' + S, 16], ['farm' + S, 21], ['hand' + S, 24]];
+    const zus = schnell || (this.duel && (T?.box || T?.grip)); if (zus && !frisch) for (const [n, w] of GL) if (L[n]) { const an = L[n].angleTo(qc.clone().multiply(t[n].q)), mx = Math.min(w * f, (L[n].v || 0) + acc) * dt; if (an > mx) gl = Math.min(gl, mx / an); } // beim Schlag bremsen alle Gelenke gemeinsam, sonst verlässt die Faust ihre Bahn
+    for (const [n, w] of GL) { const r = qc.clone().multiply(t[n].q); if (zus && !frisch && L[n]) { if (gl < 1) { r.copy(L[n].clone().slerp(r, gl)); t[n].q.copy(t.chest.q).multiply(r); ch = true; } } else if (!frisch && L[n]) { const an = L[n].angleTo(r), v0 = L[n].v || 0, mx = Math.min(w * f, v0 + acc) * dt; if (an > mx) { r.copy(L[n].clone().slerp(r, mx / an)); t[n].q.copy(t.chest.q).multiply(r); ch = true; } } if (ch) { relOf(n); r.copy(qc).multiply(t[n].q); } const o = L[n] || (L[n] = new Quaternion()); o.v = frisch ? 0 : o.angleTo(r) / dt; const v = o.v; o.copy(r); o.v = v; }
   }
 
   // Zweite Hand am Schwert: echte Verbindung zum Griff, sobald sie dort liegt. Reißt ab, wenn zu viel Kraft daran zieht.

@@ -12,6 +12,7 @@ import { Dreck } from './dreck.js';
 import { Reflexe } from './reflexe.js';
 import { Echt } from './echt.js';
 import { Kopf } from './kopf.js';
+import { Ziele } from './ziele.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), clamp = MathUtils.clamp, lerp = MathUtils.lerp, R = Math.random;
 const pick = a => a[(R() * a.length) | 0], rr = (a, b) => a + R() * (b - a), sg = S => S === 'L' ? 1 : -1, other = S => S === 'L' ? 'R' : 'L';
@@ -400,4 +401,4 @@ Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fence)
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Fists));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Dreck));
 Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Reflexe));
-Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Echt)); Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Kopf));
+Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Echt)); Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Kopf)); Object.defineProperties(Brain.prototype, Object.getOwnPropertyDescriptors(Ziele));

@@ -23,6 +23,9 @@ Ein Low-Poly-Mensch mit eigenem Kopf in three.js. Kein Build-Schritt, läuft als
 | `src/reflexe.js` | Unwillkürliches: Zucken, Trefferreflexe, Festkrallen, Adrenalin, Benommenheit, müde Arme, Husten, Spucken, Ausrutschen, Hören, Schmutz, Versöhnen |
 | `src/echt.js` | Kampfgefühl: Klingenbindung, Knaufschlag, steckende Klinge, Entwaffnen, Fehlhieb, Antäuschen, Handwechsel, Atempause, Zögern, Schreckstarre, Anprall an Wände |
 | `src/kopf.js` | Kampfverstand: Lage einschätzen, Taktik wählen, Schwachstellen und Bewusstlosigkeit ausnutzen, lernen was klappt, Rückzug, Duell-Ablauf; `grund` erscheint in der Anzeige |
+| `src/ziele.js` | Empfindliche Stellen: Wert, freier Weg, Streuung, Wirkung je Stelle (Kinn, Schläfe, Leber, Solarplexus, Kehle …) |
+| `src/gang.js` | Gangkurven aus echten Aufnahmen, Fourierreihen je Tempo |
+| `src/hiebdaten.js` | Echte Fausthiebe: Bahn der Faust, Ellbogen, Hüfte, Brust |
 | `src/combat.js` | Reaktionen auf Verletzungen, Kampf ohne Waffe, Kriechen; gilt für Kalle und den Gegner |
 | `src/world.js` | Szene, Gegenstände, Wegfindung |
 | `src/main.js` | Kamera, Touch-Werkzeuge, Knöpfe, Hauptschleife |
@@ -42,3 +45,7 @@ Tempo: `wmax` je Körperteil (`animator.js`) und eine Bremse um die Längsachse 
 Neue Handlung: Generator-Methode in `brain.js` schreiben, in `do()` eintragen, optional in `decide()` gewichten und in `main.js` einen Knopf geben.
 
 three.js r180 liegt unter `vendor/` (MIT, siehe `vendor/THREE-LICENSE.txt`).
+
+Bewegungsdaten: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+BVH-Umwandlung von Bruce Hahne (cgspeed), bezogen über github.com/una-dinosauria/cmu-mocap; beide geben die Daten ohne Einschränkung frei.
+Die Skripte, die daraus `gang.js` und `hiebdaten.js` machen, liegen in der Werkstatt des Autors; Aufnahmen und Verfahren stehen in den Dateiköpfen.
