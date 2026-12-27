@@ -1,0 +1,32 @@
+// Klang: Brandung, Wind, Knarren, Kanone, Glocke und eine leise, sparsame Musik. Alles im Browser erzeugt, keine Dateien.
+import * as THREE from 'three';
+import { Sound } from '../mensch/audio.js';
+const R = Math.random, { clamp } = THREE.MathUtils;
+export class Ton extends Sound {
+  constructor() { super(); this.ohr = new THREE.Vector3(); this.mt = 0; this.q = new THREE.Vector3(); this.druck = 0; }
+  // Lautstärke je nach Abstand eines Gegenstands
+  nah(o, r = 12) { if (!o) return 1; o.getWorldPosition ? o.getWorldPosition(this.q) : this.q.copy(o); return clamp(1.4 / (1 + (this.q.distanceTo(this.ohr) / r * 4) ** 1.5), 0, 1); }
+  start() { this.unlock(); const c = this.ctx; if (!c || this.bett) return; const L = (typ, f, q) => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; s.playbackRate.value = 0.7 + R() * 0.5; b.type = typ; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, R() * 0.5); return { b, g }; }; this.bett = { tief: L('lowpass', 210, 0.4), mitte: L('bandpass', 620, 0.5), zisch: L('highpass', 2900, 0.3), wind: L('bandpass', 420, 1.6), regen: L('highpass', 1700, 0.3), feuer: L('bandpass', 900, 0.6) }; }
+  bettwerte(w) { const B = this.bett, c = this.ctx; if (!B) return; const t = c.currentTime, S = (k, v, f) => { B[k].g.gain.setTargetAtTime(this.on ? v : 0, t, 0.25); if (f) B[k].b.frequency.setTargetAtTime(f, t, 0.3); }; const u = w.unten ? 0.45 : 1, p = 0.6 + 0.4 * Math.sin(w.t * 0.53) * Math.sin(w.t * 0.21 + 1); S('tief', (0.20 + 0.10 * p) * w.see, w.unten ? 150 : 230); S('mitte', (0.045 + 0.05 * p + 0.03 * w.fahrt) * w.see * u, 560 + 160 * p); S('zisch', (0.010 + 0.022 * p * p + 0.02 * w.fahrt) * w.see * u * u); S('wind', (0.03 + 0.05 * w.wind) * u, 330 + 260 * w.wind * p); S('regen', w.regen * 0.16 * u); S('feuer', w.feuer * 0.05 * (0.7 + 0.5 * R())); }
+  knarz(k = 0.2, o) { const v = k * this.nah(o, 7), f = 90 + R() * 130; this.tone(f, f * (0.8 + R() * 0.5), 0.10 * v, 0.28 + R() * 0.3, 'sawtooth'); this.noise(420 + R() * 400, 5, 0.20 * v, 0.25); }
+  seil() { this.noise(1500 + R() * 900, 1.5, 0.035, 0.10); if (R() < 0.12) this.knarz(0.25); }
+  klick(o) { const v = this.nah(o, 6); this.noise(2100 + R() * 500, 3, 0.13 * v, 0.03); this.tone(310, 180, 0.05 * v, 0.04, 'triangle'); }
+  knall(k = 0.5, o) { const v = k * this.nah(o); this.tone(140, 60, 0.4 * v, 0.12); this.noise(700, 1, 0.4 * v, 0.08); }
+  rums(k) { this.tone(60, 28, 0.7 * k + 0.2, 0.5); this.noise(240, 0.7, 0.6 * k + 0.1, 0.5, 'lowpass'); for (let i = 0; i < 4; i++) setTimeout(() => this.knarz(0.9), 80 + i * 130); }
+  lade(o) { const v = this.nah(o); this.noise(800, 2, 0.3 * v, 0.07); this.tone(220, 120, 0.2 * v, 0.1, 'triangle'); this.noise(1600, 3, 0.25 * v, 0.05, 'bandpass', 0.22); this.tone(180, 90, 0.25 * v, 0.12, 'triangle', 0.24); }
+  kanone(o) { const v = this.nah(o, 60); this.noise(240, 0.3, 1.3 * v, 1.5, 'lowpass'); this.noise(1500, 0.4, 0.7 * v, 0.18); this.tone(85, 24, 1.1 * v, 0.9); this.noise(420, 0.4, 0.3 * v, 2.4, 'lowpass', 0.25); }
+  einschlag(o, holz) { const v = this.nah(o, 45); this.noise(holz ? 700 : 300, 0.5, 0.8 * v, 0.5, 'lowpass'); this.tone(70, 30, 0.6 * v, 0.4); if (holz) for (let i = 0; i < 7; i++) this.noise(900 + R() * 2200, 3, 0.3 * v, 0.06, 'bandpass', R() * 0.4); }
+  platsch(k = 0.5, o) { const v = k * this.nah(o, 25); this.noise(900, 0.4, 0.5 * v, 0.55); this.noise(2600, 0.5, 0.28 * v, 0.8, 'bandpass', 0.08); this.noise(260, 0.6, 0.5 * v, 0.35, 'lowpass'); }
+  gischt(k) { this.noise(700, 0.4, 0.32 * k, 0.7); this.noise(3200, 0.4, 0.17 * k, 1.2, 'bandpass', 0.12); this.tone(70, 38, 0.3 * k, 0.3); }
+  glocke(k, o) { const v = k * this.nah(o, 40); for (const [f, a, d] of [[640, 0.30, 2.6], [1290, 0.2, 2.0], [1720, 0.13, 1.5], [2590, 0.08, 1.0], [3480, 0.05, 0.6]]) this.tone(f, f * 0.998, a * v, d); }
+  moewe(o) { const v = this.nah(o, 40) * 0.09; let t = 0; for (let i = 0, n = 2 + R() * 4 | 0; i < n; i++) { const f = 1250 + R() * 350; this.tone(f * 1.35, f, v, 0.22 + R() * 0.12, 'triangle', t); t += 0.3 + R() * 0.12; } }
+  feder(papier) { for (let i = 0; i < 4; i++) this.noise(3500 + R() * 2500, 1, papier ? 0.08 : 0.04, 0.08, 'bandpass', i * 0.05); }
+  zauber() { [523, 622, 784, 932, 1245].forEach((f, i) => this.tone(f, f * 1.002, 0.06, 1.6, 'sine', i * 0.11)); this.noise(4200, 0.6, 0.06, 1.4); }
+  // Sparsame Saitenklänge über einem dunklen Grundton; im Kampf Trommeln
+  musikTick(dt, stimmung) {
+    const c = this.ctx; if (!c || !this.on) return; if ((this.mt -= dt) > 0) return; const LEI = stimmung === 'hexe' ? [0, 1, 5, 6, 7, 12, 13] : [0, 2, 3, 7, 8, 10, 12, 15], g = stimmung === 'hexe' ? 138.6 : 146.8; if (stimmung === 'kampf') { this.mt = 0.36; this.mi = (this.mi || 0) + 1; const s = this.mi % 8; if ([0, 3, 4, 6].includes(s)) { this.tone(s ? 82 : 66, 36, s ? 0.22 : 0.34, 0.22); this.noise(180, 0.8, 0.16, 0.10, 'lowpass'); } if (s === 0 && this.mi % 16 === 0) this.tone(g / 2, g / 2 * 1.02, 0.07, 2.6, 'sawtooth'); return; }
+    this.mt = 1.1 + R() * 2.4; if (R() < 0.30) { this.mt += 2.5; return; } if (R() < 0.26) for (const k of [0.5, 0.75]) this.weich(g * k, 0.030, 7.5); let i = this.mn = clamp((this.mn ?? 3) + Math.round((R() - 0.5) * 4), 0, LEI.length - 1); const n = 1 + (R() * 3 | 0); for (let q = 0; q < n; q++) { this.zupf(g * 2 ** (LEI[i] / 12) * (R() < 0.2 ? 2 : 1), 0.055 + R() * 0.03, q * (0.22 + R() * 0.12)); i = clamp(i + (R() < 0.5 ? -1 : 1), 0, LEI.length - 1); }
+  }
+  zupf(f, v, d = 0) { const c = this.ctx, t = c.currentTime + d; for (const [m, a, l] of [[1, 1, 1.9], [2, 0.42, 1.1], [3, 0.2, 0.7], [4.01, 0.09, 0.4]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + l); o.connect(g).connect(this.out); o.start(t); o.stop(t + l + 0.05); } }
+  weich(f, v, l) { const c = this.ctx, t = c.currentTime; for (const d of [-3, 3]) { const o = c.createOscillator(), g = c.createGain(), b = c.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; b.type = 'lowpass'; b.frequency.value = f * 3.2; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + l * 0.4); g.gain.linearRampToValueAtTime(0, t + l); o.connect(b).connect(g).connect(this.out); o.start(t); o.stop(t + l + 0.05); } }
+}

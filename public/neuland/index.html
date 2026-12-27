@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Neuland</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Neuland: Blick des Abenteurers"></canvas>
+<div id="punkt" aria-hidden="true"></div>
+<div id="glimm" aria-hidden="true"></div>
+<div id="wink" role="status"></div>
+<div id="untertitel" role="status"></div>
+<div id="rede" role="dialog" aria-label="Gespräch" hidden><p class="wer"></p><p class="satz"></p><div class="antwort"></div></div>
+<div id="finger" hidden><button id="f-schwert" aria-label="Schwert ziehen oder wegstecken"><svg viewBox="0 0 40 40"><path d="M31 5 14.5 21.5M31 5l-1.2 5.2L17 24M31 5l-5.2 1.2L12.9 19M9.5 18.5l12 12M15 25l-7 7M6 30l4 4"/></svg></button><button id="f-karte" aria-label="Karte"><svg viewBox="0 0 40 40"><path d="M6 10l9-3 10 3 9-3v23l-9 3-10-3-9 3zM15 7v23M25 10v23"/></svg></button></div>
+<div id="nebel" aria-hidden="true"></div>
+<div id="schwarz"></div>
+<main id="titel">
+  <h1>Neuland</h1>
+  <p id="vorwort">Im Jahr des Herrn 1412 suchte Europa einen Seeweg nach Westen. Wo ein Kontinent liegen sollte, lag etwas anderes.</p>
+  <nav><button id="t-weiter" hidden>Weiterspielen</button><button id="t-neu">Neue Reise</button><button id="t-grafik">Grafik</button><a id="t-heim" href="../" hidden>Hemland</a></nav>
+  <p id="lade" role="status">Das Meer wird gerufen …</p>
+</main>
+<script type="module" src="./src/haupt.js"></script>
+</body>
+</html>

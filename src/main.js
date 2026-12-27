@@ -2178,6 +2178,7 @@ const film = createFilm({ renderer, onExit: () => { show('start-screen', true); 
 $('menu-film').addEventListener('click', () => { if (touchMode) toggleFullscreen(true); show('start-screen', false); film.start(); });
 // Kalle, der Test-NPC: eine eigenständige Seite unter public/kalle/
 $('menu-kalle').addEventListener('click', () => { location.href = `${import.meta.env.BASE_URL}kalle/index.html`; });
+$('menu-neuland').addEventListener('click', () => { location.href = `${import.meta.env.BASE_URL}neuland/index.html`; });
 // ── Character creation: the real player model stands in the village square while you edit it.
 const creatorSpot = { x: -6.2, z: 13.6, yaw: -2.5 };
 let creating = null, pendingAppearance = null;
