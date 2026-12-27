@@ -11,13 +11,16 @@ Schwertkampf → Hexe Morwen anheuern → mit ihrem Wind zur Nebelbank.
 
 Alles am Schiff wird angefasst: hinsehen, greifen (Maus halten / Finger), ziehen oder drehen. Griffe stehen in `schiff.js` (`griffe`): Rad, Fallleine,
 Reffleine, Brassen, Ankerwinde und Bremse, Planke, Glocke, Kanonenturm (zwei Handräder, Ladehebel, Abzugsleine), Karte, Spiegel (= Aussehen ändern).
-Antippen macht einen ganzen Handgriff, Halten zieht oder kurbelt von selbst weiter, Ziehen geht schneller. Rad und Geschütz sind Posten (`held.posten`):
-einmal greifen, dann lenkt A/D bzw. der linke Daumen, S oder Daumen nach unten lässt los; am Geschütz feuert Leertaste, Klick oder Tippen.
+Nichts greift von allein: Kurz antippen macht einen ganzen Handgriff, den Finger ruhig drauf halten zieht oder kurbelt weiter. Wischen und Laufen über einen
+Griff hinweg löst nie etwas aus. Rad und Geschütz sind Posten (`held.posten`): nur Antippen stellt einen hin, dann lenkt A/D bzw. der linke Daumen; S, Daumen
+nach unten oder Antippen daneben lässt los; am Geschütz feuert Leertaste, Klick oder Tippen.
 PC: WASD, Umschalt rennen, C ducken, E oder linke Maustaste greifen, R Schwert, links halten und ziehen führt die Klinge, kurzer Klick schlägt, rechts halten pariert, F sticht, M Karte.
-Handy: linke Hälfte Stock, rechte Hälfte umsehen, Dinge direkt anfassen; mit gezogenem Schwert folgt die Klinge rechts dem Finger, ruhig halten = Parade, kurz tippen = Stich.
+Handy: linke Hälfte Stock, rechte Hälfte umsehen; mit gezogenem Schwert folgt die Klinge rechts dem Finger, ruhig halten = Parade, kurz tippen = Stich.
+Schwimmen: über die Bordpforte springen (Leertaste oder antippen). Man schwimmt, wohin man schaut: nach unten schauen und vorwärts taucht, Leertaste steigt, C sinkt.
+Die Luft reicht 50 s, mit dem Amulett aus der Truhe im Wrack 150 s. Zurück an Bord über die Leiter oder den Strand.
 
-`src/hilfe.js` erklärt das in der Welt: Umrisse (weiß = greifbar, golden = nächster Schritt), Pfeile machen die Bewegung vor, Schilder hängen am Ding, eine
-Spur auf dem Boden führt hin. Was man einmal gemacht hat, wird nicht mehr erklärt (`localStorage` `neuland-kann`).
+`src/hilfe.js` erklärt in der Welt, aber leise: Was vor einem liegt, bekommt einen dünnen Umriss, jeder Hinweis steht einmal rund 5 s und kommt nur wieder, wenn es
+lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür den Schalter „Hinweise“ und mit „Auf der Insel starten“ einen Einstieg an Land.
 
 ## Dateien
 
@@ -32,8 +35,9 @@ Spur auf dem Boden führt hin. Was man einmal gemacht hat, wird nicht mehr erkl�
 | `src/rumpf.js`, `src/schiff.js` | Rumpfform (JS und GLSL aus einer Funktion), Modell, Segeln, Griffe, Turm |
 | `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
 | `src/leute.js`, `src/gewand.js` | Bewohner (`WER`), Kleidung (`GEWAND`), Tagesablauf (`ALLTAG`); Stoffhüllen spannen über den Körper statt zu kleben (`spanne`) |
-| `src/held.js` | Spieler: Gehen, Greifen, Schwert, Schwimmen, Übergang Schiff ↔ Land |
+| `src/held.js` | Spieler: Gehen (Kreis gegen Kisten und Rumpf, rutscht um Ecken), Greifen, Schwert und Scheide, Schwimmen und Tauchen, Übergang Schiff ↔ Land |
 | `src/auftrag.js`, `src/karte.js` | Mission und Gespräche; gezeichnete Seekarte |
+| `src/tiefe.js` | Unter Wasser: Trübung, Lichtnetz und Strahlen (Bildschritt `UNTER`), Tang, Seegras, Fische, Steinkreis, Wrack mit Truhe, Blasen, etwas Großes |
 | `src/ton.js`, `src/wirkung.js` | Klang (alles berechnet), Teilchen, Kanonenkugeln, Regen |
 | `mensch/` | Die Menschen aus dem NPC-Labor (`public/kalle`) mit Anpassungen: Gelände, bewegtes Schiff (`zieh`), Spielersteuerung (`selbst`) |
 

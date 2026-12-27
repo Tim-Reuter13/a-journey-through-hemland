@@ -678,6 +678,11 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] **NPC-Labor: performance without touching the resolution** (owner's request): cloth, hair and facial expressions run in a WebAssembly kernel, the body
   mesh has distance levels, foliage is culled in chunks, cheaper shadow filter and draw order, frame pacing on 120 Hz phones. The automatic
   resolution drop is gone. Same physics results as before (compared step by step). Not measured on a real phone.
+- [x] **Neuland, third pass: diving, quiet hints, deliberate grabbing** (owner's request: tutorials too pushy, things steered without a click, stairs and
+      lower deck clumsy, sword not really held, no swimming, start on the island from the menu): a tap uses a thing, a resting finger holds it, swiping or
+      walking never grabs; wheel and gun only after a tap. Hints show once for about 5 s and can be switched off on the title. Stairs are a ramp, a circle slides
+      along crates and hull and round corners, wider aisles below. Both hands close round the hilt, the sword hangs in a scabbard. Jump overboard, swim where you
+      look, breath, kelp, eelgrass, herring and cod, a sunken stone circle, a wreck with a chest (amulet: three times the breath), something large in the deep.
 - [x] **Neuland, second pass: a northern world, a ship someone lives in, help inside the world** (owner's request: island, ship, stairs, bed, witch and clouds ugly,
   player stumbles, sword and grips fiddly, sliders not live, setting is Lake Superior and not the Caribbean): new cog hull with cabin, scanned bed, chart table, hold and a
   normal staircase; island with granite cliffs, spruce, pine and golden larch, log houses with turf and shingle roofs, snow on the peak, an anchored merchant ship;
