@@ -8,6 +8,83 @@
 <title>Neuland</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<!-- vorab -->
+<script>window.FASSUNG='6768ec01';{const f=window.fetch;window.fetch=(u,o)=>f(typeof u==='string'&&u.startsWith('daten/')&&!u.includes('?')?u+'?v='+FASSUNG:u,o)}if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})</script>
+<link rel="modulepreload" href="./vendor/three.module.min.js">
+<link rel="modulepreload" href="./vendor/three.core.min.js">
+<link rel="modulepreload" href="./src/haupt.js">
+<link rel="modulepreload" href="./mensch/physics.js">
+<link rel="modulepreload" href="./mensch/solid.js">
+<link rel="modulepreload" href="./mensch/fx.js">
+<link rel="modulepreload" href="./mensch/blood.js">
+<link rel="modulepreload" href="./src/anzeige.js">
+<link rel="modulepreload" href="./src/schiff.js">
+<link rel="modulepreload" href="./src/bau.js">
+<link rel="modulepreload" href="./mensch/stoffe.js">
+<link rel="modulepreload" href="./mensch/haut.js">
+<link rel="modulepreload" href="./src/foto.js">
+<link rel="modulepreload" href="./src/rumpf.js">
+<link rel="modulepreload" href="./mensch/creator.js">
+<link rel="modulepreload" href="./mensch/human.js">
+<link rel="modulepreload" href="./mensch/koerper.js">
+<link rel="modulepreload" href="./mensch/kern.js">
+<link rel="modulepreload" href="./mensch/gesicht.js">
+<link rel="modulepreload" href="./mensch/gruppe.js">
+<link rel="modulepreload" href="./mensch/animator.js">
+<link rel="modulepreload" href="./mensch/gang.js">
+<link rel="modulepreload" href="./mensch/sword.js">
+<link rel="modulepreload" href="./mensch/world.js">
+<link rel="modulepreload" href="./mensch/parcours.js">
+<link rel="modulepreload" href="./mensch/natur.js">
+<link rel="modulepreload" href="./mensch/bewegung.js">
+<link rel="modulepreload" href="./mensch/hair.js">
+<link rel="modulepreload" href="./src/himmel.js">
+<link rel="modulepreload" href="./src/hilfe.js">
+<link rel="modulepreload" href="./src/insel.js">
+<link rel="modulepreload" href="./src/wald.js">
+<link rel="modulepreload" href="./src/boden.js">
+<link rel="modulepreload" href="./src/brand.js">
+<link rel="modulepreload" href="./src/dorf.js">
+<link rel="modulepreload" href="./src/tiefe.js">
+<link rel="modulepreload" href="./src/meer.js">
+<link rel="modulepreload" href="./src/bild.js">
+<link rel="modulepreload" href="./src/welt.js">
+<link rel="modulepreload" href="./src/leute.js">
+<link rel="modulepreload" href="./mensch/npc.js">
+<link rel="modulepreload" href="./mensch/brain.js">
+<link rel="modulepreload" href="./mensch/muskeln.js">
+<link rel="modulepreload" href="./mensch/combat.js">
+<link rel="modulepreload" href="./mensch/damage.js">
+<link rel="modulepreload" href="./mensch/fence.js">
+<link rel="modulepreload" href="./mensch/ziele.js">
+<link rel="modulepreload" href="./mensch/hiebdaten.js">
+<link rel="modulepreload" href="./mensch/fists.js">
+<link rel="modulepreload" href="./mensch/kopf.js">
+<link rel="modulepreload" href="./mensch/dreck.js">
+<link rel="modulepreload" href="./mensch/ringen.js">
+<link rel="modulepreload" href="./mensch/reflexe.js">
+<link rel="modulepreload" href="./mensch/echt.js">
+<link rel="modulepreload" href="./mensch/paar.js">
+<link rel="modulepreload" href="./mensch/verstand.js">
+<link rel="modulepreload" href="./mensch/senses.js">
+<link rel="modulepreload" href="./mensch/kleidung.js">
+<link rel="modulepreload" href="./mensch/rinnsal.js">
+<link rel="modulepreload" href="./src/gewand.js">
+<link rel="modulepreload" href="./src/held.js">
+<link rel="modulepreload" href="./src/ton.js">
+<link rel="modulepreload" href="./mensch/audio.js">
+<link rel="modulepreload" href="./src/wirkung.js">
+<link rel="modulepreload" href="./src/karte.js">
+<link rel="modulepreload" href="./src/auftrag.js">
+<link rel="preload" as="fetch" crossorigin href="daten/meer.wasm?v=6768ec01">
+<link rel="preload" as="fetch" crossorigin href="daten/kern.wasm?v=6768ec01">
+<link rel="preload" as="fetch" crossorigin href="daten/mensch2.gz?v=6768ec01">
+<link rel="preload" as="fetch" crossorigin href="daten/lod.gz?v=6768ec01">
+<link rel="preload" as="fetch" crossorigin href="daten/kleider.gz?v=6768ec01">
+<link rel="preload" as="fetch" crossorigin href="daten/bewegung.gz?v=6768ec01">
+<link rel="preload" as="fetch" crossorigin href="daten/aufstehen.gz?v=6768ec01">
+<link rel="preload" as="fetch" crossorigin href="daten/ding/schiff.gz?v=6768ec01">
+<!-- /vorab -->
 </head>
 <body>
 <canvas id="c" aria-label="Neuland: Blick des Abenteurers"></canvas>
@@ -16,7 +93,8 @@
 <div id="wink" role="status"></div>
 <div id="untertitel" role="status"></div>
 <div id="rede" role="dialog" aria-label="Gespräch" hidden><p class="wer"></p><p class="satz"></p><div class="antwort"></div></div>
-<div id="finger" hidden><button id="f-schwert" aria-label="Schwert ziehen oder wegstecken"><svg viewBox="0 0 40 40"><path d="M31 5 14.5 21.5M31 5l-1.2 5.2L17 24M31 5l-5.2 1.2L12.9 19M9.5 18.5l12 12M15 25l-7 7M6 30l4 4"/></svg></button><button id="f-karte" aria-label="Karte"><svg viewBox="0 0 40 40"><path d="M6 10l9-3 10 3 9-3v23l-9 3-10-3-9 3zM15 7v23M25 10v23"/></svg></button></div>
+<button id="f-pause" aria-label="Pause" hidden><svg viewBox="0 0 40 40"><path d="M14 10v20M26 10v20"/></svg></button>
+<div id="finger" hidden><button id="f-schild" aria-label="Deckung halten" hidden><svg viewBox="0 0 40 40"><path d="M20 4c5 3 9 4 13 4 0 14-4 22-13 28C11 30 7 22 7 8c4 0 8-1 13-4zM20 12v16M13 18h14"/></svg></button><button id="f-schwert" aria-label="Schwert ziehen oder wegstecken"><svg viewBox="0 0 40 40"><path d="M31 5 14.5 21.5M31 5l-1.2 5.2L17 24M31 5l-5.2 1.2L12.9 19M9.5 18.5l12 12M15 25l-7 7M6 30l4 4"/></svg></button><button id="f-karte" aria-label="Karte"><svg viewBox="0 0 40 40"><path d="M6 10l9-3 10 3 9-3v23l-9 3-10-3-9 3zM15 7v23M25 10v23"/></svg></button></div>
 <div id="nebel" aria-hidden="true"></div>
 <div id="schwarz"></div>
 <main id="titel">

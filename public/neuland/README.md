@@ -14,8 +14,11 @@ Reffleine, Brassen, Ankerwinde und Bremse, Planke, Glocke, Kanonenturm (zwei Han
 Nichts greift von allein: Kurz antippen macht einen ganzen Handgriff, den Finger ruhig drauf halten zieht oder kurbelt weiter. Wischen und Laufen über einen
 Griff hinweg löst nie etwas aus. Rad und Geschütz sind Posten (`held.posten`): nur Antippen stellt einen hin, dann lenkt A/D bzw. der linke Daumen; S, Daumen
 nach unten oder Antippen daneben lässt los; am Geschütz feuert Leertaste, Klick oder Tippen.
-PC: WASD, Umschalt rennen, C ducken, E oder linke Maustaste greifen, R Schwert, links halten und ziehen führt die Klinge, kurzer Klick schlägt, rechts halten pariert, F sticht, M Karte.
-Handy: linke Hälfte Stock, rechte Hälfte umsehen; mit gezogenem Schwert folgt die Klinge rechts dem Finger, ruhig halten = Parade, kurz tippen = Stich.
+PC: WASD, Umschalt rennen, C ducken, E oder linke Maustaste greifen, R Schwert, M Karte, Esc oder P Pause.
+Handy: linke Hälfte Stock, rechte Hälfte umsehen.
+Kampf (`held.js`, `POSEN`): Klick bzw. Tippen schlägt, Halten holt weiter aus und trifft schwerer, F bzw. hochwischen sticht, rechte Maustaste bzw. Schildknopf deckt,
+Leertaste mit Richtung bzw. seitlich wischen weicht aus. Keine Richtungswahl. Wer die Deckung im letzten Moment hebt (0,3 s), lässt den Gegner taumeln und kann sofort kontern. Alles kostet Kraft.
+`src/anzeige.js` zeigt, solange man am Schiff etwas bedient, in einem Satz, was die Hand bewirkt (Anker, Segel, Ruder, Wind, Fahrt); dazu Kraft und Treffring im Kampf und das Pausemenü.
 Schwimmen: über die Bordpforte springen (Leertaste oder antippen). Man schwimmt, wohin man schaut: nach unten schauen und vorwärts taucht, Leertaste steigt, C sinkt.
 Die Luft reicht 50 s, mit dem Amulett aus der Truhe im Wrack 150 s. Zurück an Bord über die Leiter oder den Strand.
 
@@ -29,8 +32,12 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/haupt.js` | Schleife, Eingabe, Licht, Wetter, Anlegen, Spielstand, Kapitelende, Prüfbrücke `window.NEULAND` |
 | `src/meer.js`, `bau/meer.c` → `daten/meer.wasm` | Meer: Wellenspektrum per FFT in WebAssembly (3 Kaskaden), Schaum, Brechung, Spiegelung, Kielwasser; `hoehe(x,z)` für den Auftrieb |
 | `src/himmel.js` | Himmel aus vier Himmelsfotos, die ineinander übergehen, tiefe Nordsonne, Sterne, Mond, Nordlicht, Tageslauf, Umgebungslicht |
-| `src/bild.js` | Nachbearbeitung: Belichtung, Leuchten, Dunst, Farbe, Umrisse |
+| `src/bild.js` | Nachbearbeitung: zeitliche Kantenglättung, Belichtung, Leuchten, Dunst, Farbe, Umrisse |
 | `src/foto.js`, `src/wald.js`, `werkzeug/` | Fotografierte Oberflächen, gescannte Dinge und Bäume; die Skripte, die sie aus den Originalen verkleinern |
+| `src/boden.js` | Boden: gemalte Karte (Tritt, Schlamm, Stroh, Pflaster), zehn Bodenarten, Pfützen, lose Steine um die Kamera |
+| `src/brand.js` | Brandung: eine Formel für Meer und Kies (Welle läuft hoch, Kies bleibt nass, trocknet langsam) |
+| `src/dorf.js` | Fachwerk, Bretterwände, Kapelle, Scheune, Zäune, Gärten, Karren, Wäsche, Netze, Findlinge, Hühner |
+| `src/anzeige.js` | Schiffsanzeige, Kampfanzeige, Pausemenü, Einstellungen |
 | `src/hilfe.js` | Umrisse, Pfeile, Schilder und Wegspur in der Welt |
 | `src/rumpf.js`, `src/schiff.js` | Rumpfform (JS und GLSL aus einer Funktion), Modell, Segeln, Griffe, Turm |
 | `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
@@ -38,11 +45,17 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/held.js` | Spieler: Gehen (Kreis gegen Kisten und Rumpf, rutscht um Ecken), Greifen, Schwert und Scheide, Schwimmen und Tauchen, Übergang Schiff ↔ Land |
 | `src/auftrag.js`, `src/karte.js` | Mission und Gespräche; gezeichnete Seekarte |
 | `src/tiefe.js` | Unter Wasser: Trübung, Lichtnetz und Strahlen (Bildschritt `UNTER`), Tang, Seegras, Fische, Steinkreis, Wrack mit Truhe, Blasen, etwas Großes |
-| `src/ton.js`, `src/wirkung.js` | Klang (alles berechnet), Teilchen, Kanonenkugeln, Regen |
+| `src/ton.js`, `src/wirkung.js` | Klang (Aufnahmen aus `daten/klang/`, Ersatz berechnet), Teilchen, Kanonenkugeln, Regen |
 | `mensch/` | Die Menschen aus dem NPC-Labor (`public/kalle`) mit Anpassungen: Gelände, bewegtes Schiff (`zieh`), Spielersteuerung (`selbst`) |
 
 Eine Physikwelt: Das Schiff steht darin fest bei x = 300 (`X0`), gezeichnet wird es über `schiff.bord` an seiner wirklichen Lage.
 Wer an Bord ist, hängt an `schiff.bord`. `held.kameras()` liefert die Kamera in beiden Räumen.
+
+## Laden und Veröffentlichen
+
+Zuerst lädt nur, was Titelbild und Schiff brauchen; Insel und Leute kommen im Hintergrund (`landDa` in `haupt.js`). `sw.js` merkt sich die Spieldaten im Browser,
+jede Datenadresse trägt eine Fassung (`?v=`). **Vor jedem Veröffentlichen `python3 werkzeug/stand.py .` laufen lassen**, sonst bekommen Wiederkehrer alte Daten.
+An Land wird die Schattenkarte nur jedes zweite Bild gezeichnet.
 
 ## Prüfen
 
@@ -54,4 +67,8 @@ Wer an Bord ist, hängt an `schiff.bord`. `held.kameras()` liefert die Kamera in
 three.js r180 (MIT). Kopf und Mimik: USC ICT-FaceKit (MIT, `daten/ICT-FaceKit-LICENSE.txt`). Körper und Hautbilder: MakeHuman (CC0). Bewegungen: The data
 used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Schaumbild aus dem
 eigenen Projekt Falkengrat. Oberflächen, Möbel, Vorräte, Felsen, Bäume, Kauffahrer und Himmelsfotos: Poly Haven (CC0), verkleinert mit meshoptimizer (MIT).
-Schiff, Häuser, Gelände, Kleidung, Meer und Klang sind für dieses Spiel gebaut.
+Schiff, Häuser, Gelände, Kleidung und Meer sind für dieses Spiel gebaut.
+
+Klang: Schritte, Holz, Metall, Hiebe, Stimmen, Wasser aus github.com/Robj1925/free-sfx-library (CC0, u. a. Kenney). Umgebung aus github.com/rafaelmardojai/blanket:
+Vögel (kvgarlic, CC0), Schiff (Falcet, CC0), Wind (felix.blume, CC0), Feuer (ezwa, gemeinfrei),
+**Brandung: Luftrum, CC BY** (freesound.org/people/Luftrum/sounds/48412), **Regen: alex36917, CC BY** (freesound.org/people/alex36917/sounds/524605, bearbeitet von Porrumentzio). Alle gekürzt und gemischt.

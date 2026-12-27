@@ -27,7 +27,7 @@ const sichere = (id, d) => { try { localStorage.setItem('neuland-mensch-' + id, 
 export function ziehAn(n, d, schnell) { // ganze Person umstellen
   const v = { ...VOR, ...d }; n.human.setDna(fertig(v), schnell); if (!schnell) { stil(n, v); sichere(n.id, v); } n.nachZieh?.(v, schnell);
 }
-export function stil(n, v) { const H = n.hair; H.beard = !!v.voll && v.g < 0.5; H.setColor(v.haarfarbe ?? 0); H.setStyle(v.frisur || 'modern'); n.dnaRoh = v; }
+export function stil(n, v) { const H = n.hair; H.beard = !!v.voll && v.g < 0.5; H.bartL = v.bartL; H.setColor(v.haarfarbe ?? 0); H.setStyle(v.frisur || 'modern'); n.dnaRoh = v; }
 export const roh = (id, name) => ({ ...VOR, ...LEUTE[name], ...(lade(id) || {}) });
 
 export function creator({ people, kamera, wechsel, seiten, fertigText, namen = {}, behalte = (alt, neu) => neu }) {

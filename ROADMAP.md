@@ -678,6 +678,13 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] **NPC-Labor: performance without touching the resolution** (owner's request): cloth, hair and facial expressions run in a WebAssembly kernel, the body
   mesh has distance levels, foliage is culled in chunks, cheaper shadow filter and draw order, frame pacing on 120 Hz phones. The automatic
   resolution drop is gone. Same physics results as before (compared step by step). Not measured on a real phone.
+- [x] **Neuland, fourth pass: people, heavy combat, real sounds, a living village, faster start** (owner's request: faces and hair ugly, combat weak, clothes
+      cannot be cut, one texture everywhere, village a joke, dead terrain and coast, no idea what the anchor does, pause menu, loading times): sculpted
+      faces, new hair, Morwen redone; one-button combat with wind-up, heavy blows, timed parry and riposte, no directions; clothes gape, fray and bleed where
+      cut, with patches, stains and wear; a line of text says what your hand does on the ship; pause menu; CC0/CC BY recordings; no outlines on people;
+      half-timbered tavern, tarred houses, stave chapel, barn, gardens, carts, nets, laundry, hens; painted ground (mud, ruts, puddles, straw, paving), rocks
+      and loose stones; surf runs up the shingle and leaves it wet; blocky shadow edges fixed. Title first, island and people load behind it, data kept
+      in the browser (sw.js, run werkzeug/stand.py before publishing). Not tested on a real phone or by ear.
 - [x] **Neuland, third pass: diving, quiet hints, deliberate grabbing** (owner's request: tutorials too pushy, things steered without a click, stairs and
       lower deck clumsy, sword not really held, no swimming, start on the island from the menu): a tap uses a thing, a resting finger holds it, swiping or
       walking never grabs; wheel and gun only after a tap. Hints show once for about 5 s and can be switched off on the title. Stairs are a ramp, a circle slides

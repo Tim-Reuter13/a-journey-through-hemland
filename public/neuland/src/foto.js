@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { nass } from '../mensch/stoffe.js';
 const L = new THREE.TextureLoader(), T = new Map(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const NAMEN = ['holz', 'moebel', 'schindel', 'mauer', 'rinde', 'granit', 'fels', 'moos', 'wiese', 'kies', 'matsch', 'pfad', 'schnee', 'sack'];
+const NAMEN = ['holz', 'moebel', 'schindel', 'mauer', 'rinde', 'granit', 'fels', 'moos', 'wiese', 'kies', 'matsch', 'pfad', 'schnee', 'sack', 'anger', 'pflaster'];
 export const bildnis = (url, srgb, wdh = true) => { if (T.has(url)) return T.get(url); const t = new THREE.Texture(); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (wdh) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (url.includes('/ding/') || url.includes('_stamm')) t.flipY = false; T.set(url, t); t.userData.da = L.loadAsync(url).then(q => { t.image = q.image; t.needsUpdate = true; }); return t; };
-export const ladeFotos = () => Promise.all(NAMEN.flatMap(n => [bildnis(`daten/foto/${n}.webp`, true).userData.da, bildnis(`daten/foto/${n}_n.webp`, false).userData.da]));
+export const ladeFotos = (L = NAMEN) => Promise.all(L.flatMap(n => [bildnis(`daten/foto/${n}.webp`, true).userData.da, bildnis(`daten/foto/${n}_n.webp`, false).userData.da]));
 export const fotoTex = n => [bildnis(`daten/foto/${n}.webp`, true), bildnis(`daten/foto/${n}_n.webp`, false)];
 
 export const FOTO = `vec2 fUv,fDx,fDy; vec3 fNr; float fEnd;
@@ -18,10 +18,10 @@ export function foto(name, o = {}) {
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { tF: { value: f }, tFn: { value: n }, uTon: { value: c }, uNass: nass });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aL; varying vec3 vFp,vFn,vFw; flat varying vec3 vFa;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFp=position; vFn=normal; vFw=mat3(modelMatrix)*normal; vFa=dot(aL,aL)>.5?aL:vec3(0.,1.,0.);');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFp,vFn,vFw; flat varying vec3 vFa; uniform sampler2D tF,tFn; uniform vec3 uTon; uniform float uNass; ${FOTO}`)
-      .replace('#include <color_fragment>', `fotoUv(vFp,normalize(vFn),vFa,${(o.m ?? 1).toFixed(3)}); vec3 ft=textureGrad(tF,fUv,fDx,fDy).rgb; fNr=textureGrad(tFn,fUv,fDx,fDy).rgb; { float l=dot(ft,vec3(.3,.6,.1)); vec3 g=mix(vec3(l)/${mi.toFixed(3)}*uTon, ft/${mi.toFixed(3)}*dot(uTon,vec3(.3,.6,.1)),${sat.toFixed(2)}); float r=fract((length(vFa)-1.)*17.3); g*=.82+.36*r; g*=1.-.45*fEnd; ${o.extra || ''} float na=uNass*smoothstep(-.3,.6,vFw.y+.25); g*=1.-na*.40; diffuseColor.rgb*=g; }`)
+      .replace('#include <color_fragment>', `fotoUv(vFp,normalize(vFn),vFa,${(o.m ?? 1).toFixed(3)}); vec3 ft=textureGrad(tF,fUv,fDx,fDy).rgb; fNr=textureGrad(tFn,fUv,fDx,fDy).rgb; { float l=dot(ft,vec3(.3,.6,.1)); vec3 g=mix(vec3(l)/${mi.toFixed(3)}*uTon, ft/${mi.toFixed(3)}*dot(uTon,vec3(.3,.6,.1)),${sat.toFixed(2)}); float r=fract((length(vFa)-1.)*17.3); g*=.82+.36*r; g*=1.-.45*fEnd; ${o.extra || ''} float na=uNass*smoothstep(-.3,.6,vFw.y+.25); g*=1.-na*.40; diffuseColor.rgb*=g${o.farbe ? '*vColor' : ''}; }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(fNr.b*${(o.rau ?? 1).toFixed(2)}+${(o.plus ?? 0).toFixed(2)},.05,1.); roughnessFactor=mix(roughnessFactor,.18,uNass*smoothstep(-.3,.6,vFw.y+.25)*.75);`)
       .replace('#include <normal_fragment_maps>', `normal=fotoN(normal,-vViewPosition,(fNr.xy*2.-1.),${(o.kraft ?? 1).toFixed(2)});`); };
-  m.customProgramCacheKey = () => 'foto' + name + JSON.stringify([o.m, o.kraft, o.rau, o.plus, o.extra, sat]); return m;
+  m.customProgramCacheKey = () => 'foto' + name + JSON.stringify([o.m, o.kraft, o.rau, o.plus, o.extra, o.farbe, sat]); return m;
 }
 
 // ── Gescannte Dinge ──
