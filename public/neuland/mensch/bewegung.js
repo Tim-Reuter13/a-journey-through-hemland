@@ -172,7 +172,7 @@ export class Bewegung {
       o.tx = tx; o.tz = tz; ground += f.pos.y; f.pitch = X[20 + i];
       if (k && Math.abs(f.pitch) < 0.03) f.pitch = 0;
     });
-    const gy = W.heightAt(A.pos.x, A.pos.z, A.groundY + 0.5); A.groundY += (Math.min(gy, ground / 2 + 0.12) - A.groundY) * (1 - Math.exp(-dt * 7)); A.pos.y = A.groundY;
+    if (A.npc?.starr && A.npc.bodenF) A.groundY += (A.npc.bodenF(A.pos.x, A.pos.z, A.groundY) - A.groundY) * (1 - Math.exp(-dt * 26)); else { const gy = W.heightAt(A.pos.x, A.pos.z, A.groundY + 0.5); A.groundY += (Math.min(gy, ground / 2 + 0.12) - A.groundY) * (1 - Math.exp(-dt * 7)); } A.pos.y = A.groundY;
     // Körper zusammensetzen
     const Ry = new Quaternion().setFromAxisAngle(UP, A.yaw), cr = kampf ? Math.max(0, A.crouch - 0.13) : A.crouch, hue = this.huft(dt); A.lean.multiplyScalar(Math.exp(-dt * 5)); const ll = A.lean.clone().applyQuaternion(Ry.clone().conjugate());
     { const w = 13, z = 0.9; A.sinkV += (-A.sink * w * w - 2 * z * w * A.sinkV) * dt; A.sink = clamp(A.sink + A.sinkV * dt, -0.34, 0.03); }

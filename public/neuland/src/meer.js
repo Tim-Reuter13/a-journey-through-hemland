@@ -80,6 +80,8 @@ const FS = `${GEM} ${NOISE} ${HIMMEL} ${RUMPF} varying vec3 vW,vF; varying vec2 
     if(uReg>.01){ vec3 q=vec3(vU*.9,uT*.9); float n=n3(vec3(vU*7.,floor(uT*9.))); sl+=(vec2(n3(vec3(vU*9.,uT*11.)),n3(vec3(vU*9.+31.,uT*11.)))-.5)*uReg*.34*(1.-smoothstep(5.,40.,D)); }
     float dk=smoothstep(28.,2.,D); vec2 rp=vU*1.; if(dk>0.){ vec2 a=vec2(uT*.11,uT*.07); sl+=(nt(vec3(rp*.21+a,.3)).rg-nt(vec3(rp*.21-a.yx,.6)).rg)*.0+vec2(nt(vec3(rp*.55+a*1.7,uT*.05)).b-.5,nt(vec3(rp*.55-a.yx*1.9,uT*.05+.5)).b-.5)*.16*dk*kf; }
     vec3 n=normalize(vec3(-sl.x,1.,-sl.y)); if(dot(n,v)<.03&&unter<.5) n=normalize(n+v*(.03-dot(n,v)));
+    if(cameraPosition.y<vW.y&&unter>.5){ // Blick von unten: Himmel im Snell-Fenster, daneben spiegelt sich das Dunkle
+      vec3 I=-v, ab=-normalize(vec3(-sl.x*1.15,1.,-sl.y*1.15)); vec3 T=refract(I,ab,1.333); vec3 tie=vec3(.016,.105,.125)*(uLi*max(uLd.y,.05)*.45+uAm*1.1); float ci=max(0.,-dot(I,ab)); vec3 c=tie*(.55+.9*pow(1.-ci,2.)); if(dot(T,T)>.01){ float f=.02+.98*pow(1.-max(0.,dot(T,-ab)),5.); vec3 hi=himmelF(normalize(vec3(T.x,max(T.y,.02),T.z)),1.5); hi+=uLi*pow(max(0.,dot(T,uLd)),260.)*9.; c=mix(hi,c,clamp(f,0.,1.)); } c+=vec3(.5,.62,.62)*(uAm+uLi*.12)*smoothstep(.45,1.2,fo*uSee*k+rf)*.5; gl_FragColor=vec4(min(c,vec3(40.)),1.); return; }
     float h=vB.y; float ro=sqrt(clamp(.0009+var,0.,.05)); float nv=max(dot(n,v),0.02);
     float fr=.02+.98*pow(1.-nv,5.); fr*=1./(1.+ro*9.*pow(1.-nv,2.)*2.);
     // Brechung
