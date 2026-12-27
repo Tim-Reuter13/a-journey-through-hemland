@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { BONES } from './human.js';
 
+import { kern, feld, drin, zeiger as z_ } from './kern.js';
 const J = 7, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ss = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
 const HC = BONES.head.c;
 // Ellipsoide im Kopfraum (Grundpose minus Kopfschwerpunkt)
@@ -30,9 +31,9 @@ export class Hair {
   show(on) { this.mesh.visible = on; }
   constructor(human, scene, world, low) {
     Object.assign(this, { human, world, low }); this.max = low ? 8500 : 15000; this.G = 190;
-    const n = J * this.G; this.x = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.r = new Float32Array(n * 3); this.sl = new Float32Array(this.G); this.st = new Float32Array(this.G * J); this.on = 0;
-    this.data = new Float32Array(J * this.G * 4); this.tex = new THREE.DataTexture(this.data, J, this.G, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
-    this.km = new Float32Array(KU * KV_); this.kt = new THREE.DataTexture(this.km, KU, KV_, THREE.RedFormat, THREE.FloatType);
+    const n = J * this.G; this.x = feld(Float32Array, n * 3); this.o = feld(Float32Array, n * 3); this.r = feld(Float32Array, n * 3); this.sl = feld(Float32Array, this.G); this.st = feld(Float32Array, this.G * J); this.gl = feld(Float32Array, this.G + 60); this.sp = feld(Float32Array, 80); this.pk = feld(Float32Array, 24); this.on = 0;
+    this.data = feld(Float32Array, J * this.G * 4); this.tex = new THREE.DataTexture(this.data, J, this.G, THREE.RGBAFormat, THREE.FloatType); this.tex.needsUpdate = true;
+    this.km = feld(Float32Array, KU * KV_); this.kt = new THREE.DataTexture(this.km, KU, KV_, THREE.RedFormat, THREE.FloatType);
     // Ein Haar: Band aus 9 Abschnitten
     const S = low ? 6 : 10, p = [], ix = []; for (let i = 0; i <= S; i++) { p.push(-1, i / S, 0, 1, i / S, 0); if (i < S) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
@@ -54,7 +55,7 @@ export class Hair {
         if(uCurl>0.){ float w=a*.35+iG.x*2.1+u*30.; float r=uCurl*(1.-uWet*.6)*smoothstep(0.,.25,t)*(.75+.5*iX.w); p+=mat3(uHead)*vec3(cos(w),sin(w)*.8,sin(w))*r; }
         return p; }`;
     const VM = `
-      vec3 root=(uHead*vec4(iRoot,1.)).xyz, g0=nd(0,iG.x); float t=position.y; vec3 p=P(t,root,g0), q=P(min(t+.06,1.),root,g0), q0=P(max(t-.06,0.),root,g0); vec3 T=normalize(q-q0+vec3(1e-6));`;
+      vec3 root=(uHead*vec4(iRoot,1.)).xyz, g0=nd(0,iG.x); float t=position.y; vec3 p=P(t,root,g0), T; if(uCurl>0.||uWelle>0.) T=normalize(P(min(t+.06,1.),root,g0)-P(max(t-.06,0.),root,g0)+vec3(1e-6)); else { /* glattes Haar: Richtung aus der Führungssträhne statt zwei weiterer ganzer Kurven */ float ua=max(t-.06,0.)*iX.y, ub=min(t+.06,1.)*iX.y; vec3 a=gp(iG.x,ua), b=gp(iG.x,ub); T=b-a; if(iW.y>.05) T=mix(T,gp(iG.y,ub)-gp(iG.y,ua),iW.y); T=normalize(T+vec3(1e-6)); }`;
     this.mat = new THREE.ShaderMaterial({ uniforms: this.u, side: THREE.DoubleSide, alphaToCoverage: true, vertexShader: VS + `
       void main(){ ${VM}
         vec3 v=cameraPosition-p; float d=length(v); vec3 s=normalize(cross(T,v)); float frei=step(.975,iX.w), kz=max(step(iX.z,-.5),step(fract(iG.x)/.9,.62)*step(0.,iX.z)); float w=uW*uFat*(1.-.45*pow(t,2.))*(.75+.5*fract(iX.x*7.7))*(1.-uWet*.35)*mix(1.,.075/uW*.001,max(frei,kz)); w*=mix(.45,1.,smoothstep(.006,.026,length(gp(iG.x,1.)-g0))); w=max(w,uPx*d*mix(.62,.5,max(frei,kz)));
@@ -91,7 +92,7 @@ export class Hair {
   }
   setColor(i) { this.colorI = i % COLORS.length; const c = COLORS[this.colorI]; this.u.uC0.value.set(c[1]); this.u.uC1.value.set(c[2]); this.human.setHairColor(c[1], c[2]); return c[0]; }
   setStyle(k) {
-    this.karte(); const Z = STYLES[k]; this.gl = new Float32Array(this.G + 60); this.frei = Z.len > 0.12; this.style = k; this.Z = Z; let sd = 11; const rnd = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const roots = []; const voll = this.max; const want = Z.none ? 0 : Math.floor(voll * (this.beard ? 0.68 : 1));
+    this.karte(); const Z = STYLES[k]; this.gl.fill(0); this.frei = Z.len > 0.12; this.style = k; this.Z = Z; let sd = 11; const rnd = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ (sd >>> 15), 1 | sd); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; const roots = []; const voll = this.max; const want = Z.none ? 0 : Math.floor(voll * (this.beard ? 0.68 : 1));
     for (let i = 0; roots.length < want && i < want * 40; i++) { const s = this.human.scalp(rnd(), rnd()); if (rnd() < s.d) { if (Z.mohawk) { const m = ss(0.024 - Math.abs(s.p.x), 0, 0.006); if (m <= 0 && rnd() > 0.35) continue; s.m = m; } roots.push(s); } }
     const nb = this.beard ? this.max - want : 0; let bc = 0; for (let i = 0; bc < nb && i < nb * 60; i++) { const s = this.human.beard(rnd(), rnd()); if (rnd() < s.d) { s.b = 1; roots.push(s); bc++; } }
     for (const s of roots) s.p.sub(HC);
@@ -138,11 +139,12 @@ export class Hair {
       // Hände, Schultern und Hals als Kugeln
       const sp = []; for (const S of ['L', 'R']) { const b = npc.human.bones['hand' + S]; if (b.position.distanceTo(hp) < 0.45) { sp.push([V(0, 0.01, 0).applyQuaternion(b.quaternion).add(b.position), 0.038], [V(0, -0.06, 0).applyQuaternion(b.quaternion).add(b.position), 0.034], [V(0, 0.1, 0).applyQuaternion(b.quaternion).add(b.position), 0.036]); } }
       const c = npc.human.bones.chest; if (this.Z.len > 0.09) for (const o of [[0.085, 0.09, -0.012, 0.078], [-0.085, 0.09, -0.012, 0.078], [0.14, 0.075, -0.01, 0.07], [-0.14, 0.075, -0.01, 0.07], [0, 0.06, -0.01, 0.125], [0, 0.2, -0.014, 0.06]]) sp.push([V(o[0], o[1], o[2]).applyQuaternion(c.quaternion).add(c.position), o[3]]);
-      const gy = this.world.heightAt(hp.x, hp.z, hp.y) + 0.006, X = this.x, O = this.o, R = this.r;
+      const gy = this.world.heightAt(hp.x, hp.z, hp.y) + 0.006, X = this.x, O = this.o, R = this.r, schnell = drin(X, O, R, this.sl, this.st, this.gl, this.km, this.sp, this.pk, this.data);
       for (let s = 1; s <= n; s++) {
         p.lerpVectors(p0, hp, s / n); q.slerpQuaternions(q0, hq, s / n); const qi = q.clone().conjugate();
         // Die Ruheform enthält die Schwerkraft schon: wirksam ist nur die Differenz zur aufrechten Haltung
         const gr = V(0, 9.81, 0).applyQuaternion(q); gr.y -= 9.81; gr.y -= wet * 7; const T = this.u.uT.value + s * h; const w = this.wind, drag = 2.6 * (1 - wet * 0.5), wl = w.length(), a = V(), l = V();
+        if (schnell) { const P = this.pk; P[0] = p.x; P[1] = p.y; P[2] = p.z; P[3] = q.x; P[4] = q.y; P[5] = q.z; P[6] = q.w; P[7] = h; P[8] = w.x; P[9] = w.y; P[10] = w.z; P[11] = wet; P[12] = T % 600; P[13] = gy; P[14] = this.kmx; P[15] = this.frei ? 1 : 0; P[16] = this.low ? 1 : 0; P[17] = KC[1]; P[18] = KC[2]; P[19] = gr.x; P[20] = gr.y; P[21] = gr.z; const ns = Math.min(20, sp.length); for (let i = 0; i < ns; i++) { const c = sp[i]; this.sp[i * 4] = c[0].x; this.sp[i * 4 + 1] = c[0].y; this.sp[i * 4 + 2] = c[0].z; this.sp[i * 4 + 3] = c[1]; } kern.haar(this.on, z_(P), ns, z_(this.sp), z_(X), z_(O), z_(R), z_(this.sl), z_(this.st), z_(this.gl), z_(this.km)); continue; }
         for (let g = 0; g < this.on; g++) {
           const b = g * J, L = this.sl[g]; const gx = Math.sin(T * 7.3 + g * 1.7) * 0.5 + Math.sin(T * 3.1 + g * 0.6) * 0.6, gz = Math.cos(T * 6.1 + g * 2.3) * 0.5; const wx = w.x * (1 + gx * 0.55) + wl * gz * 0.25, wy = wl * gx * 0.22, wz = w.z * (1 + gz * 0.55) + wl * gx * 0.2;
           for (let j = 0; j < J; j++) {
@@ -161,7 +163,7 @@ export class Hair {
           }
         }
       }
-      this.hp.copy(hp); this.hq.copy(hq); const D = this.data; for (let i = 0, m = this.on * J; i < m; i++) { D[i * 4] = X[i * 3]; D[i * 4 + 1] = X[i * 3 + 1]; D[i * 4 + 2] = X[i * 3 + 2]; } this.tex.needsUpdate = true;
+      this.hp.copy(hp); this.hq.copy(hq); const D = this.data; if (schnell) kern.nachTex(this.on * J, z_(X), z_(D)); else for (let i = 0, m = this.on * J; i < m; i++) { D[i * 4] = X[i * 3]; D[i * 4 + 1] = X[i * 3 + 1]; D[i * 4 + 2] = X[i * 3 + 2]; } this.tex.needsUpdate = true;
     }
     // Weniger, dafür breitere Haare in der Ferne
     const d = cam.position.distanceTo(hp), fr = clamp(1.25 - (d - 1.2) * (this.low ? 0.25 : 0.17), this.low ? 0.24 : 0.36, 1); this.geo.instanceCount = Math.floor(this.count * fr); this.u.uFat.value = Math.min(2.6, 1 / fr) * (this.low ? 1.15 : 1); this.u.uFar.value = ss(d, 1.6, 4.2); this.u.uPx.value = 2 * Math.tan(cam.fov * Math.PI / 360) / H; this.u.uWet.value = wet;

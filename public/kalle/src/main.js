@@ -10,6 +10,7 @@ import { OBST } from './parcours.js';
 import { sweepSwords } from './sword.js';
 import { Licht } from './licht.js';
 import { stoff } from './stoffe.js';
+import { ladeKern } from './kern.js';
 import { ladeMensch, strahl } from './koerper.js';
 import { ladeKleider } from './kleidung.js';
 import { creator, ladeRegler, ziehAn, stil, roh, fertig, LEUTE } from './creator.js';
@@ -20,12 +21,14 @@ const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new TH
 const q = new URLSearchParams(location.search);
 const touch = matchMedia('(pointer:coarse)').matches;
 
+// Schattenrand: 16 Proben braucht nur der weiche Saum. Sind sich die Ecken und die Mitte einig, steht das Ergebnis schon fest.
+{ const k = 'shadowmap_pars_fragment', a = THREE.ShaderChunk[k], b = 'uv -= f * texelSize;'; if (a.includes(b)) THREE.ShaderChunk[k] = a.replace(b, b + '\n float e5 = texture2DCompare( shadowMap, uv + vec2( -dx, -dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( 2.0 * dx, -dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + vec2( -dx, 2.0 * dy ), shadowCoord.z ) + texture2DCompare( shadowMap, uv + 2.0 * texelSize, shadowCoord.z ) + texture2DCompare( shadowMap, uv + texelSize * step( 0.5, f ), shadowCoord.z );\n if ( e5 < 0.5 ) shadow = 0.0; else if ( e5 > 4.5 ) shadow = 1.0; else'); }
 // ── Renderer ──
 let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' }); } catch { $('load').textContent = 'Dein Browser kann hier leider kein WebGL.'; throw new Error('kein WebGL'); }
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-await Promise.all([ladeMensch('daten/mensch2.gz'), ladeKleider('daten/kleider.gz'), ladeRegler('daten/regler.json')]); await hautBild(roh('kalle', 'Kalle').haut).p;
-let dpr = Math.min(devicePixelRatio || 1, touch ? 1.6 : 2);
+await ladeKern('daten/kern.wasm'); await Promise.all([ladeMensch('daten/mensch2.gz', 'daten/lod.gz'), ladeKleider('daten/kleider.gz'), ladeRegler('daten/regler.json')]); await hautBild(roh('kalle', 'Kalle').haut).p;
+const dpr = Math.min(devicePixelRatio || 1, touch ? 1.6 : 2);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 1, 0.05, 320);
 const phys = new World(), low = touch || q.has('low'), W = buildWorld(scene, phys, low), fx = new FX(scene, phys, low), sound = new Sound();
 if (touch) W.sun.shadow.mapSize.set(1536, 1536);
@@ -238,7 +241,7 @@ function bubble1(bub, bT, n, dt) { if (bT <= 0) return 0; bT -= dt; if (bT <= 0 
 // ── Hauptschleife ──
 let stop = 0, stopN = 0, herz = 0; W.treffer = (s, n) => { const t = phys.time; C.shake = Math.max(C.shake, s * 0.03 * (pov ? (n === pov ? 1.6 : 0.5) : 1)); if (s > 0.3 && t - stopN > 0.35) { stopN = t; stop = 0.025 + 0.06 * s; sound.tone(78, 36, 0.3 * s, 0.15); } };
 function not(real) { const n = pov || npc, k = n.dmg.dead ? 1 : clamp(Math.max((0.72 - n.blood) * 1.9, (0.75 - n.dmg.o2) * 1.6, brain.foe ? (n.brain.wack || 0) * 0.35 : 0), 0, 1), s = $('tunnel').style; not.k = (not.k || 0) + ((n.out ? 1 : k) - (not.k || 0)) * (1 - Math.exp(-real * 3)); const p = 0.5 + 0.5 * Math.max(0, Math.sin(herz * 6.28)); s.opacity = (not.k * (pov && n.out ? 1 : 0.55 + 0.3 * p)).toFixed(3); s.background = pov && n.out ? '#000' : ''; if (k > 0.25 && !n.dmg.dead && brain.npc.active) { herz += real * clamp(n.dmg.hr, 50, 190) / 60; if (Math.floor(herz) !== not.h) { not.h = Math.floor(herz); sound.tone(58, 40, 0.34 * k, 0.11); setTimeout(() => sound.tone(50, 34, 0.24 * k, 0.12), 170); } } }
-let slow = 1, acc = 0, last = performance.now(), ui = 0, ft = 16, slowN = 0, armN = 0; const H = 1 / 60;
+let slow = 1, acc = 0, last = performance.now(), ui = 0, ft = 16, armN = 0, takt = 16.7; const H = 1 / 60;
 phys.onImpact = b => { if (b.group === 'npc' || b.held) return; const i = b.impact; if (i < 1.1) return; const now = phys.time; if (b.lastS && now - b.lastS < 0.09) return; b.lastS = now; for (const n of people) if (n.active) n.brain.hoert(b.p, i * (b.small ? 0.4 : 0.7)); b.isBall && b.half.x > 0.1 ? sound.bounce(i) : sound.knock(i * (b.small ? 0.5 : 1)); };
 export function step() {
   if (quake > 0) { quake -= H; const k = Math.min(1, quake) * 16, t = phys.time; phys.shake.set(Math.sin(t * 31) * k, 0, Math.cos(t * 27) * k); C.shake = Math.max(C.shake, 0.03); if (npc.state === 'up') { npc.anim.vel.x += Math.sin(t * 5.3) * 0.09; npc.anim.vel.z += Math.cos(t * 4.1) * 0.09; npc.balance = Math.min(npc.balance, 0.5); } } else phys.shake.set(0, 0, 0);
@@ -256,10 +259,11 @@ export function draw(a, dt) {
   if (!sized) { sized = true; resize(); if (bau.n) bauer.neuSicht(); } if (bau.n) bau.n.brain.focus?.(() => cam.position, 0.5, 8); camera(dt / (slow === 1 ? 1 : slow)); cam.updateMatrixWorld(); for (const n of people) n.nachholen(cam, innerHeight * dpr); licht.male(cam, phys.time, W.rain);
 }
 function frame(t) {
-  requestAnimationFrame(frame); const real = Math.min(0.1, (t - last) / 1000); last = t; not(real); const dt = real * slow * (stop > 0 ? 0.12 : 1); stop -= real; acc = Math.min(acc + dt, 0.07); while (acc >= H) { step(); acc -= H; } draw(acc / H, dt); sound.beat(real); bubble(real);
+  requestAnimationFrame(frame); { const d = t - last; if (touch && d > 1) { if (d < 12 && takt < 9.6 && last && !frame.halb) { frame.halb = true; return; } } takt += (Math.min(40, frame.halb ? d / 2 : d) - takt) * 0.05; frame.halb = false; } // Handys mit 120 Hz: 60 Bilder in der Sekunde reichen, das hält sie kühl und gleichmäßig
+  const real = Math.min(0.1, (t - last) / 1000); last = t; not(real); const dt = real * slow * (stop > 0 ? 0.12 : 1); stop -= real; acc = Math.min(acc + dt, 0.07); while (acc >= H) { step(); acc -= H; } draw(acc / H, dt); sound.beat(real); bubble(real);
   if (hintT > 0 && (hintT -= real) <= 0) $('hint').textContent = '';
   if ((ui -= real) < 0) { ui = 0.15; if (!sicht.active) sicht = npc; $('wer').textContent = nameVon(sicht); { const g = sicht.brain.gedanke; if ($('gedanke').textContent !== g) $('gedanke').textContent = g; } bars.forEach((b, i) => b.style.setProperty('--v', BARS[i][1]().toFixed(2))); $('mood').textContent = mood(); { const l = sicht.dmg.list(); inj.textContent = l.slice(0, 6).join(' · ') + (l.length > 6 ? ' …' : ''); } $('doing').textContent = sicht.brain.log + (sicht.brain.grund && sicht.brain.foe && sicht.brain.cur?.name === 'kampf' ? ' – ' + sicht.brain.grund : '') + (sicht.brain.course?.full && sicht.brain.course.t0 ? ' · ' + (phys.time - sicht.brain.course.t0).toFixed(0) + ' s' : ''); }
-  ft += (real * 1000 - ft) * 0.03; if (ft > 24 && !NPC.arm && !q.has('test') && ++armN > 45) NPC.arm = true; /* schwaches Gerät: Stoff, Haare und Mimik der anderen seltener rechnen */ if (ft > 27 && ++slowN > 60 && dpr > 0.72 && !q.has('test')) { slowN = 0; dpr = Math.max(0.7, dpr * 0.82); if (dpr < 1.1) W.sun.shadow.mapSize.width > 1024 && (W.sun.shadow.mapSize.set(1024, 1024), W.sun.shadow.map?.dispose(), W.sun.shadow.map = null); sized = false; ft = 18; }
+  ft += (real * 1000 - ft) * 0.03; if (ft > 24 && !NPC.arm && !q.has('test') && ++armN > 45) NPC.arm = true; // schwaches Gerät: Stoff, Haare und Mimik der anderen seltener rechnen. Die Auflösung bleibt immer gleich.
 }
 document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) sound.ctx?.suspend(); else sound.ctx?.resume(); });
 const lade = Promise.all([ladeBewegung('daten/bewegung.bin'), ladeAufstehen('daten/aufstehen.bin')]).catch(e => console.warn('Bewegungsdaten fehlen, Kalle läuft gerechnet:', e)); if (q.has('test')) await lade; // Aufnahmen kommen nach; bis dahin rechnet er

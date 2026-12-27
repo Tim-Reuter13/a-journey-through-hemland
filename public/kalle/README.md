@@ -60,6 +60,10 @@ three.js r180 liegt unter `vendor/` (MIT, siehe `vendor/THREE-LICENSE.txt`).
 - `gruppe.js`: Mannschaftskampf (`W.krieg`, `brain.dabei`): Zielwahl, Zange, Absprache (`dran`), Herunterreißen beim Ringen, Ende nach zweitem K.o.
 - Gesten sind Aufnahmen (Art `x` in `bewegung.bin`, gebaut mit `tools/kalle-mocap/geste.py`): `bew.geste(name)` ganzer Körper, `bew.oben(name)` nur
   Arme, Rumpf und Kopf im Gehen.
+- Leistung ohne Eingriff in die Auflösung (`dpr` ist fest): `daten/kern.wasm` rechnet Stoff, Haare und Mimik (`kern.js`, Quelle
+  `tools/kalle-mensch/kern.c`, sonst JavaScript wie zuvor); `daten/lod.gz` = Körpernetz in ein Viertel und ein Zwölftel der Dreiecke aus denselben
+  Punkten (`stufe()` nach Abstand, Schatten immer grob, `tools/kalle-mensch/lod.cpp`); Laub in Feldern von 5 m, Stämme ein Netz; Himmel und
+  Boden zuletzt (`renderOrder`); Schattenfilter bricht ab, wenn Ecken und Mitte einig sind; 120-Hz-Handys zeichnen 60 Bilder.
 - Rechenlast: `npc.spar` (Stoff, Haare, Mimik seltener), `NPC.arm` schaltet sich auf langsamen Geräten selbst ein, Schatten ab 3 Personen jedes 2. Bild.
 
 ## Wer bewegt ihn wann?

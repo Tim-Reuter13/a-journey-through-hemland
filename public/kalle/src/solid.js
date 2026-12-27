@@ -6,6 +6,8 @@ const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 export const FORM = { chest: ['e', 0.176, 0.126, -0.12, 0.09, 0], spine: ['e', 0.154, 0.117, -0.09, 0.1, 0.002], pelvis: ['e', 0.167, 0.123, -0.07, 0.07, -0.004], head: ['h'] };
 for (const S of ['L', 'R']) Object.assign(FORM, { ['uarm' + S]: ['c', 0.044, -0.145, 0.1], ['farm' + S]: ['c', 0.036, -0.13, 0.13], ['hand' + S]: ['c', 0.022, -0.05, 0.05], ['thigh' + S]: ['c', 0.075, -0.2125, 0.13], ['shin' + S]: ['c', 0.054, -0.2, 0.2], ['foot' + S]: ['b'] });
 
+// Hüllkugel je Form um den Knochenmittelpunkt: Was weiter weg ist, muss nicht genau gerechnet werden
+export const HUELLE = {}; for (const k in FORM) { const f = FORM[k]; HUELLE[k] = (f[0] === 'c' ? Math.max(Math.abs(f[2]), Math.abs(f[3])) + f[1] : f[0] === 'e' ? Math.hypot(Math.max(f[1], f[2]) + Math.abs(f[5]), Math.max(Math.abs(f[3]), Math.abs(f[4]))) : f[0] === 'h' ? 0.145 : 0.165) + 0.004; }
 // Abstand des Punkts p (Knochenraum) zur Oberfläche; n = Normale nach außen (Knochenraum)
 export function partSdf(name, p, n) {
   const f = FORM[name];
@@ -24,10 +26,10 @@ export function boxDist(l, h, n) { // Abstand zu einem Quader mit Normale
 }
 const tl = V(), tn = V(), tq = new Quaternion();
 // Liste fester Formen in Reichweite; jede liefert dist(weltpunkt, normale)
-export const bodyShape = (name, get) => ({ name, dist(w, n) { const x = get(name); tq.copy(x.q).conjugate(); tl.copy(w).sub(x.p).applyQuaternion(tq); const d = partSdf(name, tl, n); n.applyQuaternion(x.q); return d; } });
-export const statShape = s => ({ name: s.tag || 'welt', stat: s, dist(w, n) { tl.copy(w).sub(s.c).applyQuaternion(s.qi); const d = boxDist(tl, s.half, n); n.applyQuaternion(s.q); return d; } });
-export const propShape = b => ({ name: b.kind, prop: b, dist(w, n) { if (b.isBall) { n.copy(w).sub(b.p); const l = n.length() || 1e-6; n.multiplyScalar(1 / l); return l - b.half.x; } tq.copy(b.q).conjugate(); tl.copy(w).sub(b.p).applyQuaternion(tq); const d = boxDist(tl, b.half, n); n.applyQuaternion(b.q); return d; } });
+export const bodyShape = (name, get) => ({ name, fern(w, r) { const R = HUELLE[name] + r; return w.distanceToSquared(get(name).p) > R * R; }, dist(w, n) { const x = get(name); tq.copy(x.q).conjugate(); tl.copy(w).sub(x.p).applyQuaternion(tq); const d = partSdf(name, tl, n); n.applyQuaternion(x.q); return d; } });
+export const statShape = s => ({ name: s.tag || 'welt', stat: s, fern(w, r) { const R = s.R + r; return w.distanceToSquared(s.c) > R * R; }, dist(w, n) { tl.copy(w).sub(s.c).applyQuaternion(s.qi); const d = boxDist(tl, s.half, n); n.applyQuaternion(s.q); return d; } });
+export const propShape = b => ({ name: b.kind, prop: b, fern(w, r) { const R = b.half.length() + r; return w.distanceToSquared(b.p) > R * R; }, dist(w, n) { if (b.isBall) { n.copy(w).sub(b.p); const l = n.length() || 1e-6; n.multiplyScalar(1 / l); return l - b.half.x; } tq.copy(b.q).conjugate(); tl.copy(w).sub(b.p).applyQuaternion(tq); const d = boxDist(tl, b.half, n); n.applyQuaternion(b.q); return d; } });
 // Punkt mit Radius r aus allen Formen schieben; out = Verschiebung, Rückgabe = tiefste Eindringung
 export function pushOut(shapes, w, r, out, skip) {
-  let deep = 0; out.set(0, 0, 0); for (const s of shapes) { if (skip && skip(s)) continue; const d = r - s.dist(w, tn); if (d > 0) { const have = out.dot(tn); if (have < d) out.addScaledVector(tn, d - Math.max(0, have)); if (d > deep) deep = d; } } return deep;
+  let deep = 0; out.set(0, 0, 0); for (const s of shapes) { if (skip && skip(s) || s.fern && s.fern(w, r)) continue; const d = r - s.dist(w, tn); if (d > 0) { const have = out.dot(tn); if (have < d) out.addScaledVector(tn, d - Math.max(0, have)); if (d > deep) deep = d; } } return deep;
 }
