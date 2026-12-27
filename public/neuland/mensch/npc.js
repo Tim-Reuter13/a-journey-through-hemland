@@ -106,7 +106,7 @@ export class NPC {
   knockout(t, why) { if (this.dmg.dead) return; this.out = true; this.stun = Math.max(this.stun, t); this.outWhy = why; this.fall('ohnmacht'); this.brain.onKO(); }
 
   fall(why) {
-    if (!this.active) return;
+    if (!this.active || this.starr && !this.out && !this.dmg.dead) return;
     if (this.state === 'falling' || this.state === 'down') { if (this.state === 'down') this.stateT = Math.min(this.stateT, 0.2); return; }
     if (this.kralle) this.brain.krallEnde(this.kralle); this.kralle = /gleichgewicht|schubs|schwung|bein|treffer|ausgerutscht/.test(why) && !this.out ? this.brain.krallt() : null; const A = this.anim, v = A.vel.clone(); this.brain.interrupt('fall'); this.ringt = null; this.wuerge = 0; this.dropAll();
     this.ghost(false); A.setMode('limp'); A.ctrl = 0; this.state = 'falling'; this.stateT = 0; this.stillT = 0; this.fallWhy = why; for (const n of NAMES) B0fr(this.B[n], n); this.fallDir = v.lengthSq() > 0.05 ? v.normalize() : V(Math.random() - 0.5, 0, Math.random() - 0.5).normalize(); A.freeHands(); A.look.w = 0.5; A.weightT = 0; A.man = null; A.fly = null; A.tritt = null; A.balF = 0; A.feet.forEach(f => { f.raise = 0; });
@@ -144,7 +144,9 @@ export class NPC {
   // Nach dem Physikschritt: Körper führt, Wille folgt
   post(dt) {
     const A = this.anim, B = this.B; this.offT = Math.max(0, this.offT - dt);
-    if (this.state === 'up') {
+    if (this.starr && this.state === 'up') { // vom Spieler geführt: der Körper folgt der Bewegung genau, nichts schiebt oder stolpert ihn
+      for (const n of NAMES) { const b = B[n]; if (b.lost) continue; b.p.copy(b.tp1); b.q.copy(b.tq1); b.v.copy(b.tv).clampLength(0, 12); b.w.set(0, 0, 0); } this.lostT = 0; this.balance = 1; A.stagger = 0; A.shoved = 0;
+    } else if (this.state === 'up') {
       const e = V().subVectors(B.pelvis.p, B.pelvis.tp1); const ey = e.y; e.y = 0; const l = e.length();
       if (A.mode === 'stand') { if (l > 0.025) { A.pos.addScaledVector(e, 0.16); A.vel.addScaledVector(e, Math.min(1.2, l * 5) * 0.55); } }
       const up = V(0, 1, 0).applyQuaternion(B.chest.q), upT = V(0, 1, 0).applyQuaternion(B.chest.tq1), tilt = up.angleTo(upT);

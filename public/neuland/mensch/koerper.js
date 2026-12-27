@@ -36,7 +36,7 @@ function glatt(P) { // Catmull-Clark: Eckpunkte, Kanten, Flächen
 }
 const schnitt = (y, z) => y - (1.535 - 0.35 * (z + 0.005));
 export function gewichte(d) { // DNA → Anteile der Körperformen
-  const g = clamp(d.g || 0, 0, 1), m = clamp(d.mus ?? 0.5, 0, 1), w = clamp(d.gew ?? 0.5, 0, 1), a = clamp(((d.alt ?? 30) - 25) / 60, 0, 1), hi = x => Math.max(0, 2 * x - 1), lo = x => Math.max(0, 1 - 2 * x); return { frau: g, mk: (1 - g) * hi(m), ms: (1 - g) * lo(m), md: (1 - g) * hi(w), mn: (1 - g) * lo(w), fk: g * hi(m), fs: g * lo(m), fd: g * hi(w), fn: g * lo(w), ma: (1 - g) * a, fa: g * a, asia: clamp(d.asia || 0, 0, 1) * 0.62, afrika: clamp(d.afrika || 0, 0, 1) * 0.8 };
+  const g = clamp(d.g || 0, 0, 1), m = clamp(d.mus ?? 0.5, 0, 1), w = clamp(d.gew ?? 0.5, 0, 1), a = clamp(((d.alt ?? 30) - 25) / 60, 0, 1), hi = x => Math.max(0, 2 * x - 1), lo = x => Math.max(0, 1 - 2 * x); return { frau: g, mk: (1 - g) * hi(m), ms: (1 - g) * lo(m), md: 1.7 * (1 - g) * hi(w), mn: 1.25 * (1 - g) * lo(w), fk: g * hi(m), fs: g * lo(m), fd: 1.6 * g * hi(w), fn: 1.2 * g * lo(w), ma: (1 - g) * a, fa: g * a, asia: clamp(d.asia || 0, 0, 1) * 0.62, afrika: clamp(d.afrika || 0, 0, 1) * 0.8 };
 }
 // Form einer Person: Positionen und Normalen aller Punkte, Augenlage
 export function netz(d) {
