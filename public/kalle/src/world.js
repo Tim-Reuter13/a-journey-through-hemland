@@ -18,13 +18,13 @@ export function buildWorld(scene, phys, low) {
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 10, bottom: -10, near: 1, far: 34 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.012; sun.shadow.radius = 2.2; scene.add(sun, sun.target);
 
   // Boden: Wiese + Sportplatz
-  const grass = new THREE.Mesh(new THREE.CircleGeometry(100, 40), bodenMat(null, 'wiese')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.receiveShadow = true; scene.add(grass);
+  const grass = new THREE.Mesh(new THREE.CircleGeometry(100, 40), bodenMat(null, 'wiese')); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.03; grass.renderOrder = 0.6; grass.receiveShadow = true; scene.add(grass);
   const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d'), sc = 1024 / 16;
   g.fillStyle = '#4a686c'; g.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 5000; i++) { g.fillStyle = rnd() > 0.5 ? 'rgba(255,255,255,.03)' : 'rgba(0,20,30,.05)'; const s = 2 + rnd() * 5; g.fillRect(rnd() * 1024, rnd() * 1024, s, s); }
   g.strokeStyle = '#d9d3c4'; g.lineWidth = 5; g.strokeRect(0.6 * sc, 0.6 * sc, 14.8 * sc, 14.8 * sc); g.fillStyle = '#96604a'; g.beginPath(); g.arc(512, 512, 1.8 * sc, 0, 7); g.fill(); g.beginPath(); g.arc(512, 512, 1.8 * sc, 0, 7); g.stroke(); g.beginPath(); g.moveTo(0.6 * sc, 512); g.lineTo(512 - 1.8 * sc, 512); g.moveTo(512 + 1.8 * sc, 512); g.lineTo(15.4 * sc, 512); g.stroke();
   for (let i = 0; i < 26; i++) { let x = rnd() * 1024, y = rnd() * 1024; g.strokeStyle = 'rgba(15,40,46,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) g.lineTo(x += (rnd() - 0.5) * 60, y += (rnd() - 0.5) * 60); g.stroke(); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const court = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), bodenMat(tex, 'platz')); court.rotation.x = -Math.PI / 2; court.receiveShadow = true; scene.add(court);
+  const court = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), bodenMat(tex, 'platz')); court.rotation.x = -Math.PI / 2; court.receiveShadow = true; court.renderOrder = 0.5; scene.add(court);
   const add = (m, x, y, z, sh = true) => { m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; scene.add(m); return m; };
 
   // Hecken als Begrenzung, Bäume und Hügel dahinter

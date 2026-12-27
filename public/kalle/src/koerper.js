@@ -2,6 +2,7 @@
 // Aus einer „DNA“ (Geschlecht, Alter, Muskeln, Gewicht, Herkunft, 28 Gesichtszüge) entsteht hier die Form jeder Person,
 // dazu die Mimik: 50 gescannte Gesichtsausdrücke, die Punkt für Punkt überlagert werden.
 import * as THREE from 'three';
+import { kern, feld, drin, zeiger as z_ } from './kern.js';
 
 let D = null; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ss = THREE.MathUtils.smoothstep;
 export async function entpackt(url) { let b = new Uint8Array(await (await fetch(url)).arrayBuffer()); if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); return b; }
@@ -12,18 +13,19 @@ export const summe = (a, spalten, f = 1) => { const n = a.length / spalten, o = 
 const lauf = a => { const o = new Uint32Array(a.length); let p = 0; for (let i = 0; i < a.length; i++) { p = (p + a[i]) & 65535; o[i] = p; } return o; };
 
 export const FACE_B = 256; export let FACE_H = 1;
-export async function ladeMensch(url) {
-  const { H, A } = lies(await entpackt(url)), n = H.n, nh = H.nhv; D = { ...H }; FACE_H = Math.ceil(nh / FACE_B);
+export async function ladeMensch(url, lod) {
+  const Lp = lod ? entpackt(lod) : null, { H, A } = lies(await entpackt(url)), n = H.n, nh = H.nhv; D = { ...H }; FACE_H = Math.ceil(nh / FACE_B);
   D.ix = lauf(A.ix); D.h2 = A.h2; D.bv = A.bv; D.n2 = A.n2; D.kan = new Uint32Array(n); for (let i = 0; i < n; i++) D.kan[i] = H.kanrel ? i - A.kan[i] : A.kan[i];
   D.uv = summe(A.uv, 2, 1 / 32767); D.zone = k => A.zon.subarray(k * n, k * n + n); const drehe = (a, k) => { const o = new a.constructor(a.length); for (let s = 0; s < k; s++) for (let i = 0; i < n; i++) o[i * k + s] = a[s * n + i]; return o; };
   D.si = drehe(A.si, 4); D.sw = drehe(A.sw, 4); D.mi = drehe(A.mi, 2); D.mw = drehe(A.mw, 2); D.mg = drehe(A.mg, 6);
   D.hp = summe(A.hp, 3, H.sp); D.cv = summe(A.cv, 3, H.sp); for (const a of [D.hp, D.cv]) for (let i = 1; i < a.length; i += 3) a[i] += 0.9; D.cf = lauf(A.cf); D.ki = A.ki; D.kv = summe(A.kv, 3, 2e-5);
   const F = H.formen.length; D.cd = summe(A.cd, F * 3, H.sf); D.wi = A.wi; D.kd = summe(A.kd, F * 3, H.sf); D.id = summe(A.id, H.ni * 3, H.sf);
   { const w = new Uint8Array(nh); for (const i of D.wi) w[i] = 1; D.fest = []; for (let i = 0; i < nh; i++) if (!w[i]) D.fest.push(i); }
-  D.mimik = H.ex.map((nm, k) => { const a = H.eb[k], b = H.eb[k + 1], ix = new Uint16Array(b - a), v = new Float32Array((b - a) * 3); let p = 0; for (let i = 0; i < b - a; i++) { p += A.ei[a + i]; ix[i] = p; } for (let s = 0; s < 3; s++) { let q = 0; for (let i = 0; i < b - a; i++) { q += A.ev[a * 3 + s * (b - a) + i]; v[i * 3 + s] = q * H.se; } } return { nm, ix, v }; }); D.mix = Object.fromEntries(H.ex.map((e, i) => [e, i]));
+  D.mimik = H.ex.map((nm, k) => { const a = H.eb[k], b = H.eb[k + 1], ix = feld(Uint16Array, b - a), v = feld(Float32Array, (b - a) * 3); let p = 0; for (let i = 0; i < b - a; i++) { p += A.ei[a + i]; ix[i] = p; } for (let s = 0; s < 3; s++) { let q = 0; for (let i = 0; i < b - a; i++) { q += A.ev[a * 3 + s * (b - a) + i]; v[i * 3 + s] = q * H.se; } } return { nm, ix, v }; }); D.mix = Object.fromEntries(H.ex.map((e, i) => [e, i]));
   // Netzaufbau der Körperflächen: ein Schritt Catmull-Clark
   const C = D.cf, nf = C.length / 4, E = new Map(), ev = [], ea = [], fe = new Uint32Array(C.length); for (let f = 0; f < nf; f++) for (let j = 0; j < 4; j++) { const a = C[f * 4 + j], b = C[f * 4 + (j + 1) % 4], k = a < b ? a * 65536 + b : b * 65536 + a; let e = E.get(k); if (e === undefined) { e = ea.length; E.set(k, e); ev.push(Math.min(a, b), Math.max(a, b)); ea.push([f, f, 1]); } else { ea[e][1] = f; ea[e][2]++; } fe[f * 4 + j] = e; } D.ev = new Uint32Array(ev); D.ea = ea; D.nf = nf; D.ne = ea.length;
   D.basis = netz({ leer: true }); D.tri = D.ix; { const t = []; for (let i = 0; i < D.ix.length; i += 3) { const a = D.ix[i], b = D.ix[i + 1], c = D.ix[i + 2]; if (a < H.nH && b < H.nH && c < H.nH) t.push(D.h2[a], D.h2[b], D.h2[c]); } D.kopfTri = new Uint32Array(t); }
+  D.lod = []; if (Lp) { const b = await Lp, v = new DataView(b.buffer, b.byteOffset, b.byteLength); for (let at = 0; at + 4 <= b.byteLength;) { const m = v.getUint32(at, true), o = new Uint32Array(m * 3); at += 4; for (let i = 0; i < m * 3; i++, at += 2) o[i] = v.getUint16(at, true); D.lod.push(o); } } // gröbere Netze aus denselben Punkten (werk/lod.cpp)
   return D;
 }
 function glatt(P) { // Catmull-Clark: Eckpunkte, Kanten, Flächen
@@ -75,8 +77,11 @@ export function bartZone(x, y, z, alt) { const a = Math.abs(x); if (istOhr(x, y,
 
 // Aktiver Index: Füße verschwinden in den Schuhen
 export function waehle(g, schuhe) {
-  const I = g.userData.voll, P = g.attributes.position.array, T = g.attributes.aZp.array, out = new Uint32Array(I.length + 24000); let k = 0; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (T[a * 4 + 3] === 4 && k < out.length - 6) { out[k++] = a; out[k++] = c; out[k++] = b; } /* Mundhöhle von beiden Seiten */ if (schuhe && P[a * 3 + 1] < 0.105 && P[b * 3 + 1] < 0.105 && P[c * 3 + 1] < 0.105) continue; out[k++] = a; out[k++] = b; out[k++] = c; } g.setIndex(new THREE.BufferAttribute(out.slice(0, k), 1));
+  const P = g.attributes.position.array, T = g.attributes.aZp.array; g.userData.stufen = [g.userData.voll, ...(g.userData.voll.length === D.ix.length ? D.lod : [])].map(I => { const out = new Uint32Array(I.length + 24000); let k = 0; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (T[a * 4 + 3] === 4 && k < out.length - 6) { out[k++] = a; out[k++] = c; out[k++] = b; } /* Mundhöhle von beiden Seiten */ if (schuhe && P[a * 3 + 1] < 0.105 && P[b * 3 + 1] < 0.105 && P[c * 3 + 1] < 0.105) continue; out[k++] = a; out[k++] = b; out[k++] = c; } return new THREE.BufferAttribute(out.slice(0, k), 1); }); stufe(g, g.userData.st || 0);
 }
+// Feinheit des Netzes: 0 = alles, 1 = ein Viertel, 2 = ein Zwölftel der Dreiecke. Die Punkte bleiben dieselben, nur die Verbindungen ändern sich
+export const stufe = (g, k) => { g.userData.st = k; const S = g.userData.stufen; g.index = S[Math.min(k, S.length - 1)]; };
+export function schattenStufe(mesh) { let vor = null; mesh.onBeforeShadow = (r, o, c, sc, g) => { const S = g.userData.stufen; if (S?.[2]) { vor = g.index; g.index = S[2]; } else vor = null; }; mesh.onAfterShadow = (r, o, c, sc, g) => { if (vor) g.index = vor; }; }
 
 // Gleichmäßig verteilte Stichproben auf der Haut: maske(x,y,z) in Grundform-Koordinaten → 0..1
 export function streuer(form, maske, minY = 0, maxY = 2) {
@@ -88,13 +93,16 @@ export const lider = form => Object.fromEntries(Object.entries(D.lid).map(([k, L
 
 // ── Mimik: Summe der gescannten Ausdrücke als Textur (Verschiebung + Normalenänderung je Kopfpunkt) ──
 export class Mimik {
-  constructor(form) { this.d = new Float32Array(FACE_B * FACE_H * 2 * 4); this.tex = new THREE.DataTexture(this.d, FACE_B, FACE_H * 2, THREE.RGBAFormat, THREE.FloatType); this.w = new Float32Array(D.mimik.length); this.alt = new Float32Array(D.mimik.length).fill(-9); this.dn = []; this.setForm(form); }
-  setForm(form) { this.form = form; this.dn.length = 0; this.N0 = normalen(form.K, D.kopfTri); this.alt.fill(-9); this.P1 = form.K.slice(); }
+  constructor(form) { this.d = feld(Float32Array, FACE_B * FACE_H * 2 * 4); this.dnB = []; this.tex = new THREE.DataTexture(this.d, FACE_B, FACE_H * 2, THREE.RGBAFormat, THREE.FloatType); this.w = new Float32Array(D.mimik.length); this.alt = new Float32Array(D.mimik.length).fill(-9); this.dn = []; this.setForm(form); }
+  setForm(form) { this.form = form; this.dn.length = 0; this.zahl = 0; this.N0 = normalen(form.K, D.kopfTri); this.alt.fill(-9); this.P1 = form.K.slice(); }
   nor(k) { // Normalenänderung erst bei Bedarf berechnen
-    if (this.dn[k]) return this.dn[k]; const m = D.mimik[k], P = this.P1, K = this.form.K, v = new Float32Array(m.v.length); for (let i = 0; i < m.ix.length; i++) for (let c = 0; c < 3; c++) P[m.ix[i] * 3 + c] += m.v[i * 3 + c]; if (!this.mark) this.mark = new Uint8Array(K.length / 3); for (const i of m.ix) this.mark[i] = 1; const T = D.kopfTri, t = []; for (let i = 0; i < T.length; i += 3) if (this.mark[T[i]] || this.mark[T[i + 1]] || this.mark[T[i + 2]]) t.push(T[i], T[i + 1], T[i + 2]); const N = normalen(P, t); for (let i = 0; i < m.ix.length; i++) { const j = m.ix[i] * 3; for (let c = 0; c < 3; c++) { v[i * 3 + c] = N[j + c] - this.N0[j + c]; P[j + c] = K[j + c]; } this.mark[m.ix[i]] = 0; } return this.dn[k] = v;
+    if (this.dn[k]) return this.dn[k]; const m = D.mimik[k], P = this.P1, K = this.form.K, v = this.dnB[k] = this.dnB[k] || feld(Float32Array, m.v.length); for (let i = 0; i < m.ix.length; i++) for (let c = 0; c < 3; c++) P[m.ix[i] * 3 + c] += m.v[i * 3 + c]; if (!this.mark) this.mark = new Uint8Array(K.length / 3); for (const i of m.ix) this.mark[i] = 1; const T = D.kopfTri, t = []; for (let i = 0; i < T.length; i += 3) if (this.mark[T[i]] || this.mark[T[i + 1]] || this.mark[T[i + 2]]) t.push(T[i], T[i + 1], T[i + 2]); const N = normalen(P, t); for (let i = 0; i < m.ix.length; i++) { const j = m.ix[i] * 3; for (let c = 0; c < 3; c++) { v[i * 3 + c] = N[j + c] - this.N0[j + c]; P[j + c] = K[j + c]; } this.mark[m.ix[i]] = 0; } return this.dn[k] = v;
   }
   set(nm, x) { const i = D.mix[nm]; if (i !== undefined) this.w[i] += x; }
-  male() { const w = this.w, a = this.alt; let q = 0; for (let i = 0; i < w.length; i++) { w[i] = clamp(w[i], -0.2, 1.25); q = Math.max(q, Math.abs(w[i] - a[i])); } if (q < 0.004) return false; const d = this.d, o = FACE_B * FACE_H * 4; d.fill(0); for (let k = 0; k < w.length; k++) { const s = a[k] = Math.abs(w[k]) < 0.004 ? 0 : w[k]; if (!s) continue; const m = D.mimik[k], N = this.nor(k), ix = m.ix, v = m.v; for (let i = 0, j = 0; i < ix.length; i++, j += 3) { const p = ix[i] * 4; d[p] += s * v[j]; d[p + 1] += s * v[j + 1]; d[p + 2] += s * v[j + 2]; d[o + p] += s * N[j]; d[o + p + 1] += s * N[j + 1]; d[o + p + 2] += s * N[j + 2]; } } this.tex.needsUpdate = true; return true; }
+  male() { // nur auftragen, was sich seit dem letzten Mal geändert hat; ab und zu ganz von vorn gegen Rundungsfehler
+    const w = this.w, a = this.alt, d = this.d, o = FACE_B * FACE_H * 4; if (a[0] < -5 || (this.zahl = (this.zahl || 0) + 1) > 900) { d.fill(0); a.fill(0); this.zahl = 0; } let neu = this.zahl === 0;
+    for (let k = 0; k < w.length; k++) { w[k] = clamp(w[k], -0.2, 1.25); const z = Math.abs(w[k]) < 0.004 ? 0 : w[k], s = z - a[k]; if (Math.abs(s) < (z ? 0.004 : 1e-6)) continue; a[k] = z; neu = true; const m = D.mimik[k], N = this.nor(k), ix = m.ix, v = m.v; if (drin(d, ix, v, N)) { kern.mimik(ix.length, s, z_(ix), z_(v), z_(N), z_(d), o); continue; } for (let i = 0, j = 0; i < ix.length; i++, j += 3) { const p = ix[i] * 4; d[p] += s * v[j]; d[p + 1] += s * v[j + 1]; d[p + 2] += s * v[j + 2]; d[o + p] += s * N[j]; d[o + p + 1] += s * N[j + 1]; d[o + p + 2] += s * N[j + 2]; } }
+    if (neu) this.tex.needsUpdate = true; return neu; }
 }
 
 // Strahl gegen den bewegten Körper: je Knochen starr gerechnet, dafür ohne das ganze Netz zu verformen

@@ -2,7 +2,7 @@
 // Alles, was kollidiert, ist "Kugel gegen Form": Gliedmaßen bestehen aus Kugelreihen,
 // Kisten aus ihren Ecken. Das ist billig genug fürs Handy und stabil genug für 16 Körperteile.
 import { Vector3, Quaternion } from 'three';
-import { FORM, partSdf } from './solid.js';
+import { FORM, HUELLE, partSdf } from './solid.js';
 
 const tV = Array.from({ length: 16 }, () => new Vector3());
 const tQ = Array.from({ length: 8 }, () => new Quaternion());
@@ -149,7 +149,7 @@ export class World {
     const h = dt / n;
     for (let i = 0; i < n; i++) this.sub(h, (i + 1) / n);
     // Um die eigene Längsachse dreht sich kein Glied ruckartig, auch nicht, wenn Gelenk und Kontakt gleichzeitig ziehen
-    for (const b of this.bodies) if (b.human !== undefined && b.enabled && b.wmax && /arm|hand|thigh|shin/.test(b.name)) { qTw.copy(b.lq).conjugate().premultiply(b.q); const a = tV[0].set(0, 1, 0).applyQuaternion(b.q); let t = 2 * Math.atan2(qTw.x * a.x + qTw.y * a.y + qTw.z * a.z, qTw.w); if (t > Math.PI) t -= 2 * Math.PI; else if (t < -Math.PI) t += 2 * Math.PI; const m = Math.min(17, b.wmax) * dt; if (Math.abs(t) > m) { b.q.premultiply(qTw.setFromAxisAngle(a, Math.sign(t) * m - t)); const w = b.w.dot(a); if (Math.abs(w) > 17) b.w.addScaledVector(a, Math.sign(w) * 17 - w); } }
+    for (const b of this.bodies) if (b.human !== undefined && b.enabled && b.wmax && (b.glied ??= /arm|hand|thigh|shin/.test(b.name))) { qTw.copy(b.lq).conjugate().premultiply(b.q); const a = tV[0].set(0, 1, 0).applyQuaternion(b.q); let t = 2 * Math.atan2(qTw.x * a.x + qTw.y * a.y + qTw.z * a.z, qTw.w); if (t > Math.PI) t -= 2 * Math.PI; else if (t < -Math.PI) t += 2 * Math.PI; const m = Math.min(17, b.wmax) * dt; if (Math.abs(t) > m) { b.q.premultiply(qTw.setFromAxisAngle(a, Math.sign(t) * m - t)); const w = b.w.dot(a); if (Math.abs(w) > 17) b.w.addScaledVector(a, Math.sign(w) * 17 - w); } }
     for (const b of this.bodies) {
       if (!b.enabled) continue;
       if (b.canSleep) {
@@ -162,10 +162,10 @@ export class World {
   }
 
   broad(dt) {
-    const B = this.bodies; this.pairs.length = 0;
+    const B = this.bodies; this.pairs.length = 0; for (const b of B) b.weg = b.enabled ? b.v.length() * dt : 0;
     for (let i = 0; i < B.length; i++) {
       const b = B[i]; b.near.length = 0; if (!b.enabled) continue;
-      const R = b.radius + 0.06 + b.v.length() * dt;
+      const R = b.radius + 0.06 + b.weg, px = b.p.x, py = b.p.y, pz = b.p.z, rb = b.radius + 0.08 + b.weg;
       if (!b.asleep && !b.noStat) for (const s of this.statics) {
         const l = tV[0].copy(b.p).sub(s.c); if (l.lengthSq() > (R + s.R) ** 2) continue;
         l.applyQuaternion(s.qi);
@@ -174,12 +174,11 @@ export class World {
       }
       for (let j = i + 1; j < B.length; j++) {
         const c = B[j]; if (!c.enabled || (b.asleep && c.asleep)) continue;
+        { const RR = rb + c.radius + c.weg, dx = px - c.p.x, dy = py - c.p.y, dz = pz - c.p.z; if (dx * dx + dy * dy + dz * dz > RR * RR) continue; } // der Abstand zuerst: das sortiert fast alles aus
         if (b.human && b.human === c.human && (b.piece !== c.piece ? this.time < (this.cutT || 0) : !this.selfPairs.has(b.name + '|' + c.name) && !this.selfPairs.has(c.name + '|' + b.name))) continue;
         if (this.boden && b.human && c.human && b.human !== c.human && this.boden.durch(b, c)) continue;
         if (b.human && c.human && b.human !== c.human && b.owner?.ringt && b.owner.ringt === c.owner?.ringt && b.owner.ringt.griffweg?.(b, c)) continue;
         if (b.ignore === c || c.ignore === b || (b.ignoreNpc && c.group === 'npc') || (c.ignoreNpc && b.group === 'npc') || (b.ignoreArms && c.isArm) || (c.ignoreArms && b.isArm)) continue;
-        const RR = b.radius + c.radius + 0.08 + (b.v.length() + c.v.length()) * dt;
-        if (b.p.distanceToSquared(c.p) > RR * RR) continue;
         this.pairs.push(b, c);
       }
     }
@@ -321,8 +320,8 @@ export class World {
   }
 
   pair(a, b, h) {
-    if (a.human && a.human === b.human && a.piece === b.piece) { const k = this.selfPairs.get(a.name + '|' + b.name); if (k !== undefined) this.sphPart(a, b, k, h); else this.sphPart(b, a, this.selfPairs.get(b.name + '|' + a.name), h); return; }
-    if (a.human && b.human && !a.lost && !b.lost) { const ta = /^(chest|spine|pelvis|head)/.test(a.name), tb = /^(chest|spine|pelvis|head)/.test(b.name); if (tb && FORM[b.name]) { this.sphForm(a, b, h); return; } if (ta && FORM[a.name]) { this.sphForm(b, a, h); return; } }
+    if (a.human && a.human === b.human && a.piece === b.piece) { let m = a.paare; if (!m) m = a.paare = new Map(); let k = m.get(b.name); if (k === undefined && !m.has(b.name)) m.set(b.name, k = this.selfPairs.get(a.name + '|' + b.name)); if (k !== undefined) this.sphPart(a, b, k, h); else this.sphPart(b, a, this.selfPairs.get(b.name + '|' + a.name), h); return; }
+    if (a.human && b.human && !a.lost && !b.lost) { const ta = a.rumpf ??= /^(chest|spine|pelvis|head)/.test(a.name), tb = b.rumpf ??= /^(chest|spine|pelvis|head)/.test(b.name); if (tb && FORM[b.name]) { this.sphForm(a, b, h); return; } if (ta && FORM[a.name]) { this.sphForm(b, a, h); return; } }
     if (a.isBox && !b.isBox) { const t = a; a = b; b = t; }
     if (b.isBox) {
       this.sphBox(a, b, h); if (a.isBox) this.sphBox(b, a, h);
@@ -331,9 +330,9 @@ export class World {
       if (dep > 0 && d > 1e-6) { n.multiplyScalar(1 / d); if (a.asleep) a.wake(); if (b.asleep) b.wake(); this.resolve(a, b, c, n, dep, s.r, h, a.fr * b.fr); }
     }
   }
-  sphForm(a, b, h) { for (const s of a.spheres) { const c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p), l = tV[3].copy(c).sub(b.p).applyQuaternion(tQ[5].copy(b.q).conjugate()), n = tV[2], dep = s.r - partSdf(b.name, l, n); if (dep > 0) { n.applyQuaternion(b.q); this.resolve(a, b, c, n, dep, s.r, h, a.fr * b.fr); } } }
+  sphForm(a, b, h) { const H = HUELLE[b.name]; for (const s of a.spheres) { const c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p); if (c.distanceToSquared(b.p) > (H + s.r) ** 2) continue; const l = tV[3].copy(c).sub(b.p).applyQuaternion(tQ[5].copy(b.q).conjugate()), n = tV[2], dep = s.r - partSdf(b.name, l, n); if (dep > 0) { n.applyQuaternion(b.q); this.resolve(a, b, c, n, dep, s.r, h, a.fr * b.fr); } } }
   sphPart(a, b, from, h) { // Gliedmaße gegen die geformte Oberfläche eines anderen Körperteils, reibungsfrei
-    for (let i = from; i < a.spheres.length; i++) { const s = a.spheres[i], c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p), l = tV[3].copy(c).sub(b.p).applyQuaternion(tQ[5].copy(b.q).conjugate()), n = tV[2], dep = s.r - partSdf(b.name, l, n); if (dep > 0) { n.applyQuaternion(b.q); this.resolve(a, b, c, n, dep, s.r, h, 0); } }
+    const H = HUELLE[b.name]; for (let i = from; i < a.spheres.length; i++) { const s = a.spheres[i], c = tV[1].copy(s.o).applyQuaternion(a.q).add(a.p); if (c.distanceToSquared(b.p) > (H + s.r) ** 2) continue; const l = tV[3].copy(c).sub(b.p).applyQuaternion(tQ[5].copy(b.q).conjugate()), n = tV[2], dep = s.r - partSdf(b.name, l, n); if (dep > 0) { n.applyQuaternion(b.q); this.resolve(a, b, c, n, dep, s.r, h, 0); } }
   }
   sphBox(a, b, h) {
     for (const s of a.spheres) {

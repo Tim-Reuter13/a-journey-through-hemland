@@ -675,3 +675,6 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
   "make 2v2 and 1v2 possible"): laughing, crying, talking, quarrelling, dancing, stretching, yawning and waving now come from CMU captures; calmer fist-fight
   footwork; memory, multi-step goals, readable thoughts and a lasting opinion of the player; Mia (26) talks, walks hand in hand, hugs, bandages, worries,
   steps in and mourns; 1v2 and 2v2 with target choice, flanking and rescue; detail levels for weaker phones. Not tested on a real phone yet.
+- [x] **NPC-Labor: performance without touching the resolution** (owner's request): cloth, hair and facial expressions run in a WebAssembly kernel, the body
+  mesh has distance levels, foliage is culled in chunks, cheaper shadow filter and draw order, frame pacing on 120 Hz phones. The automatic
+  resolution drop is gone. Same physics results as before (compared step by step). Not measured on a real phone.

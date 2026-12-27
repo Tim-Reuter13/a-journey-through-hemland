@@ -14,7 +14,7 @@ export class Licht {
     const u = this.u = { uS: { value: s }, uR: { value: 0 }, uZ: { value: 0 }, uEnv: { value: 0 }, uN3: { value: rausch() } };
     const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: 'varying vec3 p; void main(){ p=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec3 p; ${HIMMEL} void main(){ vec3 d=normalize(p); vec3 c=himmel(d); if(uEnv>.5){ c=mix(c,vec3(.105,.115,.062)*(1.-uR*.5),smoothstep(.02,-.05,d.y)); } else c+=vec3(1.,.93,.80)*smoothstep(.99988,.99994,dot(d,uS))*40.*(1.-uR); gl_FragColor=vec4(c,1.); #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }`.replace('#include <tonemapping_fragment>', '\n#include <tonemapping_fragment>') });
-    this.dom = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 20), mat); this.dom.renderOrder = -1; this.dom.frustumCulled = false; scene.add(this.dom);
+    this.dom = new THREE.Mesh(new THREE.SphereGeometry(150, 32, 20), mat); this.dom.renderOrder = 0.9; /* zuletzt: nur wo sonst nichts ist */ this.dom.frustumCulled = false; scene.add(this.dom);
     this.pm = new THREE.PMREMGenerator(renderer); this.es = new THREE.Scene(); this.em = new THREE.Mesh(this.dom.geometry, mat); this.umgebung();
     scene.fog = new THREE.FogExp2(0x9fb4c6, 0.0036);
     // ── Bildkette ──
@@ -46,6 +46,7 @@ export class Licht {
   pass(m, ziel) { this.q.material = m; this.r.setRenderTarget(ziel); this.r.render(this.qs, this.oc); }
   male(cam, t, regen) {
     const r = this.r, s = r.getDrawingBufferSize(new THREE.Vector2()); this.groesse(s.x, s.y); this.u.uR.value = regen; this.u.uZ.value = t; if (Math.abs(regen - this.envR) > 0.12 || (regen !== this.envR && (regen === 0 || regen === 1))) this.umgebung(); this.dom.position.copy(cam.position);
+    this.A.resolveDepthBuffer = !!this.ao || this.dof > 0.005; // Tiefe nur auflösen, wenn sie danach gebraucht wird
     r.setRenderTarget(this.A); r.render(this.scene, cam); const auto = r.shadowMap.autoUpdate; r.shadowMap.autoUpdate = false; const ac = r.autoClear; r.autoClear = false;
     const D = this.mDn.uniforms; this.B.forEach((b, i) => { const src = i ? this.B[i - 1] : this.A; D.t.value = src.texture; D.px.value.set(1 / src.width, 1 / src.height); D.f.value = i ? 0 : 1; this.pass(this.mDn, b); }); const U = this.mUp.uniforms; for (let i = this.B.length - 1; i > 0; i--) { const src = this.B[i]; U.t.value = src.texture; U.px.value.set(1 / src.width, 1 / src.height); U.k.value = 0.9; this.pass(this.mUp, this.B[i - 1]); }
     const E = this.mEnd.uniforms, tan = Math.tan(cam.fov * Math.PI / 360); if (this.ao) { const O = this.mAO.uniforms; O.d.value = this.A.depthTexture; O.px.value.set(2 / this.w, 2 / this.h); O.nf.value.set(cam.near, cam.far); O.tf.value.set(tan * cam.aspect, tan); this.pass(this.mAO, this.ao); const L = this.mBl.uniforms; L.t.value = this.ao.texture; L.d.value = this.A.depthTexture; L.px.value.set(2 / this.w, 2 / this.h); this.pass(this.mBl, this.ao2); E.ao.value = this.ao2.texture; } E.uAO.value = this.ao ? 1 : 0;

@@ -3,7 +3,7 @@
 // Blick nach +Z, oben +Y, linke Körperseite = +X.
 import * as THREE from 'three';
 import { Body, makeCone } from './physics.js';
-import { koerperGeo, waehle, streuer, netz, Mimik, FACE_B, FACE_H, istOhr, bartZone, ATTR } from './koerper.js';
+import { koerperGeo, waehle, stufe, schattenStufe, streuer, netz, Mimik, FACE_B, FACE_H, istOhr, bartZone, ATTR } from './koerper.js';
 import { hautUni, hautMaterial, alt } from './haut.js';
 import { baueGesicht, koerperHaar, stoppeln } from './gesicht.js';
 
@@ -127,7 +127,7 @@ export function buildHuman(look = {}) {
 
   const dna = { ...GRUND, ...(look.dna || {}) }; let form = netz(dna), geo = koerperGeo(form, n => list.indexOf(bones[n]), hairline, alt); const uni = hautUni(C), mat = hautMaterial(uni), mimik = new Mimik(form);
   uni.tK.value = mimik.tex; uni.uKG.value.set(FACE_B, FACE_H); const mesh = new THREE.SkinnedMesh(geo, mat), skel = new THREE.Skeleton(list); let hemd = true; waehle(geo, true);
-  mesh.add(root); mesh.bind(skel); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; mesh.boundingSphere = new THREE.Sphere(V(0, 0, 0), 1e4);
+  mesh.add(root); mesh.bind(skel); mesh.frustumCulled = false; mesh.castShadow = true; mesh.receiveShadow = true; schattenStufe(mesh); mesh.boundingSphere = new THREE.Sphere(V(0, 0, 0), 1e4);
 
   // Bindematrizen der Physikknochen (für Wundpositionen)
   const bindPos = (n, local) => local.clone().applyQuaternion(bones[n].userData.bq).add(bones[n].userData.bp);
