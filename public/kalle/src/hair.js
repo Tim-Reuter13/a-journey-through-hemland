@@ -133,7 +133,7 @@ export class Hair {
   update(dt, npc, cam, H) {
     const hb = npc.human.bones.head, hp = hb.position, hq = hb.quaternion; const M = this.u.uHead.value.compose(hp, hq, V(1, 1, 1)); this.u.uT.value += dt;
     if (this.fresh || this.hp.distanceTo(hp) > 0.45) { this.fresh = false; const t = V(); for (let i = 0; i < this.on * J; i++) { t.set(this.r[i * 3], this.r[i * 3 + 1], this.r[i * 3 + 2]).applyMatrix4(M); this.x.set([t.x, t.y, t.z], i * 3); this.o.set([t.x, t.y, t.z], i * 3); } this.hp.copy(hp); this.hq.copy(hq); }
-    const n = clamp(Math.ceil(dt * 110), 1, 3), h = dt / n, wet = this.wet, p0 = this.hp.clone(), q0 = this.hq.clone(), p = V(), q = new THREE.Quaternion();
+    const n = clamp(Math.ceil(dt * 110), 1, this.spar > 1 ? 1 : 3), h = dt / n, wet = this.wet, p0 = this.hp.clone(), q0 = this.hq.clone(), p = V(), q = new THREE.Quaternion();
     if (dt > 1e-5) {
       // Hände, Schultern und Hals als Kugeln
       const sp = []; for (const S of ['L', 'R']) { const b = npc.human.bones['hand' + S]; if (b.position.distanceTo(hp) < 0.45) { sp.push([V(0, 0.01, 0).applyQuaternion(b.quaternion).add(b.position), 0.038], [V(0, -0.06, 0).applyQuaternion(b.quaternion).add(b.position), 0.034], [V(0, 0.1, 0).applyQuaternion(b.quaternion).add(b.position), 0.036]); } }

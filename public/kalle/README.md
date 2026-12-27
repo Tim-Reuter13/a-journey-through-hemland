@@ -49,6 +49,19 @@ Neue Handlung: Generator-Methode in `brain.js` schreiben, in `do()` eintragen, o
 
 three.js r180 liegt unter `vendor/` (MIT, siehe `vendor/THREE-LICENSE.txt`).
 
+## Mehrere Personen, Verstand, Paar (seit 27.12.2026, 2. Runde)
+
+- `ruf(id)` in `main.js` holt jemanden dazu (`WER`: feind = Ralf, feind2 = Viktor, mia, freund = Samuel). `sicht` ist die beobachtete Person;
+  Karte, Bedürfnisse, Aktionen und Gefühle gelten für sie. Tipp auf den Namen wechselt. Jeder hat Sprechblase und Stimmlage (`sound.stimme(hoch)`).
+- `verstand.js`: Erinnerungen (`merk`/`weiss`), Meinung über den Spieler (`du`, bleibt im localStorage), Ziele mit mehreren Schritten (`ZIELE`,
+  `planen`), Gedanken (`denkt`) für die Karte. `decide()` in `brain.js` liefert nur noch die Grundbedürfnisse; ein Ziel mit höherem Wert übernimmt.
+- `paar.js`: Gespräche (`REDEN`, `ZANK`; `dann` = was danach wirklich gemacht wird), Umarmen, Hand in Hand gehen, Bank, Tanzen, Verarzten,
+  Sorge im Kampf, Dazwischengehen, Wachrütteln, Trauern.
+- `gruppe.js`: Mannschaftskampf (`W.krieg`, `brain.dabei`): Zielwahl, Zange, Absprache (`dran`), Herunterreißen beim Ringen, Ende nach zweitem K.o.
+- Gesten sind Aufnahmen (Art `x` in `bewegung.bin`, gebaut mit `tools/kalle-mocap/geste.py`): `bew.geste(name)` ganzer Körper, `bew.oben(name)` nur
+  Arme, Rumpf und Kopf im Gehen.
+- Rechenlast: `npc.spar` (Stoff, Haare, Mimik seltener), `NPC.arm` schaltet sich auf langsamen Geräten selbst ein, Schatten ab 3 Personen jedes 2. Bild.
+
 ## Wer bewegt ihn wann?
 
 - **Aufnahmen, gesucht** (`bewegung.js`): stehen, gehen, drehen, rennen, bremsen, humpeln; traurig/müde, benommen, Bauchschmerz. Im Kampf Beinarbeit und Deckung von Boxern, passend zum vorderen Fuß.

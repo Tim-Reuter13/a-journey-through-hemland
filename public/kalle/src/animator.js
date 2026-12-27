@@ -437,7 +437,7 @@ export class Animator {
     // aufrecht weicht die Animation dem eigenen Körper aus, schlaff übernimmt die Kollision
     const B = this.B, t = this.t, c = this.mode === 'limp' ? 0 : this.ctrl, idt = 1 / dt, keys = this.mode === 'keys', q = new Quaternion();
     for (const S of ['L', 'R']) { // Anspannung der Arme: locker hängend sind sie schwere Pendel, beim Greifen und Rennen halten Muskeln dagegen
-      const h = this.hands[S], K = this.keys, kw = K?.cur ? K.cur.hw[S === 'L' ? 0 : 1] : 0, e = clamp(Math.max(h.w * 1.6, h.wT ? 0.35 : 0, kw * 1.5, (this.balArms || 0) * 1.3, clamp(this.stagger, 0, 1), keys ? 0.12 : lerp(0.62, 0.85, this.run || 0), this.tense * 0.5, this.armFK ? 1 : 0, this.fly ? 0.7 : 0, clamp((B['uarm' + S].q.angleTo(t['uarm' + S].q) - 0.75) * 1.3, 0, 0.85)), 0, 1); this.eff[S] += (e - this.eff[S]) * (1 - Math.exp(-dt * (e > this.eff[S] ? 16 : 7)));
+      const h = this.hands[S], K = this.keys, kw = K?.cur ? K.cur.hw[S === 'L' ? 0 : 1] : 0, e = clamp(Math.max(h.w * 1.6, h.wT ? 0.35 : 0, kw * 1.5, (this.balArms || 0) * 1.3, clamp(this.stagger, 0, 1), keys ? 0.12 : lerp(0.62, 0.85, this.run || 0), this.tense * 0.5, this.armFK ? 1 : 0, this.bew?.fest?.geste ? 1 : (this.bew?.ob?.w || 0), this.fly ? 0.7 : 0, clamp((B['uarm' + S].q.angleTo(t['uarm' + S].q) - 0.75) * 1.3, 0, 0.85)), 0, 1); this.eff[S] += (e - this.eff[S]) * (1 - Math.exp(-dt * (e > this.eff[S] ? 16 : 7)));
       const up = clamp((t['farm' + S].p.y - t['uarm' + S].p.y + 0.12) * 4, 0, 1) * this.eff[S]; this.tired[S] = clamp(this.tired[S] + dt * (up > 0.3 && !(kw > 0.5) ? 0.05 * up : -0.14), 0, 1); // hochgehaltene Arme werden schwer
     }
     for (const n of NAMES) {

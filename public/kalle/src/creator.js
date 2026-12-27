@@ -1,6 +1,7 @@
 // Character Creator: Geschlecht, Alter, Herkunft, Statur, 15 Gesichtsregler aus der Statistik echter Gesichtsscans, Fotohäute, Augen, Brauen,
 // Haare, Bart und Kleidung. Speichert im Browser, wirkt auf Kalle und auf den Gegner.
 import { GRUND, HAUT } from './human.js';
+import { nameVon } from './gruppe.js';
 import { STYLES, COLORS } from './hair.js';
 const $ = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 export const zug = seed => { let s = seed | 0; const r = () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.g = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.2832 * r()); return r; };
@@ -17,6 +18,7 @@ export const LEUTE = {
   Kenji: { g: 0, alt: 29, mus: 0.7, gew: 0.42, haut: 'm6', asia: 0.9, iris: 0x26170e, seed: 9, bart: 0.1, haarig: 0.1, frisur: 'scheitel', haarfarbe: 3, shirt: 0x2b3a4a, hose: 0, schuhe: 0xcfc9bd },
   Samuel: { g: 0, alt: 33, mus: 0.85, gew: 0.48, haut: 'm7', afrika: 1, iris: 0x1e120b, seed: 6, bart: 0.7, frisur: 'kurz', haarfarbe: 3, shirt: 0x5b6b4a, hose: 0x23252b, schuhe: 0x8c3027 },
   Otto: { g: 0, alt: 72, mus: 0.4, gew: 0.55, haut: 'm4', iris: 0x5b7a88, seed: 7, bart: 0.4, frisur: 'scheitel', haarfarbe: 5, shirt: 0x6b5a48, hose: 0x4a4238, schuhe: 0x2b2320 },
+  Viktor: { g: 0, alt: 36, mus: 0.7, gew: 0.56, haut: 'm2', iris: 0x5a6f7c, seed: 21, bart: 0.5, haarig: 0.7, frisur: 'kurz', haarfarbe: 3, shirt: 0x4a2f2a, hose: 0x23252b, schuhe: 0x241d19, sohle: 0x1d1a18 },
   Ralf: { g: 0, alt: 44, mus: 0.8, gew: 0.62, haut: 'm1', iris: 0x5e4426, seed: 11, reg: [0, 0.8, 0.4, 0.3, 0, 0, 0, 0.9, 0, 0.7], bart: 0.9, haarig: 1, voll: true, frisur: 'kurz', haarfarbe: 1, shirt: 0x33373c, hose: 0x40372f, schuhe: 0x241d19, sohle: 0x1d1a18 },
 };
 const VOR = { asia: 0, afrika: 0, bart: 0, haarig: 0.35, ton: 0, sohle: 0xd8d2c4, voll: false, brauD: undefined, brauB: undefined, brauM: undefined, reg: [], stark: 0.8 };
@@ -47,7 +49,7 @@ export function creator({ people, kamera, wechsel }) {
     Kleidung: () => { const F = [['Senf', 0x9c7b3c], ['Weinrot', 0x7d2f35], ['Nachtblau', 0x2b3a4a], ['Hellgrau', 0xb9b4a8], ['Weiß', 0xe4e0d8], ['Schwarz', 0x1d1f23], ['Oliv', 0x5b6b4a], ['Petrol', 0x3f5f6e], ['Rosa', 0xb07a80], ['Braun', 0x6b5a48]].map(x => [...x, x[1]]); inh.append(farben('Shirt', F, d.shirt, x => setz('shirt', x)), farben('Jeans', [['Blau', 0x3f5f86, 0], ['Schwarz', 0x23252b, 0x23252b], ['Grau', 0x5a5d62, 0x5a5d62], ['Beige', 0x8a7a5c, 0x8a7a5c], ['Braun', 0x40372f, 0x40372f], ['Oliv', 0x4a503a, 0x4a503a]], d.hose, x => setz('hose', x)), farben('Schuhe', [['Rot', 0x8c3027], ['Weiß', 0xcfc9bd], ['Schwarz', 0x23252b], ['Blau', 0x2f4a6b], ['Braun', 0x4a3324]].map(x => [...x, x[1]]), d.schuhe, x => setz('schuhe', x))); },
   };
   const zeig = () => {
-    kopf.replaceChildren(); const w = $('div', 'cc'); for (const p of people()) { const b = $('button', '', p.id === 'kalle' ? 'Kalle' : 'Gegner'); b.setAttribute('aria-pressed', p === n); b.onclick = () => auf(p); w.append(b); } const z = $('button', 'hot', 'Zufall'), f = $('button', 'gut', 'Fertig'); z.onclick = () => wuerfel(); f.onclick = zu; kopf.append(w, z, f);
+    kopf.replaceChildren(); const w = $('div', 'cc'); for (const p of people()) { const b = $('button', '', nameVon(p)); b.setAttribute('aria-pressed', p === n); b.onclick = () => auf(p); w.append(b); } const z = $('button', 'hot', 'Zufall'), f = $('button', 'gut', 'Fertig'); z.onclick = () => wuerfel(); f.onclick = zu; kopf.append(w, z, f);
     tabs.replaceChildren(...Object.keys(SEITEN).map(k => { const b = $('button', '', k); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', k === seite); b.onclick = () => { seite = k; zeig(); }; return b; })); const sl = inh.scrollTop, alt = inh.dataset.s; inh.replaceChildren(); inh.dataset.s = seite; SEITEN[seite](); inh.scrollTop = alt === seite ? sl : 0; kamera(n, seite === 'Gesicht' || seite === 'Haare' ? 'kopf' : 'ganz');
   };
   const auf = p => { n = p; d = { ...VOR, ...(p.dnaRoh || LEUTE.Kalle) }; box.hidden = false; document.body.classList.add('baut'); wechsel(p, true); zeig(); }, zu = () => { box.hidden = true; document.body.classList.remove('baut'); wechsel(n, false); kamera(null); };

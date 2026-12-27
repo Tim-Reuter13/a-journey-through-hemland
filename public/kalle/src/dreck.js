@@ -103,7 +103,7 @@ export const Dreck = {
   },
   *aufIhn(z) { // hinterher und drauf
     const n = this.npc, A = this.A; this.log = 'setzt nach'; for (let t = 0; t < 2.2; t += this.dt) { if (z.dmg.dead || z.ringt || n.ringt) return false; if (z.state === 'up' && !z.out) return false; const p = z.B.spine.p, d = p.clone().sub(A.pos).setY(0), l = d.length(); A.wantYaw = Math.atan2(d.x, d.z); this.stanceOff(); A.torsoT.set(0.5, 0, 0); A.crouch0 = 0.35 * ss(1 - l / 1.2); A.want.copy(d.normalize()).multiplyScalar(clamp(l * 3, 0, 2.6)); this.focus(() => z.headPos, 0.3, 4);
-      if (l < 0.62 && z.B.chest.p.y - A.groundY < 0.42 && z.B.pelvis.v.length() < 2.4) { if (z.brain.cur) z.brain.stop(); for (const q of [n, z]) for (const S of ['L', 'R']) if (q.held[S] && !(q.held[S].waffe)) q.release(S); this.sw = null; this.wantSword = false; const G = new Boden(n, z); if (!z.out) z.brain.run('kampf', z.brain.ringend(G), 2, 'liegt unten'); this.snd.thud(3); yield* this.ringend(G); return true; } yield; } return false;
+      if (l < 0.62 && !n.phys.boden && z.B.chest.p.y - A.groundY < 0.42 && z.B.pelvis.v.length() < 2.4) { if (z.brain.cur) z.brain.stop(); for (const q of [n, z]) for (const S of ['L', 'R']) if (q.held[S] && !(q.held[S].waffe)) q.release(S); this.sw = null; this.wantSword = false; const G = new Boden(n, z); if (!z.out) z.brain.run('kampf', z.brain.ringend(G), 2, 'liegt unten'); this.snd.thud(3); yield* this.ringend(G); return true; } yield; } return false;
   },
   // Läuft bei beiden, solange sie ineinander hängen
   *ringend(G) {
