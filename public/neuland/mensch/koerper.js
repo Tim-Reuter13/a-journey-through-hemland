@@ -45,10 +45,26 @@ export function netz(d) {
   for (let i = 0; i < D.ki.length; i++) for (let k = 0; k < 3; k++) fein[D.ki[i] * 3 + k] += D.kv[i * 3 + k];
   for (let i = 0; i < fein.length; i += 3) { const x = Math.abs(fein[i]), y = fein[i + 1]; if (y > 1.36 && x < 0.2) fd[i + 1] *= 1 - 0.92 * ss(schnitt(y, fein[i + 2]), -0.10, -0.01); fein[i] += fd[i]; fein[i + 1] += fd[i + 1]; fein[i + 2] += fd[i + 2]; }
   const K = D.hp.slice(); { const a = D.wi, n = a.length, I = []; for (let i = 0; i < NI; i++) if (id[i]) I.push(i); const fr = D.formen.indexOf('frau'), mann = d.leer ? 0 : 0.40 * (1 - (d.g || 0)); for (let q = 0; q < n; q++) { const o = a[q] * 3, fad = ss(schnitt(D.hp[o + 1], D.hp[o + 2]), 0.008, 0.06); for (let k = 0; k < 3; k++) { let s = 0; for (const f of akt) s += W[f] * D.kd[(q * F + f) * 3 + k]; s -= mann * fad * D.kd[(q * F + fr) * 3 + k]; for (const i of I) s += id[i] * D.id[(q * NI + i) * 3 + k]; K[o + k] += s; } } const t = [0, 0, 0]; for (let k = 0; k < 3; k++) { for (const f of akt) t[k] += W[f] * D.kf[f][k]; for (const i of I) t[k] += id[i] * D.idf[i][k]; } for (const v of D.fest) for (let k = 0; k < 3; k++) K[v * 3 + k] += t[k]; }
+  schnitzen(K, D.hp, d);
   const n = D.n, P = new Float32Array(n * 3); let o = 0; for (let i = 0; i < D.nH; i++, o += 3) { const a = D.h2[i] * 3; P[o] = K[a]; P[o + 1] = K[a + 1]; P[o + 2] = K[a + 2]; } for (let i = 0; i < D.nB; i++, o += 3) { const a = D.bv[i] * 3; P[o] = fein[a]; P[o + 1] = fein[a + 1]; P[o + 2] = fein[a + 2]; } for (let i = 0; i < D.n2.length; i++, o += 3) { const a = D.n2[i] * 3; P[o] = K[a]; P[o + 1] = K[a + 1]; P[o + 2] = K[a + 2]; }
   // Augäpfel dorthin setzen, wo die Lider sie umschließen
   const augen = [0, 1].map(s => { const c0 = [s ? -0.0305 : 0.0305, 1.667, 0.0735], L = [...D.lid[s ? 'Ro' : 'Lo'], ...D.lid[s ? 'Ru' : 'Lu']], c = c0.slice(); for (let k = 0; k < 3; k++) { let q = 0; for (const i of L) q += K[i * 3 + k] - D.hp[i * 3 + k]; c[k] += q / L.length; } const ab = i => Math.hypot(K[i * 3] - c[0], K[i * 3 + 1] - c[1], K[i * 3 + 2] - c[2]) - Math.hypot(D.hp[i * 3] - c0[0], D.hp[i * 3 + 1] - c0[1], D.hp[i * 3 + 2] - c0[2]); for (let it = 0; it < 4; it++) { let q = 0, mi = 1; for (const i of L) { const e = ab(i); q += e / L.length; mi = Math.min(mi, e); } c[2] += (0.5 * q + 0.5 * mi) * 1.05; } return c; });
   return { P, N: normalen(P, D.ix, D.kan), K, augen, w };
+}
+// Nachgeschnitten: Statistikgesichter sind Durchschnitt und wirken weich. Männer bekommen Kanten, Frauen feinere Züge (d.fein 0…1).
+function schnitzen(K, G, d) {
+  if (d.leer) return; const fr = d.g || 0, F = fr * (d.fein ?? 0.45), M = (1 - fr) * (d.kante ?? 0.8), gl = (x, m, s) => Math.exp(-(((x - m) / s) ** 2));
+  for (let i = 0; i < K.length; i += 3) {
+    const x = G[i], y = G[i + 1], z = G[i + 2], a = Math.abs(x), s = Math.sign(x) || 1; if (y < 1.53 || z < -0.045 || y > 1.72) continue; let dx = 0, dy = 0, dz = 0; const vorn = ss(z, 0.0, 0.05), unten = (1 - ss(y, 1.592, 1.648)) * ss(y, 1.535, 1.560) * ss(z, -0.045, 0.0);
+    const backe = gl(a, 0.050, 0.013) * gl(y, 1.614, 0.017) * vorn, bein = gl(a, 0.053, 0.012) * gl(y, 1.650, 0.010) * vorn, ecke = gl(a, 0.056, 0.014) * gl(y, 1.592, 0.016) * ss(z, -0.03, 0.01);
+    if (F) { dx -= F * 0.150 * K[i] * unten * ss(a, 0.012, 0.050) * s * s; dx -= s * F * (0.0011 * backe + 0.0030 * ecke); dy += F * 0.0016 * ecke; dx += s * F * 0.0016 * bein; dz += F * 0.0014 * bein;
+      if (a < 0.024 && y > 1.624 && y < 1.655 && z > 0.080) dx -= F * 0.20 * K[i] * ss(a, 0.003, 0.012) * (1 - ss(y, 1.644, 1.655));
+      const lip = gl(y, 1.6035, 0.0085) * gl(a, 0, 0.017) * ss(z, 0.080, 0.092); dz += F * 0.0022 * lip; dx += F * 0.10 * K[i] * lip; dy += F * 0.05 * (y - 1.6035) * gl(y, 1.6035, 0.010) * gl(a, 0, 0.020) * ss(z, 0.080, 0.092);
+      const ex = a - 0.0305, ey = y - 1.667, r = Math.hypot(ex, ey * 1.4), au = Math.exp(-((r / 0.0155) ** 2)) * ss(z, 0.055, 0.072); dy += F * (0.20 * ey * au + 0.0016 * gl(ex, 0.013, 0.007) * gl(ey, 0, 0.006) * ss(z, 0.05, 0.065)); dx += s * F * 0.05 * ex * au;
+      dz += F * 0.0018 * gl(a, 0, 0.013) * gl(y, 1.570, 0.010) * vorn; }
+    if (M) { dx -= s * M * 0.0030 * backe; dz -= M * 0.0010 * backe; dx += s * M * (0.0014 * bein + 0.0034 * ecke); dz += M * (0.0012 * bein + 0.0024 * gl(y, 1.6870, 0.0070) * gl(a, 0.026, 0.020) * vorn + 0.0022 * gl(a, 0, 0.017) * gl(y, 1.572, 0.012) * vorn); dy -= M * 0.0016 * gl(y, 1.572, 0.018) * gl(a, 0, 0.030) * vorn; dy -= M * 0.0011 * gl(y, 1.6845, 0.007) * gl(a, 0.03, 0.02) * vorn; }
+    K[i] += dx; K[i + 1] += dy; K[i + 2] += dz;
+  }
 }
 export function normalen(P, I, kan) { const n = P.length / 3, S = new Float32Array(P.length); for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const q of [a, b, c]) { const j = kan ? kan[q / 3] * 3 : q; S[j] += x; S[j + 1] += y; S[j + 2] += z; } } for (let i = 0; i < n; i++) { const j = (kan ? kan[i] : i) * 3; if (kan && kan[i] !== i) { S[i * 3] = S[j]; S[i * 3 + 1] = S[j + 1]; S[i * 3 + 2] = S[j + 2]; continue; } const l = Math.hypot(S[j], S[j + 1], S[j + 2]) || 1; S[j] /= l; S[j + 1] /= l; S[j + 2] /= l; } return S; }
 

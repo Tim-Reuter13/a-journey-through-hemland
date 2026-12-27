@@ -3,6 +3,7 @@
 // von dort weiter. Übergänge werden träge ausgeblendet (Inertialization), stehende Füße bleiben fest am Boden.
 // Idee nach Büttner/Clavet (Ubisoft) und D. Holden; eigener Code. Aufnahmen: mocap.cs.cmu.edu (siehe README).
 import { MathUtils, Quaternion, Vector3 } from 'three';
+import { entpackt } from './koerper.js';
 const clamp = MathUtils.clamp, lerp = MathUtils.lerp, TAU = Math.PI * 2, V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), UP = V(0, 1, 0);
 const ss = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wrap = a => { a %= TAU; return a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a; };
 // Spalten: 0 Becken, 3 Beckendrehung, 6 Rumpf, 9 Kopf, 12/16 Arme (x y z Ellbogen), 20/26 Füße (x Hub z Richtung Abrollen Knie), 32 Tempo x z, 34 Drehrate, 35 Bodenkontakt
@@ -11,7 +12,7 @@ export const daten = { bereit: false };
 
 // Aufstehen: zehn Aufnahmen vom Liegen bis zum Stand. Liefert die Haltung zur Zeit t in Bezug auf die Lage am Boden
 export async function ladeAufstehen(url) {
-  const b = new Uint8Array(await (await fetch(url)).arrayBuffer()), hl = new DataView(b.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + hl))), N = H.sp; let at = 4 + hl;
+  const b = await entpackt(url), hl = new DataView(b.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + hl))), N = H.sp; let at = 4 + hl;
   daten.auf = H.clips.map(([name, n, lage, seite, ende]) => { const D = new Float32Array(n * N); for (let c = 0; c < N; c++) { let x = 0, d = 0; for (let i = 0; i < n; i++) { let z = 0, s = 0, q; do { q = b[at++]; z |= (q & 127) << s; s += 7; } while (q > 127); const r = z & 1 ? -(z + 1) / 2 : z / 2; if (i < 2) d = r; else d += r; x = i ? x + d : r; D[i * N + c] = x / H.sk; } } return { name, n, lage, seite, ende, D, N, dauer: (n - 1) / H.fps, fps: H.fps }; });
 }
 export function aufPose(k, sp, t) {
@@ -22,7 +23,7 @@ export function aufPose(k, sp, t) {
 }
 
 export async function ladeBewegung(url) {
-  const b = new Uint8Array(await (await fetch(url)).arrayBuffer()), hl = new DataView(b.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + hl)));
+  const b = await entpackt(url), hl = new DataView(b.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + hl)));
   const n = H.clips.reduce((a, c) => a + c[1], 0), D = new Float32Array(2 * n * C), clips = []; let at = 4 + hl, o = 0;
   const iv = 1 / H.sk;
   for (const [name, len, stil, art, ereig] of H.clips) {
