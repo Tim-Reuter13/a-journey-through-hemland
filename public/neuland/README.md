@@ -11,8 +11,13 @@ Schwertkampf → Hexe Morwen anheuern → mit ihrem Wind zur Nebelbank.
 
 Alles am Schiff wird angefasst: hinsehen, greifen (Maus halten / Finger), ziehen oder drehen. Griffe stehen in `schiff.js` (`griffe`): Rad, Fallleine,
 Reffleine, Brassen, Ankerwinde und Bremse, Planke, Glocke, Kanonenturm (zwei Handräder, Ladehebel, Abzugsleine), Karte, Spiegel (= Aussehen ändern).
-PC: WASD, Umschalt rennen, C ducken, E oder linke Maustaste greifen, R Schwert, mit gezogenem Schwert links Hieb (Mausbewegung gibt die Richtung), rechts halten Parade, F Stich, M Karte.
-Handy: linke Hälfte Stock, rechte Hälfte umsehen, Dinge direkt anfassen; mit gezogenem Schwert rechts schnell wischen = Hieb, halten = Parade, kurz tippen = Stich.
+Antippen macht einen ganzen Handgriff, Halten zieht oder kurbelt von selbst weiter, Ziehen geht schneller. Rad und Geschütz sind Posten (`held.posten`):
+einmal greifen, dann lenkt A/D bzw. der linke Daumen, S oder Daumen nach unten lässt los; am Geschütz feuert Leertaste, Klick oder Tippen.
+PC: WASD, Umschalt rennen, C ducken, E oder linke Maustaste greifen, R Schwert, links halten und ziehen führt die Klinge, kurzer Klick schlägt, rechts halten pariert, F sticht, M Karte.
+Handy: linke Hälfte Stock, rechte Hälfte umsehen, Dinge direkt anfassen; mit gezogenem Schwert folgt die Klinge rechts dem Finger, ruhig halten = Parade, kurz tippen = Stich.
+
+`src/hilfe.js` erklärt das in der Welt: Umrisse (weiß = greifbar, golden = nächster Schritt), Pfeile machen die Bewegung vor, Schilder hängen am Ding, eine
+Spur auf dem Boden führt hin. Was man einmal gemacht hat, wird nicht mehr erklärt (`localStorage` `neuland-kann`).
 
 ## Dateien
 
@@ -20,8 +25,10 @@ Handy: linke Hälfte Stock, rechte Hälfte umsehen, Dinge direkt anfassen; mit g
 |---|---|
 | `src/haupt.js` | Schleife, Eingabe, Licht, Wetter, Anlegen, Spielstand, Kapitelende, Prüfbrücke `window.NEULAND` |
 | `src/meer.js`, `bau/meer.c` → `daten/meer.wasm` | Meer: Wellenspektrum per FFT in WebAssembly (3 Kaskaden), Schaum, Brechung, Spiegelung, Kielwasser; `hoehe(x,z)` für den Auftrieb |
-| `src/himmel.js` | Himmel aus Streuung, volumetrische Wolken, Sterne, Tageslauf, Umgebungslicht |
-| `src/bild.js` | Nachbearbeitung: Belichtung, Leuchten, Dunst, Farbe |
+| `src/himmel.js` | Himmel aus vier Himmelsfotos, die ineinander übergehen, tiefe Nordsonne, Sterne, Mond, Nordlicht, Tageslauf, Umgebungslicht |
+| `src/bild.js` | Nachbearbeitung: Belichtung, Leuchten, Dunst, Farbe, Umrisse |
+| `src/foto.js`, `src/wald.js`, `werkzeug/` | Fotografierte Oberflächen, gescannte Dinge und Bäume; die Skripte, die sie aus den Originalen verkleinern |
+| `src/hilfe.js` | Umrisse, Pfeile, Schilder und Wegspur in der Welt |
 | `src/rumpf.js`, `src/schiff.js` | Rumpfform (JS und GLSL aus einer Funktion), Modell, Segeln, Griffe, Turm |
 | `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
 | `src/leute.js`, `src/gewand.js` | Bewohner (`WER`), Kleidung (`GEWAND`), Tagesablauf (`ALLTAG`); Stoffhüllen spannen über den Körper statt zu kleben (`spanne`) |
@@ -41,5 +48,6 @@ Wer an Bord ist, hängt an `schiff.bord`. `held.kameras()` liefert die Kamera in
 ## Herkunft
 
 three.js r180 (MIT). Kopf und Mimik: USC ICT-FaceKit (MIT, `daten/ICT-FaceKit-LICENSE.txt`). Körper und Hautbilder: MakeHuman (CC0). Bewegungen: The data
-used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Schaum- und Bodenbilder aus dem
-eigenen Projekt Falkengrat. Schiff, Insel, Kleidung, Meer, Himmel und Klang sind für dieses Spiel gebaut.
+used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Schaumbild aus dem
+eigenen Projekt Falkengrat. Oberflächen, Möbel, Vorräte, Felsen, Bäume, Kauffahrer und Himmelsfotos: Poly Haven (CC0), verkleinert mit meshoptimizer (MIT).
+Schiff, Häuser, Gelände, Kleidung, Meer und Klang sind für dieses Spiel gebaut.

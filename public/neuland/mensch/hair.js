@@ -20,6 +20,7 @@ export const STYLES = {
   bob: { t: 'Bob', len: 0.215, front: 0.200, side: 0.165, lift: 0.22, vol: 0.010, part: 0.022, kamm: [0, 0, 0], stirn: 0.15, fall: 0.42, s0: 70, s1: 3, w: 0.00080, clump: 0.45, sub: 0.60, frizz: 0.0010, curl: 0 },
   lang: { t: 'Lang', len: 0.34, front: 0.32, side: 0.27, lift: 0.24, vol: 0.011, part: 0.004, kamm: [0, 0, -0.1], stirn: 0.15, fall: 0.46, s0: 45, s1: 0.8, w: 0.00085, clump: 0.52, sub: 0.62, frizz: 0.0020, curl: 0, welle: 0.007 },
   sehrlang: { t: 'Sehr lang', len: 0.44, front: 0.42, side: 0.37, lift: 0.24, vol: 0.009, part: 0.012, kamm: [0, 0, -0.55], stirn: 0.10, fall: 0.46, s0: 45, s1: 0.8, w: 0.00090, clump: 0.55, sub: 0.62, frizz: 0.0016, curl: 0, welle: 0.010 },
+  wellen: { t: 'Lange Wellen', len: 0.46, front: 0.44, side: 0.40, lift: 0.20, vol: 0.010, part: 0.020, kamm: [0, 0, -1.2], stirn: 0.26, fall: 0.42, s0: 50, s1: 1.0, w: 0.00072, n: 8, clump: 0.40, sub: 0.55, frizz: 0.0008, curl: 0, welle: 0.013 },
   locken: { t: 'Locken', len: 0.078, front: 0.070, side: 0.045, lift: 0.75, vol: 0.018, kamm: [0, 0, 0.2], stirn: 0.4, fall: 0.18, s0: 90, s1: 16, w: 0.00080, clump: 0.66, sub: 0.80, frizz: 0.0016, curl: 0.0075 },
   iro: { t: 'Iro', len: 0.01, front: 0.01, side: 0.006, lift: 1, vol: 0.003, kamm: [0, 0, 0.3], stirn: 0, fall: 0, s0: 300, s1: 60, w: 0.0009, clump: 0.55, sub: 0.6, frizz: 0.0015, curl: 0, mohawk: 0.075 },
   glatze: { t: 'Glatze', none: true },

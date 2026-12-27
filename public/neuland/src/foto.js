@@ -1,0 +1,47 @@
+// Fotografierte Oberflächen und gescannte Dinge (Poly Haven, CC0). foto(): Stoff für gebaute Teile, die Maserung folgt aL (Bau.add setzt sie);
+// dinge: vereinfachte Scans aus daten/ding, als einzelnes Netz (ding) oder viele Kopien mit zwei Feinheiten (Streu).
+import * as THREE from 'three';
+import { nass } from '../mensch/stoffe.js';
+const L = new THREE.TextureLoader(), T = new Map(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const NAMEN = ['holz', 'moebel', 'schindel', 'mauer', 'rinde', 'granit', 'fels', 'moos', 'wiese', 'kies', 'matsch', 'pfad', 'schnee', 'sack'];
+export const bildnis = (url, srgb, wdh = true) => { if (T.has(url)) return T.get(url); const t = new THREE.Texture(); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (wdh) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (url.includes('/ding/') || url.includes('_stamm')) t.flipY = false; T.set(url, t); t.userData.da = L.loadAsync(url).then(q => { t.image = q.image; t.needsUpdate = true; }); return t; };
+export const ladeFotos = () => Promise.all(NAMEN.flatMap(n => [bildnis(`daten/foto/${n}.webp`, true).userData.da, bildnis(`daten/foto/${n}_n.webp`, false).userData.da]));
+export const fotoTex = n => [bildnis(`daten/foto/${n}.webp`, true), bildnis(`daten/foto/${n}_n.webp`, false)];
+
+export const FOTO = `vec2 fUv,fDx,fDy; vec3 fNr; float fEnd;
+  void fotoUv(vec3 p,vec3 n,vec3 a,float m){ float ln=length(a), r=fract((ln-1.)*7.919), r2=fract((ln-1.)*31.7); vec3 d=a/max(ln,1e-4), h=abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.), a1=normalize(cross(d,h)), a2=cross(d,a1); float n1=abs(dot(n,a1)), n2=abs(dot(n,a2)), nd=abs(dot(n,d)); vec2 u1=vec2(dot(p,a2),dot(p,d)), u2=vec2(dot(p,a1),dot(p,d)), u3=vec2(dot(p,a1),dot(p,a2)); vec2 u=nd>.8?u3:n1>n2?u1:u2; vec2 x1=dFdx(u1),y1=dFdy(u1),x2=dFdx(u2),y2=dFdy(u2),x3=dFdx(u3),y3=dFdy(u3); fDx=(nd>.8?x3:n1>n2?x1:x2)/m; fDy=(nd>.8?y3:n1>n2?y1:y2)/m; fUv=u/m+vec2(r,r2); fEnd=nd>.8?1.:0.; }
+  vec3 fotoN(vec3 n,vec3 vp,vec2 t,float k){ vec3 q0=dFdx(vp), q1=dFdy(vp); vec3 a=cross(q1,n), b=cross(n,q0); vec3 tt=a*fDx.x+b*fDy.x, bb=a*fDx.y+b*fDy.y; float de=max(dot(tt,tt),dot(bb,bb)); if(!(de>0.)) return n; float s=inversesqrt(de); return normalize(tt*(t.x*k*s)+bb*(t.y*k*s)+n); }`;
+// o.m: Meter je Bild, o.ton: Farbe, die der Mittelwert haben soll, o.kraft: Relief, o.dunkel: Ausdruck 0..1 für Teer/Nässe (vF = Ort), o.glanz
+const MITTE = { holz: 0.165, moebel: 0.082, schindel: 0.30, mauer: 0.066, schnee: 0.35, wiese: 0.17, matsch: 0.03, pfad: 0.19, rinde: 0.10, granit: 0.18, fels: 0.07, sack: 0.25, moos: 0.12, kies: 0.16 };
+export function foto(name, o = {}) {
+  const [f, n] = fotoTex(name), m = new THREE.MeshStandardMaterial({ color: 0xffffff, side: o.side ?? THREE.FrontSide }), c = new THREE.Color(o.ton ?? 0x9a8a70), mi = MITTE[name] || 0.15, sat = o.satt ?? 0.55; m.userData.ton = c;
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { tF: { value: f }, tFn: { value: n }, uTon: { value: c }, uNass: nass });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aL; varying vec3 vFp,vFn,vFw; flat varying vec3 vFa;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFp=position; vFn=normal; vFw=mat3(modelMatrix)*normal; vFa=dot(aL,aL)>.5?aL:vec3(0.,1.,0.);');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFp,vFn,vFw; flat varying vec3 vFa; uniform sampler2D tF,tFn; uniform vec3 uTon; uniform float uNass; ${FOTO}`)
+      .replace('#include <color_fragment>', `fotoUv(vFp,normalize(vFn),vFa,${(o.m ?? 1).toFixed(3)}); vec3 ft=textureGrad(tF,fUv,fDx,fDy).rgb; fNr=textureGrad(tFn,fUv,fDx,fDy).rgb; { float l=dot(ft,vec3(.3,.6,.1)); vec3 g=mix(vec3(l)/${mi.toFixed(3)}*uTon, ft/${mi.toFixed(3)}*dot(uTon,vec3(.3,.6,.1)),${sat.toFixed(2)}); float r=fract((length(vFa)-1.)*17.3); g*=.82+.36*r; g*=1.-.45*fEnd; ${o.extra || ''} float na=uNass*smoothstep(-.3,.6,vFw.y+.25); g*=1.-na*.40; diffuseColor.rgb*=g; }`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(fNr.b*${(o.rau ?? 1).toFixed(2)}+${(o.plus ?? 0).toFixed(2)},.05,1.); roughnessFactor=mix(roughnessFactor,.18,uNass*smoothstep(-.3,.6,vFw.y+.25)*.75);`)
+      .replace('#include <normal_fragment_maps>', `normal=fotoN(normal,-vViewPosition,(fNr.xy*2.-1.),${(o.kraft ?? 1).toFixed(2)});`); };
+  m.customProgramCacheKey = () => 'foto' + name + JSON.stringify([o.m, o.kraft, o.rau, o.plus, o.extra, sat]); return m;
+}
+
+// ── Gescannte Dinge ──
+const D = new Map(), MAT = new Map();
+export async function ladeDinge(datei) {
+  const b = await new Response((await fetch(`daten/ding/${datei}.gz`)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), n = new Uint32Array(b, 0, 1)[0], K = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), o0 = 4 + n;
+  for (const d of K) { for (const v of d.v) v.geo = v.t[0].l.map((_, li) => v.t.map(t => { const l = t.l[li], g = new THREE.BufferGeometry(), A = (C, a) => new C(b, o0 + a[0], a[1]); const q = A(Uint16Array, l.p), P = new Float32Array(q.length / 4 * 3); for (let i = 0; i < P.length / 3; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = l.mi[k] + q[i * 4 + k] / 65535 * l.sz[k]; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(A(Int8Array, l.n), 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(A(Float32Array, l.u), 2)); g.setIndex(new THREE.BufferAttribute(A(l.w === 2 ? Uint16Array : Uint32Array, l.i), 1)); return { g, m: t.m }; })); D.set(d.n, d); }
+}
+export const scan = n => D.get(n);
+export function dingMat([bild, nor, arm, alpha], o = {}) {
+  const k = bild + JSON.stringify(o); if (MAT.has(k)) return MAT.get(k); const u = x => `daten/ding/${bild}${x}.webp`, m = new THREE.MeshStandardMaterial({ map: bildnis(u(''), true), roughness: 1, metalness: arm ? 1 : 0, color: o.ton ?? 0xffffff, side: o.side ?? (alpha ? THREE.DoubleSide : THREE.FrontSide) }); if (nor) { m.normalMap = bildnis(u('_n'), false); m.normalScale.set(o.kraft ?? 1, o.kraft ?? 1); } if (arm) { m.roughnessMap = m.metalnessMap = bildnis(u('_a'), false); } else m.roughness = o.rau ?? 0.85; if (alpha) { m.alphaTest = 0.45; m.shadowSide = THREE.DoubleSide; }
+  m.onBeforeCompile = sh => { sh.uniforms.uNass = nass; sh.vertexShader = sh.vertexShader.replace('#include <map_fragment>', ''); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNass;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.25,uNass*.6); diffuseColor.rgb*=1.-uNass*.35;'); }; m.customProgramCacheKey = () => 'ding' + !!alpha; if (o.wandel) { const a = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { a(s, r); o.wandel(s); }; m.customProgramCacheKey = () => 'ding' + !!alpha + (o.art || 'w'); }
+  MAT.set(k, m); return m;
+}
+// Ein Ding als Gruppe; wie: { v: Variante, s: Größe oder [x,y,z], ton, mat: m => Stoff umhüllen }
+export function ding(n, o = {}) { const d = D.get(n), v = d.v[(o.v || 0) % d.v.length], G = new THREE.Group(); for (const { g, m } of v.geo[Math.min(o.fein || 0, v.geo.length - 1)]) { const x = new THREE.Mesh(g, o.mat ? o.mat(m) : dingMat(m, o.stoff)); x.castShadow = o.schatten !== false; x.receiveShadow = true; G.add(x); } if (o.p) G.position.set(...o.p); if (o.r) G.rotation.set(...o.r); if (o.s) Array.isArray(o.s) ? G.scale.set(...o.s) : G.scale.setScalar(o.s); return G; }
+// Viele Kopien: nahe fein, ferne grob; sortiert wird alle 0,4 s
+export class Streu {
+  constructor(ziel, n, orte, o = {}) { const d = D.get(n), je = d.v.map(() => []); for (const q of orte) je[(q.v ?? 0) % d.v.length].push(q); this.nah = o.nah ?? 24; this.weit = o.weit ?? 200; this.T = []; this.t = 0; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+    d.v.forEach((v, vi) => { const L = je[vi]; if (!L.length) return; const mats = L.map(q => { Q.setFromEuler(E.set(q.kx || 0, q.r || 0, q.kz || 0)); return M.compose(q.p, Q, V(...(Array.isArray(q.s) ? q.s : [q.s ?? 1, q.s ?? 1, q.s ?? 1]))).clone(); }); const S = v.geo.map((teile, li) => teile.map(({ g, m }) => { const x = new THREE.InstancedMesh(g, o.mat ? o.mat(m) : dingMat(m, o.stoff), L.length); x.castShadow = li === 0 && o.schatten !== false; x.receiveShadow = true; x.frustumCulled = false; x.count = 0; ziel.add(x); return x; })); this.T.push({ L, mats, S, g: Math.max(...v.g) * 0.6 }); }); this.fr = new THREE.Frustum(); this.k = new THREE.Sphere(); this.PM = new THREE.Matrix4(); }
+  update(dt, cam) { if ((this.t -= dt) > 0) return; this.t = 0.25; this.fr.setFromProjectionMatrix(this.PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const t of this.T) { const n = t.S.map(() => 0); t.L.forEach((q, i) => { const d = q.p.distanceTo(cam.position), gr = t.g * (Array.isArray(q.s) ? Math.max(...q.s) : q.s ?? 1); if (d > this.weit + gr * 14) return; this.k.center.copy(q.p); this.k.radius = gr + 6; if (d > 12 + gr && !this.fr.intersectsSphere(this.k)) return; const li = Math.min(t.S.length - 1, d > this.nah + gr * 3 ? 1 : 0); for (const x of t.S[li]) x.setMatrixAt(n[li], t.mats[i]); n[li]++; }); t.S.forEach((L, li) => L.forEach(x => { x.count = n[li]; x.visible = n[li] > 0; x.instanceMatrix.needsUpdate = true; })); } }
+}
+export const dingeBilder = () => Promise.all([...T.values()].map(t => t.userData.da));

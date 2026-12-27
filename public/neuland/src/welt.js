@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildSwords } from '../mensch/sword.js';
 import { BOUND } from '../mensch/world.js';
-import { X0, TORZ } from './schiff.js';
+import { X0, TORZ, HA } from './schiff.js';
 import { DECK } from './rumpf.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const anBord = x => x > 180;
@@ -13,7 +13,7 @@ export function baueWelt({ scene, phys, insel, schiff, schwerter }) {
     spots: { turm: { type: 'climb', pos: weit, H: 1, x: 1e4, zFace: 1e4, hx: 1, hz: 1, yaw: 0, top: weit }, brunnen: { pos: weit, yaw: 0, look: weit, button: weit }, tisch: null, bank: { pos: weit, yaw: 0, seat: weit }, matte: { pos: weit, yaw: 0, enter: weit }, radio: { pos: weit, look: weit, yaw: 0 } } };
   phys.gelaende = (x, z) => anBord(x) ? 0 : insel.hoehe(x, z);
   W.blocked = (x, z, r) => {
-    if (anBord(x)) { const sx = x - X0; if (!schiff.raum(sx, z, DECK, r)) return true; if (Math.abs(sx) < 0.5 + r && z > -3.3 - r && z < -1.45 + r) return true; for (const s of phys.bei(x, z)) { if (!s.block || s.c.y + s.half.y < DECK + 0.5 || s.c.y - s.half.y > DECK + 1.5) continue; if (Math.abs(x - s.c.x) < s.half.x + r && Math.abs(z - s.c.z) < s.half.z + r) return true; } return false; }
+    if (anBord(x)) { const sx = x - X0; if (!schiff.raum(sx, z, DECK, r)) return true; if (Math.abs(sx) < HA[2] + 0.1 + r && z > HA[0] - r && z < HA[1] + r) return true; for (const s of phys.bei(x, z)) { if (!s.block || s.c.y + s.half.y < DECK + 0.5 || s.c.y - s.half.y > DECK + 1.5) continue; if (Math.abs(x - s.c.x) < s.half.x + r && Math.abs(z - s.c.z) < s.half.z + r) return true; } return false; }
     const y = insel.hoehe(x, z), f = phys.heightAt(x, z, y + 1.2); if (Math.max(y, f) < -0.95 || insel.steil(x, z)) return true;
     for (const s of phys.bei(x, z)) { if (!s.block || s.c.y + s.half.y < Math.max(y, f) + 0.3 || s.c.y - s.half.y > y + 1.6) continue; tv.set(x - s.c.x, 0, z - s.c.z).applyQuaternion(s.qi); if (Math.abs(tv.x) < s.half.x + r && Math.abs(tv.z) < s.half.z + r) return true; } return false;
   };

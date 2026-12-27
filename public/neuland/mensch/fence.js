@@ -59,7 +59,7 @@ export const Fence = {
     return W.clip = { P, t: 0, end: P[n - 1].t, e0: W.e.clone(), N: o.N ? this.sideM(V(...o.N)) : null, axis: o.axis, e1: o.e1 ? m(o.e1).normalize() : null, tE: o.tE ?? P[n - 1].t, ts: o.ts ?? 0 };
   },
   swordTick(dt) {
-    const W = this.sw; if (!W) return; const S = this.armed; if (!S) { if (!this.taking) this.sw = null; return; } const C = W.clip; W.roll += (0.75 - W.roll) * Math.min(1, dt * 3);
+    const W = this.sw; if (!W) return; const S = this.armed; if (!S) { if (!this.taking) this.sw = null; return; } if (this.fuehrt) { W.clip = null; this.fuehrt(dt, W); return; } const C = W.clip; W.roll += (0.75 - W.roll) * Math.min(1, dt * 3);
     if (C) {
       const p0 = W.p.clone(), d0 = W.d.clone(), at = (tt, op, od) => { let i = 0; while (i < C.P.length - 2 && C.P[i + 1].t < tt) i++; const a = C.P[i], b = C.P[i + 1], h = b.t - a.t, u = clamp((tt - a.t) / h, 0, 1), u2 = u * u, u3 = u2 * u, H = (x, vx, y, vy, o) => o.set(0, 0, 0).addScaledVector(x, 2 * u3 - 3 * u2 + 1).addScaledVector(vx, (u3 - 2 * u2 + u) * h).addScaledVector(y, 3 * u2 - 2 * u3).addScaledVector(vy, (u3 - u2) * h); H(a.p, a.vp, b.p, b.vp, op); H(a.d, a.vd, b.d, b.vd, od).normalize(); };
       const schlag = this.phaseK?.p === 'schlag', both = W.two && this.npc.dmg.can(other(S)), mxd = (schlag ? (both ? 20 : 15) : both ? 13 : 10) * dt, mxp = (schlag ? 5.5 : 3.6) * dt; let go = dt; for (let j = 0; j < 4; j++) { at(Math.min(C.end, C.t + go), W.p, W.d); const k = Math.max(W.d.angleTo(d0) / mxd, W.p.distanceTo(p0) / mxp); if (k <= 1.03) break; go = Math.max(dt * 0.2, go / k); } C.t = Math.min(C.end, C.t + go);
@@ -78,7 +78,7 @@ export const Fence = {
   },
   // Die Klinge geht durch nichts: eigener Körper, anderer Körper, Boden, Ständer, Kisten schieben sie zur Seite
   klingeFrei(dt) {
-    const W = this.sw, A = this.A, S = this.armed; if (!W || !S || !A.body) return; W.kp = W.kp || V(); W.kd = W.kd || V(); W.dk = W.dk || V(); const kpA = (W.kpA = W.kpA || V()).copy(W.kp), kdA = (W.kdA = W.kdA || V()).copy(W.kd), k = Math.exp(-dt * 9); W.kp.multiplyScalar(k); W.kd.multiplyScalar(k);
+    const W = this.sw, A = this.A, S = this.armed; if (!W || !S || !A.body) return; if (this.fuehrt) { (W.kp = W.kp || V()).set(0, 0, 0); W.dk = null; return; } W.kp = W.kp || V(); W.kd = W.kd || V(); W.dk = W.dk || V(); const kpA = (W.kpA = W.kpA || V()).copy(W.kp), kdA = (W.kdA = W.kdA || V()).copy(W.kd), k = Math.exp(-dt * 9); W.kp.multiplyScalar(k); W.kd.multiplyScalar(k);
     const jagt = this.phaseK && (this.phaseK.p === 'schlag' || this.phaseK.p === 'zurück' && this.steckt) && !this.hitThis, B = A.body, eigen = [B.chest, B.spine, B.pelvis, B.head, B.thighL, B.thighR, B.shinL, B.shinR, B['uarm' + S], B['uarm' + other(S)]].filter(Boolean), fremd = (A.around || []).filter(q => !(q.wer && jagt) && q.prop?.kind !== 'schwert'), base = V(A.pos.x, A.groundY, A.pos.z), p0 = V(W.p.x, W.p.y - A.crouch * 0.26 + (A.sink || 0) * 0.6, W.p.z).add(W.off);
     for (let it = 0; it < 5; it++) {
       kP.copy(p0).add(W.kp).applyAxisAngle(UP, A.yaw).add(base); kD.copy(W.d).add(W.kd).normalize().applyAxisAngle(UP, A.yaw); let tief = 0.002, ts = 0; for (const s of [0.86, 0.72, 0.58, 0.44, 0.3, 0.17, -0.12]) { kW.copy(kP).addScaledVector(kD, s); let d = pushOut(eigen, kW, s < 0 ? 0.008 : 0.016, kQ); if (d < 0.0005 || s > 0) { const o = V(), e = pushOut(fremd, kW, 0.01, o); if (e > d) { d = e; kQ.copy(o); } const y = 0.014 - (kW.y - A.phys0(kW)); if (y > d) { d = y; kQ.set(0, y, 0); } } if (d > tief) { tief = d; ts = s; kN.copy(kQ); } }

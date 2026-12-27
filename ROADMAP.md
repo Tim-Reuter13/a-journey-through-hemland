@@ -678,6 +678,12 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] **NPC-Labor: performance without touching the resolution** (owner's request): cloth, hair and facial expressions run in a WebAssembly kernel, the body
   mesh has distance levels, foliage is culled in chunks, cheaper shadow filter and draw order, frame pacing on 120 Hz phones. The automatic
   resolution drop is gone. Same physics results as before (compared step by step). Not measured on a real phone.
+- [x] **Neuland, second pass: a northern world, a ship someone lives in, help inside the world** (owner's request: island, ship, stairs, bed, witch and clouds ugly,
+  player stumbles, sword and grips fiddly, sliders not live, setting is Lake Superior and not the Caribbean): new cog hull with cabin, scanned bed, chart table, hold and a
+  normal staircase; island with granite cliffs, spruce, pine and golden larch, log houses with turf and shingle roofs, snow on the peak, an anchored merchant ship;
+  photo skies with low northern sun and aurora; new original look for Morwen; the player no longer stumbles; the blade follows mouse or finger; wheel and gun are
+  posts (grab once, steer with keys or left thumb), ropes and crank go on while held; outlines, motion arrows, signs and floor trails replace the text hints;
+  the creator reshapes body and clothes while a slider moves. Scans and photos: Poly Haven (CC0). Open: real phone frame rate, more islands.
 - [x] **Neuland: a new first-person sailing game in the Hemland menu** (owner's request): FFT ocean in WebAssembly with foam, refraction, reflections and wake,
   scattered sky with volumetric clouds and a day cycle; a small ship with lower deck and a twin cannon turret, all worked by hand (wheel, halyard, braces, anchor
   windlass, plank, turret wheels, lanyard); an island with harbour and village lived in by the NPC-Labor people in period clothes; character creator for the player,
