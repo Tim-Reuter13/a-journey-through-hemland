@@ -112,6 +112,11 @@ export class Bewegung {
 
   // Eine bestimmte Aufnahme am Stück abspielen, etwa einen Schlag oder Tritt. von/bis in Bildern
   spiele(von, bis, o = {}) { if (!this.an || !this.darf()) return null; this.springe(von, o.weich ?? 0.1); return this.fest = { von, bis, rate: 1, ...o }; }
+  // Aufgenommene Geste mit dem ganzen Körper: reden, lachen, weinen, tanzen …
+  geste(name, o = {}) { const L = daten.bereit ? daten.clips.filter(c => c.art === 'x' && c.name === name && c.a !== this.gl) : []; if (!L.length || !this.an || !this.darf()) return null; const c = L[Math.random() * L.length | 0]; this.gl = c.a; const len = c.b - c.a - 4, max = (o.max || 99) * daten.fps, v = len > max && o.mitte !== false ? c.a + Math.random() * (len - max) : c.a; return this.spiele(v, Math.min(c.b - 3, v + max), { weich: o.weich ?? 0.24, geste: true, rate: 0.94 + 0.12 * Math.random() }); }
+  // Nur Arme, Rumpf und Kopf aus einer Aufnahme, die Beine machen weiter, was sie tun (reden im Gehen)
+  oben(name) { const L = daten.bereit ? daten.clips.filter(c => c.art === 'x' && c.name === name && c.a !== this.gl) : []; if (!L.length) return; const c = L[Math.random() * L.length | 0]; this.gl = c.a; this.ob = { t: c.a, bis: c.b - 3, w: 0, r: 0.92 + 0.14 * Math.random(), aus: false }; }
+  obenauf(X, dt) { const o = this.ob; if (!o) return; o.t += dt * daten.fps * o.r; const zu = o.aus || o.t > o.bis - 9 || this.fest || this.kampf; o.w = clamp(o.w + (zu ? -dt / 0.32 : dt / 0.28), 0, 1); if (zu && o.w <= 0 || o.t >= o.bis) { this.ob = null; return; } const R = this.row.slice(), Q = this.lies(o.t), w = ss(o.w); for (let i = 6; i < 20; i++) { const k = i < 9 ? 0.55 * w : i < 12 ? 0.5 * w : w; X[i] += wrap(Q[i] - X[i]) * k; } this.row.set(R); }
   bild(name, sp, sek) { const k = daten.clips.find(c => c.name === name && !!c.sp === !!sp); return k ? Math.min(k.b - 3, k.a + sek * daten.fps) : -1; }
   get kampf() { return this.an && !!this.A.duel; }
 
@@ -119,34 +124,35 @@ export class Bewegung {
 
   waehle(dt) {
     if (this.fest) { if (this.t < this.fest.bis - 0.5) return; this.fest = null; this.suchT = 0; } const A = this.A, { clips, zu, D, vor } = daten, kampf = !!A.duel, wl = A.want.length(), dy = Math.abs(wrap(A.wantYaw - A.yaw)), still = wl < 0.05 && dy < 0.3, k = this.t >= 0 ? clips[zu[Math.floor(this.t)]] : null, stil = A.stilArt || 0; this.blieb = (this.blieb || 0) + dt; this.suchT -= dt;
-    const ft = Math.floor(this.t), ende = !k || this.t > k.b - 3 || kampf !== (k.art === 'k') || kampf && (D[Math.min(k.b - 1, ft + 3) * C + 35] & 4) > 0 || kampf && vor[ft] * A.duel.lead < 0.02, wende = this.lw && this.blieb > 0.09 && (Math.hypot(A.want.x - this.lw.x, A.want.z - this.lw.z) > 0.45 || Math.abs(wrap(A.wantYaw - this.lwy)) > 0.5);
+    const ft = Math.floor(this.t), ende = !k || this.t > k.b - 3 || kampf !== (k.art === 'k') || kampf && (D[Math.min(k.b - 1, ft + 3) * C + 35] & 4) > 0 || kampf && vor[ft] * A.duel.lead < 0.02, wende = this.lw && this.blieb > (kampf ? 0.26 : 0.09) && (Math.hypot(A.want.x - this.lw.x, A.want.z - this.lw.z) > (kampf ? 0.75 : 0.45) || Math.abs(wrap(A.wantYaw - this.lwy)) > (kampf ? 0.7 : 0.5));
     if (wende || !this.lw) { (this.lw = this.lw || V()).copy(A.want); this.lwy = A.wantYaw; }
     this.ruhe = still ? this.ruhe + dt : 0;
     if (!ende && !wende && this.suchT > 0 && this.an) return;
-    this.suchT = kampf ? 0.14 : 0.1; const q = this.frage(), steht = still && A.vel.length() < 0.16;
+    this.suchT = kampf ? 0.36 : 0.1; const q = this.frage(), steht = still && A.vel.length() < 0.16;
     if (!kampf && steht && k?.art === 's' && !ende && this.an) return; // ruhig weiter atmen, stehen, Gewicht verlagern
     const gut = kampf ? i => vor[i] * A.duel.lead > 0.1 && !(D[i * C + 35] & 4) && !(D[Math.min(daten.n - 1, i + 8) * C + 35] & 4) : null;
     const eil = Math.max(wl, A.vel.length() - 0.5), ok = c => { // Aufschläge: Rennaufnahmen nur zum Rennen, Stehaufnahmen nur im Stand, Stimmung passend
-      if (kampf) return c.art === 'k' ? 0 : Infinity; if (c.art === 'k' || c.art === 'f') return Infinity; if (c.art === 's' ? !steht : false) return Infinity; if ((c.stil === 4 && c.sp ? 5 : c.stil) !== stil && c.stil) return Infinity; let p = (c.stil === 4 && c.sp ? 5 : c.stil) !== stil ? (eil < 1.6 ? 4 : 1) : 0;
+      if (kampf) return c.art === 'k' ? 0 : Infinity; if (c.art === 'k' || c.art === 'f' || c.art === 'x') return Infinity; if (c.art === 's' ? !steht : false) return Infinity; if ((c.stil === 4 && c.sp ? 5 : c.stil) !== stil && c.stil) return Infinity; let p = (c.stil === 4 && c.sp ? 5 : c.stil) !== stil ? (eil < 1.6 ? 4 : 1) : 0;
       if (c.art === 'r' && eil < 2) p += 1.6; if (c.art === 's' && k?.art === 's' && c.name === k.name) p += 1.5; if (c.art !== 's' && steht && this.ruhe > 0.45) p += 3; return p; };
-    const jetzt = ende || !this.an ? 1e9 : kosten(q, Math.floor(this.t)) + ok(k) , [i, b] = suche(q, ende || !this.an ? 1e9 : jetzt * 0.86 - 0.1, ok, !this.an ? -1 : ft, gut); this.kost = [jetzt, b];
-    if (i >= 0) this.springe(i, this.an ? steht && !kampf ? 0.24 : kampf ? 0.16 : 0.13 : 0.2);
+    const jetzt = ende || !this.an ? 1e9 : kosten(q, Math.floor(this.t)) + ok(k) , [i, b] = suche(q, ende || !this.an ? 1e9 : jetzt * (kampf ? 0.66 : 0.86) - 0.1, ok, !this.an ? -1 : ft, gut); this.kost = [jetzt, b];
+    if (i >= 0) this.springe(i, this.an ? steht && !kampf ? 0.24 : kampf ? 0.2 : 0.13 : 0.2);
   }
 
   schritt(dt, O, br) {
     const A = this.A, W = A.world, f0 = daten.fps, kampf = !!A.duel; this.waehle(dt); const fest = this.fest; if (!this.an) { this.an = true; this.wf.copy(A.vel); this.kor.set(0, 0, 0); this.f.forEach((o, i) => { const f = A.feet[i]; o.gy = f.pos.y; o.neu = true; o.ox = o.oz = o.vx = o.vz = 0; o.px = f.pos.x; o.pz = f.pos.z; }); }
-    const wl = A.want.length(); this.wf.lerp(A.want, 1 - Math.exp(-dt * (kampf ? 11 : A.want.lengthSq() < A.vel.lengthSq() ? 5 : 3.2)));
+    if (fest?.geste) { A.want.set(0, 0, 0); A.wantYaw = A.yaw; }
+    const wl = A.want.length(); this.wf.lerp(A.want, 1 - Math.exp(-dt * (fest?.geste ? 9 : kampf ? 7.5 : A.want.lengthSq() < A.vel.lengthSq() ? 5 : 3.2)));
     // Tempo der Aufnahme ein wenig strecken oder stauchen
     let R = this.lies(this.t); const vd = Math.hypot(R[32], R[33]), ws = this.wf.length(), rate = this.rate = fest ? fest.rate : lerp(this.rate || 1, vd > 0.35 && ws > 0.35 && wl > 0.1 ? clamp(ws / vd, 0.88, 1.16) : 1, 1 - Math.exp(-dt * 5)); this.t += dt * f0 * rate; { const k = daten.clips[daten.zu[Math.min(daten.n - 1, Math.floor(this.t))]], k0 = daten.clips[daten.zu[Math.floor(this.t - dt * f0 * rate)]]; if (this.t > k0.b - 1.01 || k !== k0) this.t = k0.b - 1.01; } R = this.lies(this.t);
     // Der Körper bewegt sich so, wie die Aufnahme es vorgibt; zum Ziel wird nur sanft nachgeholfen
-    const c = Math.cos(A.yaw), s = Math.sin(A.yaw), vx = (R[32] * c + R[33] * s) * rate, vz = (R[33] * c - R[32] * s) * rate, lim = fest ? 1.5 : kampf ? 0.4 + 0.5 * vd : 0.1 + 0.24 * vd; { const dx = this.wf.x - vx, dz = this.wf.z - vz, l = Math.hypot(dx, dz) || 1, m = Math.min(l, lim) / l, e = 1 - Math.exp(-dt * (kampf ? 11 : 7)); this.kor.x += (dx * m - this.kor.x) * e; this.kor.z += (dz * m - this.kor.z) * e; }
+    const c = Math.cos(A.yaw), s = Math.sin(A.yaw), vx = (R[32] * c + R[33] * s) * rate, vz = (R[33] * c - R[32] * s) * rate, lim = fest?.geste ? 0.05 : fest ? 1.5 : kampf ? 0.26 + 0.42 * vd : 0.1 + 0.24 * vd; { const dx = this.wf.x - vx, dz = this.wf.z - vz, l = Math.hypot(dx, dz) || 1, m = Math.min(l, lim) / l, e = 1 - Math.exp(-dt * (kampf ? 8 : 7)); this.kor.x += (dx * m - this.kor.x) * e; this.kor.z += (dz * m - this.kor.z) * e; }
     const v0x = A.vel.x, v0z = A.vel.z; const st = this.st = this.st || V(); st.multiplyScalar(Math.exp(-dt * 3.4)); /* Wucht eines Treffers schiebt ihn, die Füße setzen nach */ A.shoved = Math.max(0, (A.shoved || 0) - dt); A.vel.set(vx + this.kor.x + st.x, 0, vz + this.kor.z + st.z); this.abstand(dt); A.pos.addScaledVector(A.vel, dt); (this.letzt = this.letzt || V()).copy(A.vel); const sp = A.vel.length();
     A.accV = (A.accV || V()).lerp(V((A.vel.x - v0x) / dt, 0, (A.vel.z - v0z) / dt), 0.05);
     { const dy = wrap(A.wantYaw - A.yaw), yr = R[34] * rate, soll = clamp(dy * (kampf ? 7 : 4.5), -3.8, 3.8), l = (kampf ? 1.6 : 0.4) + 0.4 * Math.abs(yr) + 1.1 * Math.min(1, sp); this.korY += (clamp(soll - yr, -l, l) - this.korY) * (1 - Math.exp(-dt * 9)); A.yawRate = A.yawV = yr + this.korY; A.yaw += A.yawRate * dt; }
     const c1 = Math.cos(A.yaw), s1 = Math.sin(A.yaw), run = A.run = ss((sp - 1.9) / 1.3); A.moving = false; A.moveBlend += ((sp > 0.25 ? 1 : 0) - A.moveBlend) * (1 - Math.exp(-dt * 7)); const mb = A.moveBlend;
     A.stagger = lerp(A.stagger, 0, 0.1); A.duelW = lerp(A.duelW || 0, kampf ? 1 : 0, 1 - Math.exp(-dt * 6)); A.offBal = 0; A.weight = 0;
     // Haltung aus der Aufnahme
-    const X = this.X; for (let i = 0; i < 6; i++) X[i] = R[i]; for (let i = 0; i < 3; i++) { X[6 + i] = R[6 + i]; X[9 + i] = R[9 + i]; } for (let i = 0; i < 8; i++) X[12 + i] = R[12 + i]; X[20] = R[24]; X[21] = R[30]; X[22] = R[25]; X[23] = R[31]; this.naht.glatt(X, 'm' + this.sprung, dt, A.time, this.h, WINKEL);
+    const X = this.X; for (let i = 0; i < 6; i++) X[i] = R[i]; for (let i = 0; i < 3; i++) { X[6 + i] = R[6 + i]; X[9 + i] = R[9 + i]; } for (let i = 0; i < 8; i++) X[12 + i] = R[12 + i]; X[20] = R[24]; X[21] = R[30]; X[22] = R[25]; X[23] = R[31]; this.obenauf(X, dt); this.naht.glatt(X, 'm' + this.sprung, dt, A.time, this.h, WINKEL);
     // Füße
     let ground = 0;
     A.feet.forEach((f, i) => {
@@ -180,7 +186,7 @@ export class Bewegung {
     { const d = clamp(y0 - O.P.y, 0, 0.16); if (!(A.time - this.dT < 0.05)) { this.dS = d; this.dV = 0; } this.dT = A.time; const w = 24; this.dV += ((d - this.dS) * w * w - 2 * w * this.dV) * dt; this.dS += this.dV * dt; O.P.y = y0 - clamp(this.dS, d - 0.015, d + 0.02); }
     O.sp.set(X[6] * 0.45 + cr * 0.25 + ll.z * 0.25, X[7] * 0.45 - hue.y * 0.28, X[8] * 0.45 - ll.x * 0.2); O.ch.set(X[6] * 0.55 + cr * 0.2 + ll.z * 0.25, X[7] * 0.55 - hue.y * 0.34, X[8] * 0.55 - ll.x * 0.2);
     { const g = this.gerade = lerp(this.gerade || 0, kampf && A.npc?.brain.armed && !fest ? 0.75 : 0, 1 - Math.exp(-dt * 7)), q = -(X[4] + X[7]) * g; O.sp.y += q * 0.4; O.ch.y += q * 0.6; X[7] += q; } // mit dem Schwert steht er frontaler als ein Boxer
-    { const w = this.blickW = lerp(this.blickW ?? 0.5, A.look.target ? 0.12 : 0.6, 1 - Math.exp(-dt * 3)); const kx = -(X[3] + X[6]) * 0.85 + 0.02, ky = -(X[4] + X[7] + hue.y * 0.38) * 0.9, kz = -(X[5] + X[8]) * 0.6; O.hd.set(lerp(kx, X[9], w) - cr * 0.4, lerp(ky, X[10], w), lerp(kz, X[11], w)); }
+    { const w = this.blickW = lerp(this.blickW ?? 0.5, fest?.geste ? (fest.blick ?? 0.5) : A.look.target ? 0.12 : 0.6, 1 - Math.exp(-dt * 3)); const kx = -(X[3] + X[6]) * 0.85 + 0.02, ky = -(X[4] + X[7] + hue.y * 0.38) * 0.9, kz = -(X[5] + X[8]) * 0.6; O.hd.set(lerp(kx, X[9], w) - cr * 0.4, lerp(ky, X[10], w), lerp(kz, X[11], w)); }
     A.feet.forEach((f, i) => { const a = A.yaw + X[22 + i] * 0.9 + f.s * 0.05; O.feet[f.S] = { p: A.ankle(f), q: A.qe(f.pitch, f.yaw, 0), yaw: f.yaw, pole: V(Math.sin(a) + f.s * cr * 0.4 * c1, 0, Math.cos(a) - f.s * cr * 0.4 * s1) }; const j = 12 + i * 4, s = f.s; O.arm[f.S] = { x: X[j] + A.slump * -0.06, y: -X[j + 1] * s, z: X[j + 2] * s + A.tense * 0.1 + (A.balArms || 0) * 0.75, e: X[j + 3] + A.tense * 0.35, w: 0.05 }; });
     if (fest?.fuss && fest.ziel) { // Tritt: Die Bahn des Fußes stammt aus der Aufnahme, bis zum Treffmoment wandert sie aufs Ziel
       const i = fest.fuss === 'L' ? 0 : 1, u = clamp((this.t - fest.von) / (fest.treff - fest.von), 0, 1), nach = clamp((this.t - fest.treff) / Math.max(1, fest.bis - fest.treff), 0, 1), w = nach > 0 ? 1 - ss(nach / 0.7) : ss(u), z = fest.ziel(); if (z && w > 0) { const b = Math.round(fest.treff) * C + 20 + i * 6, D = daten.D, g = { pos: V(A.pos.x + D[b] * c1 + D[b + 2] * s1, A.groundY, A.pos.z + D[b + 2] * c1 - D[b] * s1), lift: D[b + 1], pitch: D[b + 4], yaw: A.yaw + D[b + 3] }; if (nach === 0 || !fest.weg) fest.weg = z.clone().sub(A.ankle(g)); O.feet[fest.fuss].p.addScaledVector(fest.weg, w); } }

@@ -25,16 +25,17 @@ export class Sound {
   clash(k = 1) { for (const [f, v] of [[2350, 0.16], [3710, 0.13], [5230, 0.09], [1490, 0.08]]) this.tone(f * (0.96 + Math.random() * 0.08), f * 0.985, v * k, 0.45); this.noise(5200, 0.8, 0.3 * k, 0.05); }
   swish(k = 1) { this.noise(900 + k * 500, 0.7, 0.05 + 0.08 * k, 0.16); }
   tear() { this.noise(3200, 1.2, 0.14, 0.28); }
+  stimme(hoch) { const s = Object.create(this); s.hoch = hoch; return s; } // jeder hat seine eigene Stimmlage
   // Stimme: kind = au|uff|ah|hm|oh|lach|wein|wut|gaehn|schrei|puh
   voice(kind, k = 1) {
     const c = this.ctx; if (!c || !this.on) return; const now = c.currentTime; if (this.vEnd > now && k < this.vK) return; this.vK = k;
     const F = { a: [780, 1250, 2600], u: [340, 850, 2300], o: [480, 900, 2450], m: [260, 1100, 2200], e: [520, 1750, 2500], i: [320, 2150, 2900] };
     const D = { au: [[185, 235, 'a', 'u', 0.34]], uff: [[150, 105, 'u', 'm', 0.2]], ah: [[165, 210, 'a', 'a', 0.5]], hm: [[118, 138, 'm', 'm', 0.3]], oh: [[150, 190, 'o', 'o', 0.32]], puh: [[130, 95, 'u', 'u', 0.45]], schrei: [[240, 330, 'a', 'a', 0.75]], wut: [[130, 190, 'a', 'e', 0.45], [170, 120, 'a', 'o', 0.3]], gaehn: [[120, 170, 'a', 'o', 0.9], [160, 90, 'o', 'm', 0.5]], lach: [0, 1, 2, 3].map(i => [210 - i * 14, 180 - i * 14, 'a', 'e', 0.11]), wein: [0, 1, 2].map(i => [230 - i * 12, 195 - i * 10, 'u', 'a', 0.26]), stoehn: [[125, 100, 'o', 'm', 0.7]] }[kind]; if (!D) return;
-    let t = now + 0.01; const p = 0.94 + Math.random() * 0.12;
+    let t = now + 0.01; const p = (0.94 + Math.random() * 0.12) * (this.hoch || 1), ff = this.hoch > 1.2 ? 1.14 : 1;
     for (const [f0, f1, v0, v1, d] of D) {
       const o = c.createOscillator(), g = c.createGain(), nz = c.createBufferSource(), ng = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * p, t); o.frequency.linearRampToValueAtTime(f1 * p, t + d * 0.45); o.frequency.linearRampToValueAtTime(f1 * p * 0.82, t + d); nz.buffer = this.nb; ng.gain.value = 0.09;
       const vol = 0.32 * Math.min(1.2, 0.45 + k * 0.6); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.03); g.gain.setValueAtTime(vol, t + d * 0.6); g.gain.exponentialRampToValueAtTime(0.0005, t + d);
-      for (let i = 0; i < 3; i++) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.Q.value = 7 + i * 2; b.frequency.setValueAtTime(F[v0][i], t); b.frequency.linearRampToValueAtTime(F[v1][i], t + d * 0.8); bg.gain.value = [1, 0.55, 0.22][i]; o.connect(b); ng.connect(b); b.connect(bg); bg.connect(g); } nz.connect(ng); g.connect(this.out); o.start(t); o.stop(t + d + 0.03); nz.start(t, 0, d); t += d + 0.045;
+      for (let i = 0; i < 3; i++) { const b = c.createBiquadFilter(), bg = c.createGain(); b.type = 'bandpass'; b.Q.value = 7 + i * 2; b.frequency.setValueAtTime(F[v0][i] * ff, t); b.frequency.linearRampToValueAtTime(F[v1][i] * ff, t + d * 0.8); bg.gain.value = [1, 0.55, 0.22][i]; o.connect(b); ng.connect(b); b.connect(bg); bg.connect(g); } nz.connect(ng); g.connect(this.out); o.start(t); o.stop(t + d + 0.03); nz.start(t, 0, d); t += d + 0.045;
     } this.vEnd = t;
   }
   beat(dt) { if (!this.music || !this.ctx || !this.on) { this.bt = 0; return; } const n = this.ctx.currentTime; if (!this.bt || this.bt < n - 0.3) { this.bt = n + 0.05; this.bi = 0; } while (this.bt < n + 0.12) { const i = this.bi++ % 32, d = this.bt - n; if (i % 4 === 0) this.tone(120, 42, 0.3, 0.16, 'sine', d); if (i % 8 === 4) this.noise(1900, 0.7, 0.13, 0.12, 'bandpass', d); if (i % 2 === 1) this.noise(7500, 1, 0.03, 0.03, 'highpass', d); const bass = [55, 0, 55, 65.4, 0, 55, 49, 0, 43.7, 0, 43.7, 49, 0, 58.3, 49, 0][i % 16]; if (bass) this.tone(bass * 2, bass * 1.98, 0.1, 0.14, 'triangle', d); if ([0, 3, 6, 11, 14, 19, 22, 27].includes(i)) { const m = [220, 261.6, 329.6, 293.7, 220, 196, 261.6, 246.9][[0, 3, 6, 11, 14, 19, 22, 27].indexOf(i)]; this.tone(m, m, 0.045, 0.16, 'square', d); } this.bt += 60 / 104 / 4; } }
