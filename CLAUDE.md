@@ -127,6 +127,9 @@ Asset URLs must go through `import.meta.env.BASE_URL`, never a leading `/`. Mobi
 - public/kalle/ — the NPC-Labor (main menu → NPC-Labor): "Kalle", a stand-alone three.js page without build step and without any
   tie to the game code. Active ragdoll on its own XPBD solver, needs, feelings, pain, touch tools; see its README. It has its own art
   style (smooth low poly, not Blockbench) and is meant to move into a repository of its own.
+- public/neuland/ — "Neuland" (main menu → Neuland): a separate first-person sailing game (1412, a cursed new world instead of America), stand-alone
+  three.js page without build step, realistic look, own copy of the NPC-Labor people in `mensch/`. Everything on the ship is worked by hand
+  (no UI buttons). See its README; test bridge `window.NEULAND` with `?test`. Meant to move into a repository of its own.
 - art/blockbench/ — models and characters built in Blockbench via MCP (needs the local Blockbench app; not available
   in cloud sessions). Exports land in public/models.
 

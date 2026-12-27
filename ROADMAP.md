@@ -678,3 +678,8 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
 - [x] **NPC-Labor: performance without touching the resolution** (owner's request): cloth, hair and facial expressions run in a WebAssembly kernel, the body
   mesh has distance levels, foliage is culled in chunks, cheaper shadow filter and draw order, frame pacing on 120 Hz phones. The automatic
   resolution drop is gone. Same physics results as before (compared step by step). Not measured on a real phone.
+- [x] **Neuland: a new first-person sailing game in the Hemland menu** (owner's request): FFT ocean in WebAssembly with foam, refraction, reflections and wake,
+  scattered sky with volumetric clouds and a day cycle; a small ship with lower deck and a twin cannon turret, all worked by hand (wheel, halyard, braces, anchor
+  windlass, plank, turret wheels, lanyard); an island with harbour and village lived in by the NPC-Labor people in period clothes; character creator for the player,
+  longsword fights with witch hunters, the witch Morwen as first recruit, a hand-drawn sea map, chapter end in the fog bank. Touch controls for phones.
+  Self-contained in public/neuland. Not tested on a real phone or a real GPU yet.
