@@ -34,7 +34,7 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/himmel.js` | Himmel aus vier Himmelsfotos, die ineinander übergehen, tiefe Nordsonne, Sterne, Mond, Nordlicht, Tageslauf, Umgebungslicht |
 | `src/bild.js` | Nachbearbeitung: zeitliche Kantenglättung, Belichtung, Leuchten, Dunst, Farbe, Umrisse |
 | `src/foto.js`, `src/wald.js`, `werkzeug/` | Fotografierte Oberflächen, gescannte Dinge und Bäume; die Skripte, die sie aus den Originalen verkleinern |
-| `src/boden.js` | Boden: gemalte Karte (Tritt, Schlamm, Stroh, Pflaster), zehn Bodenarten, Pfützen, lose Steine um die Kamera |
+| `src/boden.js` | Boden: gemalte Karte (Tritt, Schlamm, Stroh, Pflaster), siebzehn Bodenarten (sieben davon legt `werkzeug/boden.py` Stück für Stück aus: Nadeln, Laub, Moos, Sand, Tang, Heide, Geröll), Pfützen, lose Steine um die Kamera |
 | `src/brand.js` | Brandung: eine Formel für Meer und Kies (Welle läuft hoch, Kies bleibt nass, trocknet langsam) |
 | `src/dorf.js` | Fachwerk, Bretterwände, Kapelle, Scheune, Zäune, Gärten, Karren, Wäsche, Netze, Findlinge, Hühner |
 | `src/anzeige.js` | Schiffsanzeige, Kampfanzeige, Pausemenü, Einstellungen |
@@ -48,7 +48,7 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/blutig.js` | Blutige Hände und Ärmel, Klinge ausschütteln und am Tuch oder am Umhang des Gefallenen abwischen, Reaktionen der Leute |
 | `src/strahlen.js` | Lichtstrahlen im Raum: Schattenkarte entlang des Blickstrahls abgetastet (Wald, Segel, Luke, Fenster), Wolkenlöcher, Nebel nach Uhrzeit und Regen, Lampenhöfe, Rauch, Blitze, Staub im Strahl, Blendung |
 | `src/segel.js` | Segeltuch als Stoff aus 399 Punkten (Winddruck je Stück, Böen, Killen, Mast und Wanten, Löcher, Nässe) und lose Taue; sein Zug bewegt das Schiff |
-| `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
+| `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel (Form in `roh()`, Schären, Felsnadeln in `riffe()`), Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
 | `src/leute.js`, `src/gewand.js` | Bewohner (`WER`), Kleidung (`GEWAND`), Tagesablauf (`ALLTAG`); Stoffhüllen spannen über den Körper statt zu kleben (`spanne`) |
 | `src/editor.js` | Gesichtseditor: Vorlagen, 18 ziehbare Griffpunkte (gespiegelt), Augen folgen dem Zeiger, Mienen, Rückgängig; formt auch jeden Bewohner (gespeichert je Person) |
 | `src/umhang.js` | Umhang als echtes Tuch: Massepunkte, Wind, Körper, Boden, Schiffsneigung |
@@ -56,6 +56,11 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/held.js` | Spieler: Gehen (Kreis gegen Kisten und Rumpf, rutscht um Ecken), Greifen, Schwert und Scheide, Schwimmen und Tauchen, Übergang Schiff ↔ Land |
 | `src/auftrag.js`, `src/karte.js` | Mission und Gespräche; gezeichnete Seekarte |
 | `src/tiefe.js` | Unter Wasser: Trübung, Lichtnetz und Strahlen (Bildschritt `UNTER`), Tang, Seegras, Fische, Steinkreis, Wrack mit Truhe, Blasen, etwas Großes |
+| `src/fische.js`, `src/fischform.js`, `werkzeug/fische.py` | Dorsch, Hering, Makrele, Lachs, Scholle: Körper aus Umrissen, Flossen mit Strahlen, gemalte Haut (`daten/fisch/`), Schwarmverhalten, Flucht, Schollen im Sand, springende Lachse |
+| `src/nasswelt.js` | Leute und Wasser: Wellen und Spritzer von Füßen und Körpern, Bremsen im Tiefen, Auftrieb und Anspülen, Ertrinken, nasse Kleidung bis zur Wasserlinie (`uNs` in Grundhaltung), Tropfen, Trocknen, Blut im Wasser, Wasser auf der Linse. Das Blut selbst treibt im vierten Kanal der Wellensimulation in `meer.js` (`blut()`), die an Land und beim Schwimmen um den Blick liegt |
+| `src/recht.js` | Folgen einer Tat: Zeugen, Flucht, Wache und Schmied, Ergeben und Haft, Ruf, Gräber, Verweigerung; Tote und Ruf stehen in `neuland-taten` |
+| `src/schatten.js` | Zwei Sonnenkarten, beide unabhängig vom Blick: nah um den Spieler, fern für das ganze Dorf, weich überblendet |
+| `src/natur.js`, `src/strandgut.js` | Kleine Pflanzen und Spülsaum rund um die Kamera (elf Arten, nah und fern verschieden fein, gezeichnet nur im Blickfeld über `Blick` in `foto.js`); Treibholz, Netze, Bootsgerippe, Walgerippe |
 | `src/ton.js`, `src/wirkung.js` | Klang (Aufnahmen aus `daten/klang/`, Ersatz berechnet), Teilchen, Kanonenkugeln, Regen |
 | `mensch/` | Die Menschen aus dem NPC-Labor (`public/kalle`) mit Anpassungen: Gelände, bewegtes Schiff (`zieh`), Spielersteuerung (`selbst`) |
 
@@ -65,7 +70,7 @@ Wer an Bord ist, hängt an `schiff.bord`. `held.kameras()` liefert die Kamera in
 ## Laden und Veröffentlichen
 
 Zuerst lädt nur, was Titelbild und Schiff brauchen; Insel und Leute kommen im Hintergrund (`landDa` in `haupt.js`). `sw.js` merkt sich die Spieldaten im Browser,
-jede Datenadresse trägt eine Fassung (`?v=`). **Vor jedem Veröffentlichen `python3 werkzeug/packen.py .` laufen lassen**, sonst bekommen Wiederkehrer alte Daten.
+jede Datenadresse trägt eine Fassung (`?v=`). `index.html` lädt das gepackte `spiel.js`: **nach jeder Änderung in `src/` oder `mensch/` `python3 werkzeug/packen.py .` laufen lassen** (packt an Ort und Stelle), sonst bleibt das Spiel beim alten Stand.
 An Land wird die Schattenkarte nur jedes zweite Bild gezeichnet.
 
 ## Prüfen

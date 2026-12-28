@@ -30,7 +30,7 @@ export class Segeltuch {
   #if NUM_DIR_LIGHTS > 0
   { vec3 L=directionalLights[0].direction; float b=max(0.,dot(-normal,L)); float s=1.;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  s=getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]);
+  s=sonnenSchatten();
   #endif
   reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*vec3(1.,.82,.58)*b*.38*(1.-.35*uNass)*mix(.35,1.,s); }
   #endif`); };

@@ -679,6 +679,16 @@ bleeding, feelings, using objects, everything to be triggered by hand. Lives in 
   mesh has distance levels, foliage is culled in chunks, cheaper shadow filter and draw order, frame pacing on 120 Hz phones. The automatic
   resolution drop is gone. Same physics results as before (compared step by step). Not measured on a real phone.
 - [x] **Neuland** fix: eye and skin textures load in the packed build
+- [x] **Neuland, Runde 12** (owner's request, long bug and wish list). Bugs: cloth no longer stretches across the map with severed limbs; sword strikes hit people
+  properly; Morwen walks behind the player and up the plank instead of teleporting; finger skinning repaired; shadows and lamps no longer pop when looking around.
+  Killing has consequences (src/recht.js): witnesses, flight, guard, surrender and jail, reputation, graves. Water (src/nasswelt.js): people make waves, are slowed,
+  float, drown and wash ashore; clothes are wet up to the water line, drip and dry; blood spreads in the sea and washes off; water film and running drops on
+  the lens, water line across the view. Five fish species (src/fische.js). The island has a real coast line, skerries, sea stacks, a ridged mountain, seven new
+  ground textures, eleven small plants and flotsam kinds, a boat wreck and a whale skeleton. Fewer triangles on average than before (grass, pebbles and plants only in view).
+  Checked with scripted runs and screenshots, not on a real graphics card or phone.
+- [x] **Neuland, Bugs und 3D-Modellfehler** (owner's request): tiled dots on the snow peak and mossy boulders on the summit gone; wagon ruts read as ruts, not
+  as rails; hats sit on the heads; the guard's ear no longer pokes through his coif; sacks, hammock, market goods and dried fish rebuilt; vertex colours
+  survive `Bau.fertig`; `werkzeug/packen.py .` now packs in place instead of deleting the game folder.
 - [x] **Neuland, Runde 11** (owner's request, handling after Humanoit): new face editor (src/editor.js) with templates, 18 draggable mirrored handles on the face, eye/skin/make-up/beard pages, expressions, undo, and it shapes every villager too
 - [x] **Neuland, Runde 10** (owner's request, technique from Humanoit, MIT): curvature based skin scattering, pore relief, refracting iris with lid shadow and tear film, natural lid pose, real beards, softer hairlines, redesigned faces (Morwen, Hedda, Marta), 18 face handles in the DNA (mensch/optik.js, koerper.js GRIFFE)
 - [x] **Neuland, Runde 9** (owner's request): the sword hangs from the eye instead of the physics clock (no more jitter at any frame rate), Morwen's cape is simulated cloth (src/umhang.js), falling off the pier follows gravity and keeps its momentum into the water, the camera cannot enter heads, the extra dialogue light is gone

@@ -52,7 +52,7 @@ export const AUGE_GLANZ = `{ vec3 Vv=normalize(vViewPosition), Rf=reflect(-Vv,nK
         #if NUM_DIR_LIGHTS > 0
         { vec3 L=directionalLights[0].direction, po=directionalLights[0].color; float sc=1.;
           #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-          sc=receiveShadow?getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,vDirectionalShadowCoord[0]):1.;
+          sc=receiveShadow?sonnenSchatten():1.;
           #endif
           po*=sc; float c=dot(Rf,L); gl+=po*(smoothstep(.9925,.9965,c)*22.+exp((c-1.)*60.)*.9); vec3 so=L*aF; fo+=po*smoothstep(.08,.48,-dot(gIr,so.xy))*max(0.,so.z)*gau((length(gIr)-.66)/.22); fi+=po*max(0.,dot(L,ob))*.20; }
         #endif

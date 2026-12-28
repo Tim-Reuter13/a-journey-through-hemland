@@ -7,10 +7,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Neuland</title>
 <link rel="stylesheet" href="./style.css">
-<script>window.FASSUNG='cb8eb45d';{const f=window.fetch;window.fetch=(u,o)=>f(typeof u==='string'&&u.startsWith('daten/')&&!u.includes('?')?u+'?v='+FASSUNG:u,o)}if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})</script>
-<link rel="modulepreload" href="./spiel.js?v=fadcfe81">
-<link rel="preload" as="fetch" crossorigin href="daten/meer.wasm?v=cb8eb45d">
-<link rel="preload" as="fetch" crossorigin href="daten/ding/schiff.gz?v=cb8eb45d">
+<script>window.FASSUNG='8ed8fceb';{const f=window.fetch;window.fetch=(u,o)=>f(typeof u==='string'&&u.startsWith('daten/')&&!u.includes('?')?u+'?v='+FASSUNG:u,o)}if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})</script>
+<link rel="modulepreload" href="./spiel.js?v=a4d56de6">
+<link rel="preload" as="fetch" crossorigin href="daten/meer.wasm?v=8ed8fceb">
+<link rel="preload" as="fetch" crossorigin href="daten/ding/schiff.gz?v=8ed8fceb">
 </head>
 <body>
 <canvas id="c" aria-label="Neuland: Blick des Abenteurers"></canvas>
@@ -29,6 +29,6 @@
   <nav><button id="t-weiter" hidden>Weiterspielen</button><button id="t-neu">Neue Reise</button><button id="t-insel">Auf der Insel starten</button><button id="t-grafik">Grafik</button><button id="t-hilfe">Hinweise</button><a id="t-heim" href="../" hidden>Hemland</a></nav>
   <p id="lade" role="status">Das Meer wird gerufen …</p>
 </main>
-<script type="module" src="./spiel.js?v=fadcfe81"></script>
+<script type="module" src="./spiel.js?v=a4d56de6"></script>
 </body>
 </html>

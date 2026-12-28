@@ -39,7 +39,7 @@ export class Damage {
     this.o2 = 1; this.hr = 72; this.phase = 0; this.press = 1; this.arrest = 0; this.inner = 0; this.coughT = 3; this.cuts = []; this.extra = []; this.dead = false; this.why = ''; this.ptQ = [];
     if (!first) {
       this.H.kleider?.neu(); n.rinn?.neu(); const g = this.H.mesh.geometry; if (g.attributes.position !== this.orig.position || this.painted) { g.dispose(); for (const k in this.orig) g.setAttribute(k, this.orig[k]); g.userData.voll = this.voll0; this.H.neuIndex(); this.orig.aBl.array.fill(0); this.orig.aBl.needsUpdate = true; this.painted = false; }
-      for (const k in this.X) { const b = this.X[k]; b.enabled = false; b.used = false; } for (const k in js) { const j = js[k]; j.off = !n.active; j.a = B[PAR[k]]; j.la.copy(j.la0); } for (const m in this.save) { const s = this.save[m], b = B[m]; b.spheres = s.sp; b.im = s.im; b.ii.copy(s.ii); b.mass = s.m; } this.save = {};
+      for (const k in this.X) { const b = this.X[k]; b.enabled = false; b.used = false; } for (const k in js) { const j = js[k]; j.ab = false; j.off = !n.active; j.a = B[PAR[k]]; j.la.copy(j.la0); } for (const m in this.save) { const s = this.save[m], b = B[m]; b.spheres = s.sp; b.im = s.im; b.ii.copy(s.ii); b.mass = s.m; } this.save = {};
       for (const m of NAMES) { B[m].lost = false; B[m].piece = 0; } for (const m in this.X) this.X[m].piece = 0; n.anim.noHand = { L: false, R: false }; if (this.xg) this.xrayColors();
     }
   }
@@ -93,8 +93,8 @@ export class Damage {
     for (const w of n.wounds) if (w.stump) { w.flow = Math.max(w.flow * (1 - dt * 0.025), w.flow0 * 0.3); art += w.flow * (w.band ? 0.04 : 1); w.art = w.band ? 0 : w.flow / 0.045; }
     this.inner = clamp(this.inner, 0, 0.03); const inn = (1 - O.leber) * 0.007 + (1 - O.milz) * 0.007 + (1 - O.niereL) * 0.003 + (1 - O.niereR) * 0.003 + (1 - O.darm) * 0.0018 + (1 - O.magen) * 0.0015 + (1 - O.herz) * 0.02 + (2 - O.lungeL - O.lungeR) * 0.0016 + this.inner; this.rate = (art + inn) * this.press; n.blood = Math.max(0, n.blood - this.rate * dt);
     if (!this.dead) {
-      const sup = lung * clamp(this.press * 1.7, 0, 1); this.o2 = clamp(this.o2 + (sup > 0.42 ? (sup - 0.3) * 0.25 : (sup - 0.42) * 0.22) * dt, 0, 1); if (lung < 0.85) n.brain.puste = Math.max(n.brain.puste, clamp((1 - lung) * 0.85, 0, 0.9));
-      if (this.o2 < 0.3 && !n.out) n.knockout(6, 'Luftnot'); if (this.o2 <= 0.01) this.die(O.herz < 0.12 ? 'Herz getroffen' : n.wuerge > 0.3 ? 'erwürgt' : lung < 0.42 ? 'erstickt' : 'verblutet'); if (n.blood < 0.3) this.die('verblutet');
+      const sup = this.unterW ? 0 : lung * clamp(this.press * 1.7, 0, 1); this.o2 = clamp(this.o2 + (sup > 0.42 ? (sup - 0.3) * 0.25 : (sup - 0.42) * 0.22) * dt, 0, 1); if (lung < 0.85) n.brain.puste = Math.max(n.brain.puste, clamp((1 - lung) * 0.85, 0, 0.9));
+      if (this.o2 < 0.3 && !n.out) n.knockout(6, 'Luftnot'); if (this.o2 <= 0.01) this.die(O.herz < 0.12 ? 'Herz getroffen' : this.unterW ? 'ertrunken' : n.wuerge > 0.3 ? 'erwürgt' : lung < 0.42 ? 'erstickt' : 'verblutet'); if (n.blood < 0.3) this.die('verblutet');
       if ((O.lungeL < 0.7 || O.lungeR < 0.7 || O.luftroehre < 0.6 || O.magen < 0.5) && !n.out && (this.coughT -= dt) < 0) { this.coughT = 2.2 + R() * 3.5; this.cough(); }
       if (this.numb && n.state === 'up') n.fall('gelähmt');
     }
@@ -134,7 +134,7 @@ export class Damage {
     const NB = N.clone().applyQuaternion(q0.copy(b.q).conjugate()).applyQuaternion(H.bones[bone].userData.bq); if (NB.dot(ax) < 0) NB.negate(); const al = NB.dot(ax); if (al < 0.8) NB.addScaledVector(ax, (0.8 - al) * 1.6).normalize(); let y; const jp = joint ? J[{ head: 'neck', chest: 'chest', spine: 'waist' }[joint] || ({ uarm: 'sh', farm: 'el', hand: 'wr', thigh: 'hip', shin: 'kn', foot: 'an' }[kind(joint)] + S)] : null; const P = V();
     if (mid) { y = clamp(l.y, -BONES[mid].h[1] + 0.03, BONES[mid].h[1] - 0.045); P.set(0, y, 0).applyQuaternion(bq).add(bp); } else { const la = js[joint].lb.clone(); la.y += { uarm: -0.045, thigh: -0.055, head: 0.0, foot: 0.02, hand: 0 }[kind(joint)] || 0; P.copy(la).applyQuaternion(bq).add(bp); }
     // Gelenk lösen oder Knochen teilen
-    let xb = null; if (mid) { xb = this.split(mid, y); } else js[joint].off = true; this.cuts.push({ mid, joint, y });
+    let xb = null; if (mid) { xb = this.split(mid, y); } else js[joint].off = js[joint].ab = true; /* ab: bleibt auch nach Schlafen und Aufwachen getrennt */ this.cuts.push({ mid, joint, y });
     const comp = this.components(), main = comp.get('chest'); const idx = nm => H.list.indexOf(H.bones[nm]), side = new Set(), dstRoot = mid ? mid + 'x' : joint, dc = comp.get(dstRoot), involved = new Set();
     H.list.forEach((o, i) => { let q = o, nm = q.name; const res = a => comp.has(a) ? a : a.endsWith('x') && comp.has(a.slice(0, -1)) ? a.slice(0, -1) : null; while (!res(nm) && q.parent) { q = q.parent; nm = q.name; } nm = res(nm); if (comp.get(nm) === dc) side.add(i); });
     const pa = mid || PAR[joint], pbN = mid ? mid : SEG.test(pa) ? pa + 'x' : pa, dbN = mid ? mid + 'x' : joint; for (const q of mid ? [mid, mid + 'x'] : [pa, pa + 'x', joint, joint + 'x']) if (H.bones[q]) involved.add(idx(q));
@@ -164,7 +164,7 @@ export class Damage {
   }
   // Mesh an der Ebene teilen und beide Seiten verschließen
   clip(P, N, Rd, inv, dist, pb, db, base) { // indiziertes Netz: nur geschnittene Dreiecke werden neu gebaut
-    this.H.kleider?.ab(P, N, Rd, inv, dist, pb, db); const g = this.H.mesh.geometry, A = g.attributes, K = ATTR.map(k => [k, A[k].itemSize, A[k].array, A[k].normalized]), cnt = A.position.count, I = g.userData.voll, sd = new Float32Array(cnt), p = A.position.array, si = A.skinIndex.array.slice(), sw = A.skinWeight.array; K[2][2] = si;
+    this.H.kleider?.ab(P, N, Rd, inv, dist, pb, db); this.n.gew?.ab(P, N, Rd, inv, dist, pb, db); const g = this.H.mesh.geometry, A = g.attributes, K = ATTR.map(k => [k, A[k].itemSize, A[k].array, A[k].normalized]), cnt = A.position.count, I = g.userData.voll, sd = new Float32Array(cnt), p = A.position.array, si = A.skinIndex.array.slice(), sw = A.skinWeight.array; K[2][2] = si;
     for (let i = 0; i < cnt; i++) { let D = 0, dom = 0, dw = -1; for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!w) continue; const b = si[i * 4 + k]; if (dist.has(b)) D += w; if (w > dw) { dw = w; dom = b; } } const x = p[i * 3] - P.x, y = p[i * 3 + 1] - P.y, z = p[i * 3 + 2] - P.z; sd[i] = inv.has(dom) && x * x + y * y + z * z < Rd * Rd ? (x * N.x + y * N.y + z * N.z) || 1e-6 : D > 127 ? 1 : -1; }
     const out = K.map(() => []), ix = []; let nn = cnt; // neue Punkte hinten anhängen
     const seite = (i, s) => { for (let k = 0; k < 4; k++) { const b = si[i * 4 + k]; if (!sw[i * 4 + k]) continue; if (s > 0 && !dist.has(b)) si[i * 4 + k] = db; else if (s < 0 && dist.has(b)) si[i * 4 + k] = pb; } };
@@ -196,7 +196,7 @@ export class Damage {
   // ── Blut auf Haut und Kleidung ──
   stain(bone, local, r, amt) { this.ptQ.length < 24 && this.ptQ.push([bone, local.clone(), r, amt]); }
   paint(bone, local, r, amt) {
-    const p0 = this.H.bindPos(bone, local); if (this.H.kleider?.fleck(p0, r, amt)) amt *= 0.45; const g = this.H.mesh.geometry, P = g.attributes.position.array, A = g.attributes.aBl, a = A.array, r2 = r * r; let any = false; this.painted = true; for (let i = 0, c = P.length / 3; i < c; i++) { const x = P[i * 3] - p0.x, dy = P[i * 3 + 1] - p0.y; if (x > r || x < -r || dy > r || dy < -r * 3.2) continue; const y = dy < 0 ? dy / 3 : dy, z = P[i * 3 + 2] - p0.z, d = x * x + y * y + z * z; if (d < r2) { a[i * 2] = Math.min(0.95, a[i * 2] + amt * (1 - d / r2)); any = true; } } if (any) A.needsUpdate = true;
+    const p0 = this.H.bindPos(bone, local); if (this.H.kleider?.fleck(p0, r, amt)) amt *= 0.45; const g = this.H.mesh.geometry, P = g.attributes.position.array, A = g.attributes.aBl, a = A.array, r2 = r * r; let any = false; this.painted = true; for (let i = 0, c = P.length / 3; i < c; i++) { const x = P[i * 3] - p0.x, dy = P[i * 3 + 1] - p0.y; if (x > r || x < -r || dy > r || dy < -r * 3.2) continue; const y = dy < 0 ? dy / 3 : dy, z = P[i * 3 + 2] - p0.z, d = x * x + y * y + z * z; if (d < r2) { a[i * 2] = Math.min(0.95, a[i * 2] + amt * (1 - d / r2)); any = true; } } if (any) { A.needsUpdate = true; this.n.gew?.rot(a); }
   }
 
   // ── Anzeige ──

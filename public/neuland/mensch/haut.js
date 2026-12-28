@@ -22,7 +22,7 @@ export const MIMIK = `uniform highp sampler2D tK; uniform vec2 uKG; uniform vec3
 
 export function hautUni(C) {
   const v4 = () => new THREE.Vector4(), c = h => new THREE.Color(h);
-  return { ...optikUni(), uN3: { value: rausch() }, uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uC: { value: Array.from({ length: 12 }, v4) }, uI: { value: Array.from({ length: 12 }, v4) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: c(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: new THREE.Vector3() }, uFlut: { value: 0 }, uT: { value: 0 }, uWet: { value: 0 }, uSweat: { value: 0 }, uAuge: { value: new THREE.Vector3() }, uPov: { value: 0 }, uDreck: { value: new THREE.Vector2() },
+  return { ...optikUni(), uN3: { value: rausch() }, uW: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, -9, 0, 0)) }, uC: { value: Array.from({ length: 12 }, v4) }, uI: { value: Array.from({ length: 12 }, v4) }, uPale: { value: 0 }, uRed: { value: 0 }, uScalp: { value: 0.9 }, uHairC: { value: c(0x3a2415) }, uStub: { value: 0.5 }, uBr: { value: 0 }, uBe: { value: 0 }, uNos: { value: 0 }, uCloth: { value: new THREE.Vector3() }, uFlut: { value: 0 }, uT: { value: 0 }, uNs: { value: new THREE.Vector4(-1, 0, 0, 0) }, uWet: { value: 0 }, uSweat: { value: 0 }, uAuge: { value: new THREE.Vector3() }, uPov: { value: 0 }, uDreck: { value: new THREE.Vector2() },
     uHemd: { value: 1 }, uHose: { value: 1 }, uRock: { value: new THREE.Vector2(0, 0) }, uMim: { value: v4() }, uMin: { value: v4() }, tK: { value: null }, uKG: { value: new THREE.Vector2(256, 1) }, tHaut: { value: null }, tBrau: { value: null }, uBrau: { value: 1 }, uTon: { value: c(0xffffff) }, uFrau: { value: 0 }, uMake: { value: new THREE.Vector4() }, uMakeC: { value: new THREE.Color(0x1a0a18) }, uWaesche: { value: c(0x2a2d33) }, uFotoRauh: { value: 1 }, uZu: { value: new THREE.Vector2() }, uM: { value: new Float32Array(44) }, uAder: { value: 0 }, uGans: { value: 0 }, uWab: { value: new THREE.Vector3() }, uSonne: { value: 1 }, uFein: { value: 1 },
     uHaut: { value: c(C.skin) }, uLip: { value: c(C.lip || 0xb5655a) }, uLip0: { value: c(C.lip || 0xb5655a) } };
 }
@@ -48,7 +48,7 @@ export function hautMaterial(uni) {
       transformed+=uWab*aX.w;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vBl; varying vec4 vHu; varying vec3 vB; varying vec4 vZo, vZp, vX; varying float vMu; flat varying float vTeil; flat varying vec3 vFl; vec4 zO,zP,zX; uniform sampler2D tHaut,tBrau; uniform float uBrau; uniform float uFrau,uFotoRauh; uniform vec3 uTon,uWaesche,uLip0,uMakeC; uniform vec4 uMake;
-      uniform float uScalp,uStub,uWet,uSweat,uPale,uRed,uPov,uHemd,uAder,uGans,uSonne,uT,uFein; uniform vec4 uC[12],uW[12],uI[12],uMim,uMin; uniform vec3 uHairC,uHaut,uLip,uAuge; uniform vec2 uDreck,uRock;
+      uniform vec4 uNs; uniform float uScalp,uStub,uWet,uSweat,uPale,uRed,uPov,uHemd,uAder,uGans,uSonne,uT,uFein; uniform vec4 uC[12],uW[12],uI[12],uMim,uMin; uniform vec3 uHairC,uHaut,uLip,uAuge; uniform vec2 uDreck,uRock;
       float gyA=0., gBlood=0., gS=0., gDick=1., gAO=1., gH=0., gR=.5, gNaht=0., gFl2=0., gSpek=1., gFlaum=0.; vec3 gNs, gDh=vec3(0.); ${NOISE} ${ALT} ${HAUT_KOPF}`)
       .replace('#include <lights_physical_pars_fragment>', `#include <lights_physical_pars_fragment>
       ${HAUT_LICHT}
@@ -84,7 +84,7 @@ export function hautMaterial(uni) {
       diffuseColor.rgb=al; float vS=vTeil<.5?gS:0.;
       diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.5,.2))*vec3(1.18,1.10,.95)+.04,vS*uPale*.6);
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.12,.62,.55),vS*uRed*.7*(.35+.65*smoothstep(1.50,1.60,y)));
-      diffuseColor.rgb*=1.-uWet*.45*(1.-vS)*step(vTeil,.5);
+      float nW=uWet; if(uNs.y>0.&&vTeil<.5){ float ya=ax>.19?y-max(0.,(ax-.183)*.6442-(y-1.43)*.7648)*.42:y; nW=max(nW,uNs.y*smoothstep(uNs.x+.03,uNs.x-.02,ya+(nt(vB*17.).b-.5)*.05)); } diffuseColor.rgb*=1.-nW*.45*(1.-vS)*step(vTeil,.5);
       if(y>1.45&&vS>.5){ float sw=vB.x>0.?uAuge.x:uAuge.y; vec2 e=vec2(ax-.035,(y-1.662)*1.1); float k=exp(-dot(e,e)/.0007)*sw*step(.04,vB.z); k*=.75+.5*n3(vB*190.); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.30,.08,.10),vec3(.10,.04,.12),clamp(k*1.4,0.,1.)),clamp(k*.95,0.,.85)); // Veilchen
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.62,.68,1.),uAuge.z*.75*(smoothstep(1.46,1.56,y)*.6+zO.x*.4)); }
       { float f=smoothstep(-.03,.05,vB.z)*uDreck.x+smoothstep(.03,-.05,vB.z)*uDreck.y; if(f>.01){ float q=n3(vB*13.)*.62+n3(vB*47.)*.26+n3(vB*160.)*.12; diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.34,.25)*(.8+.4*q),clamp(smoothstep(.86-f*.42,1.04-f*.36,q)*.95,0.,.9)*(1.-vS*.5)); } }
@@ -100,7 +100,7 @@ export function hautMaterial(uni) {
       if(vBl.x>.01){ float q=n3(vB*48.)*.5+n3(vB*130.)*.32+n3(vec3(vB.x*210.,vB.y*26.,vB.z*210.))*.3,k=smoothstep(1.06-vBl.x*1.05,1.16-vBl.x*1.05,q+.12); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.150,.0048,.0040),vec3(.048,.0014,.0016),smoothstep(.5,.95,vBl.x)*.8+.2*q),k*.95); gBlood=max(gBlood,k); gH+=k*.0004; }
       if(vBl.y>.01){ float q=n3(vB*150.); diffuseColor.rgb*=mix(1.,.62+.75*q,vBl.y); gBlood=max(gBlood,vBl.y*(.6+.4*q)); }
       if(uSweat>.02&&vS>.5){ float tr=smoothstep(.72,.86,nt(vB*34.+vec3(0.,uT*.004,0.)).g)*smoothstep(.35,.9,uSweat)*smoothstep(1.9,.6,length(vViewPosition)); gH+=tr*.0005; gR=mix(gR,.12,tr); } // Schweißperlen`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(gR,.05,1.); roughnessFactor=mix(roughnessFactor,.16,gBlood*.85); roughnessFactor=mix(roughnessFactor,mix(.55,.24,vS),clamp(uWet*.8+uSweat*vS*(.45+.55*t2.b),0.,1.)*.85);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(gR,.05,1.); roughnessFactor=mix(roughnessFactor,.16,gBlood*.85); roughnessFactor=mix(roughnessFactor,mix(.55,.24,vS),clamp(nW*.8+uSweat*vS*(.45+.55*t2.b),0.,1.)*.85);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=gNaht;')
       .replace('#include <normal_fragment_maps>', `gNs=normal; { // Relief über Bildschirmableitungen
         vec3 dx=dFdx(-vViewPosition), dy=dFdy(-vViewPosition), bx=dFdx(vB), by=dFdy(vB); vec2 dh=vec2(dFdx(gH),dFdy(gH))+vec2(dot(gDh,bx),dot(gDh,by)); vec3 R1=cross(dy,normal), R2=cross(normal,dx); float fd=dot(dx,R1)*faceDirection; vec3 gr=sign(fd)*(dh.x*R1+dh.y*R2); float lg=length(gr); if(abs(fd)>0. && lg>0. && lg<1e8){ gr*=min(1.,abs(fd)*1.4/lg); vec3 nn=normal-gr/abs(fd); float q=dot(nn,nn); if(q>.05&&q<9.) normal=nn/sqrt(q); } }`)

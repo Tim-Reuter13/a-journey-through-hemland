@@ -15,7 +15,7 @@ export function baueWelt({ scene, phys, insel, schiff, schwerter }) {
   W.blocked = (x, z, r) => {
     if (anBord(x) && W.unten) { const sx = x - X0; if (!schiff.raum(sx, z, 0.1, r)) return true; if (Math.abs(sx) < 0.66 + r * 0.7 && z > -3.50 + 0.02 && z < -0.35) return true; /* Treppe */ for (const s of phys.bei(x, z)) { if (!s.block || s.c.y + s.half.y < 0.45 || s.c.y - s.half.y > 1.4) continue; if (Math.abs(x - s.c.x) < s.half.x + r * 0.8 && Math.abs(z - s.c.z) < s.half.z + r * 0.8) return true; } return false; }
     if (anBord(x)) { const sx = x - X0; if (!schiff.raum(sx, z, DECK, r)) return true; if (Math.abs(sx) < HA[2] + 0.1 + r && z > HA[0] - r && z < HA[1] + r) return true; for (const s of phys.bei(x, z)) { if (!s.block || s.c.y + s.half.y < DECK + 0.5 || s.c.y - s.half.y > DECK + 1.5) continue; if (Math.abs(x - s.c.x) < s.half.x + r && Math.abs(z - s.c.z) < s.half.z + r) return true; } return false; }
-    const y = insel.hoehe(x, z), f = phys.heightAt(x, z, y + 1.2); if (Math.max(y, f) < -0.95 || insel.steil(x, z)) return true;
+    const y = insel.hoehe(x, z), f = phys.heightAt(x, z, y + 1.2); if (Math.max(y, f) < (W.tief ?? -0.95) || insel.steil(x, z)) return true;
     for (const s of phys.bei(x, z)) { if (!s.block || s.c.y + s.half.y < Math.max(y, f) + 0.3 || s.c.y - s.half.y > y + 1.6) continue; tv.set(x - s.c.x, 0, z - s.c.z).applyQuaternion(s.qi); if (Math.abs(tv.x) < s.half.x + r && Math.abs(tv.z) < s.half.z + r) return true; } return false;
   };
   W.clear = (ax, az, bx, bz, r = 0.24) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2); for (let i = 1; i <= n; i++) { const t = i / n; if (W.blocked(ax + (bx - ax) * t, az + (bz - az) * t, r)) return false; } return true; };
