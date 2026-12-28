@@ -83,7 +83,7 @@ export class Gewand {
   neu(t) { this.offen = this.schnitte.length > 0; if (t) this.teile = t; this.weg(); this.bau(); }
   // Von weitem und im Schatten reicht das grobe Netz, genau wie beim Körper darunter
   stufe(fern) { if (this.istFern === fern) return; this.istFern = fern; for (const n of this.netze) { const u = n.geometry.userData; if (u.fern) n.geometry.index = fern ? u.fern : u.voll; } for (const [, o] of this.dinge) o.traverse(m => { if (m.isMesh && m.geometry.index?.count > 12000) m.visible = !fern; }); }
-  sicht(on) { for (const n of this.netze) n.visible = on; if (!on) this.istFern = undefined; }
+  sicht(on) { for (const n of this.netze) n.visible = on && !(this.bett && n.userData.d?.frei) /* unter der Decke */; if (!on) this.istFern = undefined; }
   // Haut unter dichtem Stoff tritt zurück, damit angespannte Muskeln nicht durchstoßen
   hinterStoff() { const L = this.teile.filter(d => d && d.teil), hat = f => L.some(d => d.art !== 'netz' && d.art !== 'spitze' && d.teil.f.startsWith(f)); this.H.uni.uHose.value = hat(TEIL.hose.f) ? 1 : 0; this.H.uni.uHemd.value = hat('min(min(min(t+.045') && L.length > 4 ? 1 : 0; }
   bau() { this.haut = null; { const r = this.teile.find(d => d && d.frei && d.von === undefined && !d.an); this.H.uni.uRock.value.set(r ? r.y1 : 0, r ? 0.42 : 0); } this.hinterStoff(); for (const d of this.teile) { if (!d) continue; if (d.frei) this.tuch(d); else if (d.ding) this.ding(d); else this.huelle(d); } this.haut0(); }
