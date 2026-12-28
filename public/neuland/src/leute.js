@@ -7,7 +7,7 @@ import { ladeKern } from '../mensch/kern.js';
 import { ladeMensch, stufe } from '../mensch/koerper.js';
 import { ladeKleider } from '../mensch/kleidung.js';
 import { ladeBewegung, ladeAufstehen } from '../mensch/bewegung.js';
-import { ladeRegler, fertig, stil } from '../mensch/creator.js';
+import { ladeRegler, fertig, stil, lade as gespeichert } from '../mensch/creator.js';
 import { hautBild } from '../mensch/human.js';
 import { angDiff } from '../mensch/animator.js';
 import { Gewand, TEIL as T, DING as D } from './gewand.js';
@@ -61,8 +61,8 @@ export const frisch = n => { const b = n.anim.bew; if (b) { b.an = false; b.fest
 export class Leute {
   constructor(ctx) { Object.assign(this, ctx); this.alle = []; this.sub = 8; }
   async neu(id, wer, at, yaw = 0) { // eine Person erschaffen
-    const w = wer || WER[id], roh = { ...VOR, ...w.dna, schuhe: w.schuhe ?? 0x2c1c12, shirt: w.hemd ?? 0x9c8f76 }; await hautBild(roh.haut).p; const n = new NPC({ scene: this.scene, phys: this.phys, world: this.W, fx: this.fx, sound: this.ton.stimme(w.hoch || 1), low: this.low || !w.fein, id, look: { low: this.low || !w.fein, fein: !!w.fein && !this.low, dna: fertig(roh) } });
-    n.human.mesh.visible = n.kleid.g.visible = n.hair.mesh.visible = false; await new Promise(f => setTimeout(f, 0)); n.sound.wer = n; n.wer = w; n.name = w.n; stil(n, roh); const b = n.brain; b.autonomy = false; b.stumm = true; b.trust = 0.6; b.role = w.feind ? 'feind' : 'freund'; b.koennen = w.koennen ?? 0.45; b.mut = w.mut ?? 0.4; b.idleT = 1e9; b.gnade = true; b.lidG = w.lidG || 0; b.lidMax = w.lidMax ?? 1; n.human.setHemd(w.hemd != null); n.kleid.zeige('hose', false); n.human.uni.uHose.value = 0; await new Promise(f => setTimeout(f, 0)); n.gew = new Gewand(n, GEWAND[w.gewand](w.g || {}), !!w.fein && !this.low); if (w.schminke) { n.human.uni.uMake.value.set(...w.schminke, 0); n.human.uni.uMakeC.value.set(w.lid); n.human.uni.uLip.value.set(w.lippe); }
+    const w = wer || WER[id], roh = { ...VOR, ...w.dna, schminke: w.schminke, lippe: w.lippe, lid: w.lid, ...(id !== 'held' && gespeichert(id) || {}), schuhe: w.schuhe ?? 0x2c1c12, shirt: w.hemd ?? 0x9c8f76 }; await hautBild(roh.haut).p; const n = new NPC({ scene: this.scene, phys: this.phys, world: this.W, fx: this.fx, sound: this.ton.stimme(w.hoch || 1), low: this.low || !w.fein, id, look: { low: this.low || !w.fein, fein: !!w.fein && !this.low, dna: fertig(roh) } });
+    n.human.mesh.visible = n.kleid.g.visible = n.hair.mesh.visible = false; await new Promise(f => setTimeout(f, 0)); n.sound.wer = n; n.wer = w; n.name = w.n; stil(n, roh); const b = n.brain; b.autonomy = false; b.stumm = true; b.trust = 0.6; b.role = w.feind ? 'feind' : 'freund'; b.koennen = w.koennen ?? 0.45; b.mut = w.mut ?? 0.4; b.idleT = 1e9; b.gnade = true; b.lidG = w.lidG || 0; b.lidMax = w.lidMax ?? 1; n.human.setHemd(w.hemd != null); n.kleid.zeige('hose', false); n.human.uni.uHose.value = 0; await new Promise(f => setTimeout(f, 0)); n.gew = new Gewand(n, GEWAND[w.gewand](w.g || {}), !!w.fein && !this.low); n.nachZieh = (v, schnell) => { if (schnell) n.gew.forme(); };
     if (at) { frisch(n); n.place(at, yaw); n.heim = { p: at.clone(), yaw }; } n.schlaf = false; this.alle.push(n); return n;
   }
   // Weit weg: Körper einfrieren, nur noch dastehen

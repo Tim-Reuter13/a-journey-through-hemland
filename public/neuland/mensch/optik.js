@@ -13,10 +13,10 @@ let TAFEL = null; export function streuTafel() {
   TAFEL = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); TAFEL.magFilter = TAFEL.minFilter = THREE.LinearFilter; TAFEL.needsUpdate = true; return TAFEL;
 }
 const T = {}; const lade = (n, wdh, farbe) => T[n] ||= (() => { const t = new THREE.TextureLoader().load('daten/auge/' + n + '.webp'); t.wrapS = t.wrapT = wdh ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 4; if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t; })();
-export const optikUni = () => ({ tStreu: { value: streuTafel() }, tRelief: { value: lade('relief', 1) }, uLipG: { value: 0.35 }, uPor: { value: 1 } });
+export const optikUni = () => ({ tStreu: { value: streuTafel() }, tRelief: { value: lade('relief', 1) }, uLipG: { value: 0.35 }, uPor: { value: 1 }, uOel: { value: 1 }, uSpr: { value: 1 }, uRot2: { value: 1 } });
 
 // ── Haut ──
-export const HAUT_KOPF = `uniform sampler2D tStreu,tRelief; uniform float uLipG,uPor; varying float vKr; float gLip=0., gOel=0., gHoh=0.;
+export const HAUT_KOPF = `uniform sampler2D tStreu,tRelief; uniform float uLipG,uPor,uOel,uSpr,uRot2; varying float vKr; float gLip=0., gOel=0., gHoh=0.;
   vec3 streu(float c, vec3 k){ vec3 u=(sqrt(clamp(k/1.5,0.,1.))*64.+.5)/65.; float x=(c*64.+64.5)/129.; return vec3(texture(tStreu,vec2(x,u.r)).r,texture(tStreu,vec2(x,u.g)).g,texture(tStreu,vec2(x,u.b)).b); }
   // Kachel von 55 mm aus drei Richtungen: xyz Gefälle, w Vertiefung
   vec4 relief(vec3 p, float m){ vec3 dx=dFdx(p), dy=dFdy(p); float fu=max(length(dx),length(dy)); float fa=1.-smoothstep(.00030,.0011,fu); if(fa<=0.) return vec4(0.); vec3 w=abs(cross(dx,dy)); w/=max(1e-16,max(w.x,max(w.y,w.z))); w*=w; w*=w; w/=max(1e-6,w.x+w.y+w.z); float f=m/.055; vec3 q=p*f; dx*=f; dy*=f; vec3 a=textureGrad(tRelief,q.zy+.32,dx.zy,dy.zy).rgb,b=textureGrad(tRelief,q.xz-.08,dx.xz,dy.xz).rgb,c=textureGrad(tRelief,q.xy,dx.xy,dy.xy).rgb; const float n=128./255.; return vec4(vec3(0.,a.g-n,a.r-n)*w.x+vec3(b.r-n,0.,b.g-n)*w.y+vec3(c.r-n,c.g-n,0.)*w.z,dot(vec3(a.b,b.b,c.b),w))*fa; }`;
@@ -25,8 +25,8 @@ export const HAUT_LICHT = `
       void RE_Koerper(const in IncidentLight directLight, const in vec3 P, const in vec3 N, const in vec3 Vw, const in vec3 cc, const in PhysicalMaterial m, inout ReflectedLight o){
         vec3 L=directLight.direction; float nl=dot(N,L), ns=clamp(dot(gNs,L),-1.,1.);
         if(gS>.5){ float n0=saturate(nl); vec3 weit=max(vec3(0.),vec3(max(ns,0.))+streu(ns,vec3(clamp(vKr*1.5,.012,1.4))*vec3(1.35,1.05,.9))); vec3 d=n0+(weit-n0)*vec3(.92,.70,.52); o.directDiffuse+=directLight.color*d*BRDF_Lambert(m.diffuseColor);
-          vec3 ir=n0*directLight.color, H=normalize(L+Vw); float nv=saturate(dot(N,Vw))+1e-3, nh=saturate(dot(N,H)), vh=saturate(dot(Vw,H)), F=.030+.970*pow(1.-vh,5.); float a1=pow2(clamp(m.roughness*.62,.24,.55)), a2=pow2(min(1.,m.roughness*1.12)); float w=clamp(.16+.42*gOel,0.,.75);
-          float sp=D_GGX(a1,nh)*V_GGX_SmithCorrelated(a1,n0,nv)*w+D_GGX(a2,nh)*V_GGX_SmithCorrelated(a2,n0,nv)*(1.-w); sp*=gSpek*(1.-.75*gHoh); if(gLip>.01){ float a3=pow2(clamp(.50-.30*uLipG,.18,.5)), fl=gLip*(.25+.75*uLipG); sp=mix(sp,D_GGX(a3,nh)*V_GGX_SmithCorrelated(a3,n0,nv)*1.15,fl); } o.directSpecular+=ir*F*sp;
+          vec3 ir=n0*directLight.color, H=normalize(L+Vw); float nv=saturate(dot(N,Vw))+1e-3, nh=saturate(dot(N,H)), vh=saturate(dot(Vw,H)), F=.030+.970*pow(1.-vh,5.); float a1=pow2(clamp(m.roughness*.62,.24,.55)), a2=pow2(min(1.,m.roughness*1.12)); float w=clamp((.16+.42*gOel)*uOel,0.,.80);
+          float sp=D_GGX(a1,nh)*V_GGX_SmithCorrelated(a1,n0,nv)*w+D_GGX(a2,nh)*V_GGX_SmithCorrelated(a2,n0,nv)*(1.-w); sp*=gSpek*(1.-.75*gHoh)*(.55+.45*uOel); if(gLip>.01){ float a3=pow2(clamp(.50-.30*uLipG,.18,.5)), fl=gLip*(.25+.75*uLipG); sp=mix(sp,D_GGX(a3,nh)*V_GGX_SmithCorrelated(a3,n0,nv)*1.15,fl); } o.directSpecular+=ir*F*sp;
           float gz=1.-saturate(dot(gNs,Vw)); o.directSpecular+=directLight.color*gz*gz*gz*(.14+.86*max(ns,0.))*.028*gFlaum; }
         else { vec3 nn=vec3(nl); o.directDiffuse+=directLight.color*saturate(nn)*BRDF_Lambert(m.diffuseColor); o.directSpecular+=saturate(nl)*directLight.color*BRDF_GGX(L,Vw,N,m); } }`;
 
