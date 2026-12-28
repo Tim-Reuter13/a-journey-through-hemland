@@ -12,7 +12,7 @@ let TAFEL = null; export function streuTafel() {
     for (let i = 0; i < W; i++) { const c = i * 2 / (W - 1) - 1, s = Math.sqrt(1 - c * c), c0 = Math.max(0, c); let r = 0, g = 0, b = 0, rw = 0, gw = 0, bw = 0; for (const [x, y, wr, wg, wb] of S) { const e = Math.max(0, x * c + y * s) - c0; r += e * wr; g += e * wg; b += e * wb; rw += wr; gw += wg; bw += wb; } const k = (j * W + i) * 4; d[k] = h(r / rw); d[k + 1] = h(g / gw); d[k + 2] = h(b / bw); } }
   TAFEL = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType); TAFEL.magFilter = TAFEL.minFilter = THREE.LinearFilter; TAFEL.needsUpdate = true; return TAFEL;
 }
-const T = {}; const lade = (n, wdh, farbe) => T[n] ||= (() => { const t = new THREE.TextureLoader().load(new URL('../daten/auge/' + n + '.webp', import.meta.url).href); t.wrapS = t.wrapT = wdh ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 4; if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const T = {}; const lade = (n, wdh, farbe) => T[n] ||= (() => { const t = new THREE.TextureLoader().load('daten/auge/' + n + '.webp'); t.wrapS = t.wrapT = wdh ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 4; if (farbe) t.colorSpace = THREE.SRGBColorSpace; return t; })();
 export const optikUni = () => ({ tStreu: { value: streuTafel() }, tRelief: { value: lade('relief', 1) }, uLipG: { value: 0.35 }, uPor: { value: 1 } });
 
 // ── Haut ──
