@@ -70,7 +70,7 @@ export function baueGesicht({ head, headC, form, uni, C, mimik }) {
   g.traverse(o => { o.castShadow = false; o.receiveShadow = true; });
 
   const schwell = [0, 0], st = { blink: 0, open: 0, smile: 0, wide: 0, up: 0, lid: 0, browIn: 0, browUp: 0, pucker: 0, sneer: 0, cry: 0 }, cur = { ...st }, lip0 = uni.uLip.value.clone(), dummy = { color: uni.uLip.value }, schief = [0.9 + 0.2 * Math.random(), 0.9 + 0.2 * Math.random(), 0.92 + 0.16 * Math.random()];
-  const zeige = { get visible() { return g.visible; }, set visible(v) { g.visible = v; } }; let takt = 0;
+  const zeige = { get visible() { return g.visible; }, set visible(v) { g.visible = v; }, fern(w) { const a = w < 26; if (hm.visible !== a) { hm.visible = a; for (const o of eyes) o.e.visible = a; } } }; /* Augen und Wimpern sind auf 26 m kleiner als ein Bildpunkt */ let takt = 0;
   return { lippen: [dummy], lippenF: [lip0], target: st, cur, gruppe: zeige, schwell, lids: [], eyes, augeU: eu, hair: hairM, haare, mimik, selten: 1,
     update(dt, yaw, pitch, dil) {
       const k = 1 - Math.exp(-dt * 14); for (const n in st) if (n !== 'blink') cur[n] += (st[n] - cur[n]) * k; cur.blink = st.blink;

@@ -7,8 +7,10 @@ import { RUMPF } from './rumpf.js';
 import { BRAND, brandU } from './brand.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp } = THREE.MathUtils;
 const N = 128, NN = N * N, LK = [233, 39.7, 7.9], G = 9.81;
-let K = null;
-export async function ladeMeer() { for (const f of ['daten/meer.wasm', 'daten/meer1.wasm']) { try { const r = await WebAssembly.instantiate(await (await fetch(f)).arrayBuffer(), {}); K = r.instance.exports; K.simd = f === 'daten/meer.wasm'; break; } catch (e) { /* nächste Fassung */ } } if (!K) throw new Error('kein WebAssembly'); }
+let K = null, BYTES = null;
+// Zweiter Rechenkern in einem eigenen Faden: das Hauptprogramm bekommt die fertigen Wellen des vorigen Bildes und wartet nie
+const FADEN = `let K,F,Lk,see=1;onmessage=async e=>{const m=e.data;if(m.wasm){K=(await WebAssembly.instantiate(m.wasm,{})).instance.exports;K.anfang();F=(w,c,n)=>new Float32Array(K.memory.buffer,K.p(w,c),n);for(const [w,c,a] of m.felder)F(w,c,a.length).set(a);Lk=new Float32Array(K.memory.buffer,K.L(),3);Lk.set(m.Lk);K.rechne(m.t,m.see,1.12,Lk.byteOffset);postMessage({bereit:1});return;}K.rechne(m.dt,m.see,1.12,Lk.byteOffset);const B=K.memory.buffer,n=m.n,s=(w,c,l)=>B.slice(K.p(w,c),K.p(w,c)+l),r=[s(8,0,n*24),s(9,0,n*24),s(7,0,n*12),s(7,1,n*12),s(10,0,n*8)];postMessage({r},r);};`;
+export async function ladeMeer() { for (const f of ['daten/meer.wasm', 'daten/meer1.wasm']) { try { const r = await WebAssembly.instantiate((BYTES = await (await fetch(f)).arrayBuffer()), {}); K = r.instance.exports; K.simd = f === 'daten/meer.wasm'; break; } catch (e) { /* nächste Fassung */ } } if (!K) throw new Error('kein WebAssembly'); }
 
 export class Meer {
   constructor({ renderer, scene, himmel, low, boden }) {
@@ -48,7 +50,12 @@ export class Meer {
   hoehe(x, z) { return K.hoehe(x, z, this.daempf(x, z)); }
   hoehen(L) { const p = this.platz, n = L.length; for (let i = 0; i < n; i++) { p[i * 3] = L[i].x; p[i * 3 + 1] = L[i].z; p[i * 3 + 2] = this.daempf(L[i].x, L[i].z); } K.hoehen(p.byteOffset, p.byteOffset + n * 12, n); return p.subarray(n * 3, n * 4); }
   schaumBei(x, z) { return K.schaum(x, z); }
-  rechne(dt) { this.t += dt; K.rechne(dt, this.see, 1.12, this.Lk.byteOffset); this.tD.needsUpdate = this.tS.needsUpdate = true; }
+  faden() { // ab jetzt rechnet der zweite Faden; fällt er aus, geht es hier weiter
+    try { const w = new Worker(URL.createObjectURL(new Blob([FADEN], { type: 'text/javascript' }))), A = []; for (let k = 0; k < 7; k++) for (let c = 0; c < 3; c++) A.push([k, c, new Float32Array(K.memory.buffer, K.p(k, c), NN).slice()]); for (const k of [11, 12]) A.push([k, 0, new Float32Array(K.memory.buffer, K.p(k, 0), N).slice()]); w.onmessage = e => { if (e.data.bereit) { this.W = w; this.wT = 0; this.wDt = this.t - t0; return; } this.wR = e.data.r; this.wT = 0; }; w.onerror = () => { this.W = null; this.wR = null; }; const t0 = this.t; w.postMessage({ wasm: BYTES, felder: A, Lk: LK, t: t0, see: this.see }); } catch { /* ohne Faden */ }
+  }
+  rechne(dt) {
+    if (this.W) { this.t += dt; this.wDt += dt; if (this.wR) { const B = K.memory.buffer; [[8, 0], [9, 0], [7, 0], [7, 1], [10, 0]].forEach(([w, c], i) => new Uint8Array(B, K.p(w, c), this.wR[i].byteLength).set(new Uint8Array(this.wR[i]))); this.wR = null; this.tD.needsUpdate = this.tS.needsUpdate = true; } if (!this.wT) { this.wT = 1; this.W.postMessage({ dt: this.wDt, see: this.see, n: NN }); this.wDt = 0; } else if (++this.wT > 90) { this.W.terminate(); this.W = null; } return; }
+    this.t += dt; K.rechne(dt, this.see, 1.12, this.Lk.byteOffset); this.tD.needsUpdate = this.tS.needsUpdate = true; }
   stoss(x, z, r, k) { if (this.stoesse.length < 24) this.stoesse.push([x, z, r, k]); }
   ringe(dt, boot) {
     this.rA += dt; const st = 1 / 45; let n = 0; while (this.rA >= st && n++ < 2) { this.rA -= st; const U = this.mR.uniforms, cell = this.rg, nx = Math.round(boot.x / cell) * cell, nz = Math.round(boot.z / cell) * cell; U.uV.value.set((nx - this.rm.x) / (cell * this.rn), (nz - this.rm.y) / (cell * this.rn)); this.rm.set(nx, nz); U.uM.value.copy(this.rm); U.uB.value.set(boot.x, 0, boot.z); U.uBr.value.set(Math.cos(boot.yaw), Math.sin(boot.yaw), boot.v, boot.dreh); for (let i = 0; i < 6; i++) { const s = this.stoesse.shift(); if (s) U.uP.value[i].set(...s); else U.uP.value[i].w = 0; } U.t.value = this.R[0].texture; this.himmel.pass(this.mR, this.R[1]); this.R.reverse(); } if (this.rA > 0.1) this.rA = 0;

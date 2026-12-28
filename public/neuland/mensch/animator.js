@@ -159,7 +159,7 @@ export class Animator {
     }
     this.shrugS = lerp(this.shrugS || 0, this.shrug + this.tense * 0.018 + br * 0.004 * bd - this.slump * 0.012, k9);
     for (const S of ['L', 'R']) { const j = this.rag.joints['uarm' + S]; j.la.copy(j.la0); j.la.y += this.shrugS; }
-    this.drive(dt); this.fingers(dt);
+    this.drive(dt); if (!this.npc?.fern || (this.fz = (this.fz || 0) + 1) % 5 === 0) this.fingers(dt * (this.npc?.fern ? 5 : 1)); // Finger auf elf Metern Abstand sind kleiner als ein Bildpunkt
   }
 
   // ── Alltag aus echten Aufnahmen; Kampf, Stöße, Verletzungen und gezielte Schritte gerechnet ──
