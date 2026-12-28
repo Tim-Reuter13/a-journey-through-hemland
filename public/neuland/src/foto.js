@@ -2,6 +2,8 @@
 // dinge: vereinfachte Scans aus daten/ding, als einzelnes Netz (ding) oder viele Kopien mit zwei Feinheiten (Streu).
 import * as THREE from 'three';
 import { nass } from '../mensch/stoffe.js';
+import { NU, NASS_KOPF } from './naesse.js';
+import { rausch } from '../mensch/haut.js';
 const L = new THREE.TextureLoader(), T = new Map(), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const NAMEN = ['holz', 'moebel', 'schindel', 'mauer', 'rinde', 'granit', 'fels', 'moos', 'wiese', 'kies', 'matsch', 'pfad', 'schnee', 'sack', 'anger', 'pflaster'];
 export const bildnis = (url, srgb, wdh = true) => { if (T.has(url)) return T.get(url); const t = new THREE.Texture(); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; if (wdh) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (url.includes('/ding/') || url.includes('_stamm')) t.flipY = false; T.set(url, t); t.userData.da = L.loadAsync(url).then(q => { t.image = q.image; t.needsUpdate = true; }); return t; };
@@ -15,13 +17,13 @@ export const FOTO = `vec2 fUv,fDx,fDy; vec3 fNr; float fEnd;
 const MITTE = { holz: 0.165, moebel: 0.082, schindel: 0.30, mauer: 0.066, schnee: 0.35, wiese: 0.17, matsch: 0.03, pfad: 0.19, rinde: 0.10, granit: 0.18, fels: 0.07, sack: 0.25, moos: 0.12, kies: 0.16 };
 export function foto(name, o = {}) {
   const [f, n] = fotoTex(name), m = new THREE.MeshStandardMaterial({ color: 0xffffff, side: o.side ?? THREE.FrontSide }), c = new THREE.Color(o.ton ?? 0x9a8a70), mi = MITTE[name] || 0.15, sat = o.satt ?? 0.55; m.userData.ton = c;
-  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { tF: { value: f }, tFn: { value: n }, uTon: { value: c }, uNass: nass });
+  m.onBeforeCompile = sh => { Object.assign(sh.uniforms, { tF: { value: f }, tFn: { value: n }, uTon: { value: c }, uNass: nass }); if (o.bord) { NU.uN3.value ||= rausch(); Object.assign(sh.uniforms, NU); }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aL; varying vec3 vFp,vFn,vFw; flat varying vec3 vFa;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vFp=position; vFn=normal; vFw=mat3(modelMatrix)*normal; vFa=dot(aL,aL)>.5?aL:vec3(0.,1.,0.);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFp,vFn,vFw; flat varying vec3 vFa; uniform sampler2D tF,tFn; uniform vec3 uTon; uniform float uNass; ${FOTO}`)
-      .replace('#include <color_fragment>', `fotoUv(vFp,normalize(vFn),vFa,${(o.m ?? 1).toFixed(3)}); vec3 ft=textureGrad(tF,fUv,fDx,fDy).rgb; fNr=textureGrad(tFn,fUv,fDx,fDy).rgb; { float l=dot(ft,vec3(.3,.6,.1)); vec3 g=mix(vec3(l)/${mi.toFixed(3)}*uTon, ft/${mi.toFixed(3)}*dot(uTon,vec3(.3,.6,.1)),${sat.toFixed(2)}); float r=fract((length(vFa)-1.)*17.3); g*=.82+.36*r; g*=1.-.45*fEnd; ${o.extra || ''} float na=uNass*smoothstep(-.3,.6,vFw.y+.25); g*=1.-na*.40; diffuseColor.rgb*=g${o.farbe ? '*vColor' : ''}; }`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(fNr.b*${(o.rau ?? 1).toFixed(2)}+${(o.plus ?? 0).toFixed(2)},.05,1.); roughnessFactor=mix(roughnessFactor,.18,uNass*smoothstep(-.3,.6,vFw.y+.25)*.75);`)
-      .replace('#include <normal_fragment_maps>', `normal=fotoN(normal,-vViewPosition,(fNr.xy*2.-1.),${(o.kraft ?? 1).toFixed(2)});`); };
-  m.customProgramCacheKey = () => 'foto' + name + JSON.stringify([o.m, o.kraft, o.rau, o.plus, o.extra, o.farbe, sat]); return m;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vFp,vFn,vFw; flat varying vec3 vFa; uniform sampler2D tF,tFn; uniform vec3 uTon; uniform float uNass; ${FOTO} ${o.bord ? NASS_KOPF : ''}`)
+      .replace('#include <color_fragment>', `fotoUv(vFp,normalize(vFn),vFa,${(o.m ?? 1).toFixed(3)}); vec3 ft=textureGrad(tF,fUv,fDx,fDy).rgb; fNr=textureGrad(tFn,fUv,fDx,fDy).rgb; { float l=dot(ft,vec3(.3,.6,.1)); vec3 g=mix(vec3(l)/${mi.toFixed(3)}*uTon, ft/${mi.toFixed(3)}*dot(uTon,vec3(.3,.6,.1)),${sat.toFixed(2)}); float r=fract((length(vFa)-1.)*17.3); g*=.82+.36*r; g*=1.-.45*fEnd; ${o.extra || ''} float na=uNass*smoothstep(-.3,.6,vFw.y+.25)${o.bord ? '*smoothstep(2.2,2.34,vFp.y)' : ''}; g*=1.-na*.40; ${o.bord ? 'naesse(vFp,vFn); g*=mix(1.,.40,nF*(1.-na*.6))*(1.-nP*.45);' : ''} diffuseColor.rgb*=g${o.farbe ? '*vColor' : ''}; }`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(fNr.b*${(o.rau ?? 1).toFixed(2)}+${(o.plus ?? 0).toFixed(2)},.05,1.); roughnessFactor=mix(roughnessFactor,.18,uNass*smoothstep(-.3,.6,vFw.y+.25)*.75${o.bord ? '*smoothstep(2.2,2.34,vFp.y)' : ''}); ${o.bord ? 'roughnessFactor=mix(roughnessFactor,.17,nF*.9); roughnessFactor=mix(roughnessFactor,.04,nP);' : ''}`)
+      .replace('#include <normal_fragment_maps>', `${o.bord ? 'vec3 nG=normal; float nK=1.-.45*nF; nK*=1.-nP*.96;' : ''} normal=fotoN(normal,-vViewPosition,(fNr.xy*2.-1.),${(o.kraft ?? 1).toFixed(2)}${o.bord ? '*nK' : ''}); ${o.bord ? 'if(nP>.01||nF>.3) normal=normalize(normal+(viewMatrix*vec4(nW.x,0.,nW.y,0.)).xyz*max(nP,nF*.25));' : ''}`); };
+  m.customProgramCacheKey = () => 'foto' + name + JSON.stringify([o.m, o.kraft, o.rau, o.plus, o.extra, o.farbe, sat, o.bord]); return m;
 }
 
 // ── Gescannte Dinge ──
