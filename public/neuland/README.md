@@ -50,6 +50,7 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/segel.js` | Segeltuch als Stoff aus 399 Punkten (Winddruck je Stück, Böen, Killen, Mast und Wanten, Löcher, Nässe) und lose Taue; sein Zug bewegt das Schiff |
 | `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
 | `src/leute.js`, `src/gewand.js` | Bewohner (`WER`), Kleidung (`GEWAND`), Tagesablauf (`ALLTAG`); Stoffhüllen spannen über den Körper statt zu kleben (`spanne`) |
+| `src/editor.js` | Gesichtseditor: Vorlagen, 18 ziehbare Griffpunkte (gespiegelt), Augen folgen dem Zeiger, Mienen, Rückgängig; formt auch jeden Bewohner (gespeichert je Person) |
 | `src/umhang.js` | Umhang als echtes Tuch: Massepunkte, Wind, Körper, Boden, Schiffsneigung |
 | `mensch/optik.js` | Haut- und Augenoptik nach Humanoit (MIT, © 2026 Avetis Zakharyan and Humanoit contributors, Text in `daten/auge/`): Streutafel, Relief, Iris, Hornhaut, Tränenfilm |
 | `src/held.js` | Spieler: Gehen (Kreis gegen Kisten und Rumpf, rutscht um Ecken), Greifen, Schwert und Scheide, Schwimmen und Tauchen, Übergang Schiff ↔ Land |
