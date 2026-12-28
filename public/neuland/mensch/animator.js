@@ -208,6 +208,8 @@ export class Animator {
           f.to.copy(this.pos).addScaledVector(this.vel, rem + stD * lerp(0.5, 0.42, run)).add(off); f.toYaw = this.yaw + this.yawRate * rem * 0.5 + f.s * 0.09; this.clearFoot(f, f.to); f.to.y = W.heightAt(f.to.x, f.to.z, this.groundY + 0.5);
         }
       }
+    } else if (this.steh) { // Anprobe: steht still wie auf einer Drehscheibe, die Füße drehen mit
+      this.moving = false; this.weightT = 0.35; this.weightTimer = 3; for (const f of this.feet) { f.pos.copy(V(f.s * 0.1, 0, f.s * 0.018).applyAxisAngle(Y, this.yaw).add(this.pos)); f.pos.y = W.heightAt(f.pos.x, f.pos.z, this.groundY + 0.5); f.yaw = this.yaw + f.s * 0.14; f.planted = true; f.lift = f.raise = f.sw = 0; f.u = 0.4; }
     } else { // im Stand: Füße nur nachsetzen, wenn sie falsch stehen
       const err = this.feet.map(f => { const h = V(f.s * (0.1 + this.tense * 0.03 + (this.stance || 0)), 0, f.s * this.weightT * 0.05).applyAxisAngle(Y, this.yaw).add(this.pos); f.home = h; return Math.hypot(h.x - f.pos.x, h.z - f.pos.z) + Math.abs(angDiff(this.yaw + f.s * 0.14, f.yaw)) * 0.22; });
       const busy = this.feet.some(f => !f.planted);

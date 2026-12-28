@@ -79,4 +79,7 @@ def lade(rep,q):
             if len(T)<40:continue
             u,inv=np.unique(T,return_inverse=True);n=dict(o);n['P']=P[u].copy();n['P'][:,0]-=n['P'][:,0].mean();n['P'][:,2]-=n['P'][:,2].mean();n['N']=o['N'][u];n['U']=o['U'][u];n['I']=inv.reshape(-1).astype(np.uint32) if o['I'].ndim==1 else inv.reshape(-1,3).astype(np.uint32);n['name']=f'busch_{c}';R.append(n)
     print(len(R),[len(r['I']) for r in R]);return J,R,b
-ding('busch',N5,'shrub_01',[950,300],512,einzeln=True);schreibe('dorf')
+ding('busch',N5,'shrub_01',[950,300,90],512,einzeln=True)
+lade=_l # dieselben Dinge wie an Bord, dazu Fernstufen fürs Dorf
+C='models-containers-and-storage'
+ding('laterne+','models-lighting','wooden_lantern_01',[900,260]);ding('korb+',C,'wicker_basket_01',[900,250]);ding('eimer+',C,'wooden_bucket_01',[600,200],256);ding('zuber+',C,'wooden_bucket_02',[700,220]);ding('fass+',C,'wine_barrel_01',[900,260]);ding('kiste+',C,'wooden_crate_01',[700,220]);schreibe('dorf')

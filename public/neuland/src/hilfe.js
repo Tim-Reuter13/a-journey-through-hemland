@@ -7,7 +7,7 @@ import { PFAD } from './insel.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp, smoothstep } = THREE.MathUtils, UP = V(0, 1, 0), TAU = Math.PI * 2, GOLD = 0xffc05a;
 // Titel und Anleitung je Ding: [Titel, Maus, Finger]
 const TXT = {
-  spill: ['Ankerwinde', 'Klicken und halten: kurbeln', 'Finger drauf halten: kurbeln'], bremse: ['Ankerbremse', 'Klicken: Anker fällt', 'Antippen: Anker fällt'],
+  spill: ['Ankerwinde', 'Klicken: Anker hoch oder runter', 'Antippen: Anker hoch oder runter'], bremse: ['Ankerbremse', 'Klicken: Anker fällt sofort', 'Antippen: Anker fällt sofort'],
   fallen: ['Segel setzen', 'Klicken und halten: an der Leine ziehen', 'Halten oder nach unten ziehen'], reffen: ['Segel bergen', 'Klicken und halten: an der Leine ziehen', 'Halten oder nach unten ziehen'],
   rad: ['Steuerrad', 'Klicken, dann A und D', 'Antippen, dann linker Daumen'], brasseL: ['Segel drehen', 'Klicken und halten: Segel nach links', 'Halten: Segel dreht nach links'], brasseR: ['Segel drehen', 'Klicken und halten: Segel nach rechts', 'Halten: Segel dreht nach rechts'],
   glocke: ['Glocke', 'Klicken: läuten', 'Antippen: läuten'], turmY: ['Geschütz', 'Klicken, dann W A S D', 'Antippen, dann linker Daumen'], turmP: ['Geschütz', 'Klicken, dann W A S D', 'Antippen, dann linker Daumen'],
@@ -69,7 +69,7 @@ export class Hilfe {
     if (ziel?.id !== this.vorId) { this.vorId = ziel?.id; this.vorT = 0; } else this.vorT += dt; const neu = (id, d, x) => { this.gelernt('s:' + id); this.jetzt = { id, d, t: 0, ...x }; };
     if (!this.jetzt && !this.ruhe) {
       if (h.posten && !this.kann['s:posten' + h.posten]) neu('posten' + h.posten, 5, { txt: h.posten === 'rad' ? ['Am Steuer', this.touch ? 'Linker Daumen lenkt, antippen lässt los' : 'A und D lenken, S lässt los'] : ['Am Geschütz', this.touch ? 'Linker Daumen richtet, rechts tippen feuert' : 'W A S D richten, Leertaste feuert, E lässt los'], ort: () => auge.clone().add(V(Math.sin(h.gier) * 2, 0.2, Math.cos(h.gier) * 2)) });
-      else if (ziel && ziel.art !== 'person' && this.vorT > 0.6 && !this.kennt(ziel.id) && !this.kann['s:' + ziel.id]) { const T = TXT[ziel.id]; neu(ziel.id, 4.5, { g: ziel, txt: T ? [T[0], T[this.touch ? 2 : 1]] : [ziel.text, ''] }); }
+      else if (ziel && ziel.art !== 'person' && this.vorT > 0.6 && !this.kennt(ziel.id) && !this.kann['s:' + ziel.id]) { const T = TXT[ziel.id]; neu(ziel.id, 4.5, { g: ziel, txt: T ? [ziel.id === 'spill' ? ziel.text : T[0], T[this.touch ? 2 : 1]] : [ziel.text, ''] }); }
       else if (!h.posten) { const n = this.naechster(), id = n && (n.id + (n.t ? n.t[0] : '')); if (id !== this.schrittId) { this.schrittId = id; this.schrittT = 0; } else this.schrittT += dt; const mal = this.kann['s:z' + id] || 0; if (n && !n.still && this.schrittT > (mal ? 75 * mal : 5) && mal < 3) { const T = n.g && TXT[n.g.id]; this.schrittT = 0; neu('z' + id, 5, { g: n.g, n, txt: n.t || [T[0], T[this.touch ? 2 : 1]] }); } }
     }
     const j = this.jetzt; let ort = null; if (j) { if (j.g) { const p = j.g.wo().clone().add(j.g.bord === undefined && h.anBord ? V(X0, 0, 0) : V()), d = auge.distanceTo(p); ort = welt(p.clone().add(V(0, (j.g.r || 0.2) + 0.06, 0))); if (d < 2.4) this.zeige(j.g, p, welt); else if (j.n) this.fuehre(p, h.anBord); if (j.g.art !== 'person') this.umriss(teil(j.g), 2); } else if (j.n?.person) { const n = j.n.person, p = n.B.head.p.clone(); ort = welt(p.add(V(0, j.n.hoch ?? 0.32, 0))); } else ort = welt(j.ort ? j.ort() : j.n.ort); if (h.griff) j.t = Math.max(j.t, j.d - 0.6); }
