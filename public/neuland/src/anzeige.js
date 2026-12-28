@@ -12,6 +12,7 @@ export class Anzeige {
   // Ein Satz, der sagt, was die eigene Hand gerade bewirkt
   sage(id) {
     const S = this.S, V = this.vor, g = Math.round(Math.abs(S.rad) / 7.5 * 35), hebt = S.anker < (V.anker ?? S.anker) - 1e-5;
+    if (id === 'spill' && S.spR < 0) return S.anker >= 0.98 ? 'Der Anker liegt am Grund. Das Schiff steht fest.' : `Du lässt den Anker runter: ${pr(S.anker)} der Kette draußen`;
     if (id === 'spill') return S.ankerFrei ? 'Der Anker fällt noch.' : S.anker <= 0.02 ? 'Der Anker ist oben. Das Schiff ist frei.' : hebt ? `Du holst den Anker hoch: noch ${pr(S.anker)} der Kette` : 'Weiterkurbeln: Der Anker liegt noch am Grund.';
     if (id === 'bremse') return S.anker >= 0.98 ? 'Der Anker liegt am Grund. Das Schiff steht fest.' : S.ankerFrei ? 'Bremse gelöst: Der Anker fällt.' : 'Hebel umlegen, dann fällt der Anker.';
     if (id === 'fallen') return S.segel >= 0.99 ? 'Das Segel ist ganz oben.' : `Du setzt das Segel: ${pr(S.segel)}`; if (id === 'reffen') return S.segel <= 0.01 ? 'Das Segel ist eingeholt.' : `Du holst das Segel ein: noch ${pr(S.segel)}`;

@@ -93,10 +93,11 @@ export function bartZone(x, y, z, alt) { const a = Math.abs(x); if (istOhr(x, y,
 
 // Aktiver Index: Füße verschwinden in den Schuhen
 export function waehle(g, schuhe) {
-  const P = g.attributes.position.array, T = g.attributes.aZp.array; g.userData.stufen = [g.userData.voll, ...(g.userData.voll.length === D.ix.length ? D.lod : [])].map(I => { const out = new Uint32Array(I.length + 24000); let k = 0; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (T[a * 4 + 3] === 4 && k < out.length - 6) { out[k++] = a; out[k++] = c; out[k++] = b; } /* Mundhöhle von beiden Seiten */ if (schuhe && P[a * 3 + 1] < 0.105 && P[b * 3 + 1] < 0.105 && P[c * 3 + 1] < 0.105) continue; out[k++] = a; out[k++] = b; out[k++] = c; } return new THREE.BufferAttribute(out.slice(0, k), 1); }); stufe(g, g.userData.st || 0);
+  const P = g.attributes.position.array, T = g.attributes.aZp.array; g.userData.stufen = [g.userData.voll, ...(g.userData.voll.length === D.ix.length ? D.lod : [])].map(I => { const out = new Uint32Array(I.length + 24000); let k = 0; for (let i = 0; i < I.length; i += 3) { const a = I[i], b = I[i + 1], c = I[i + 2]; if (T[a * 4 + 3] === 4 && k < out.length - 6) { out[k++] = a; out[k++] = c; out[k++] = b; } /* Mundhöhle von beiden Seiten */ if (schuhe && P[a * 3 + 1] < 0.105 && P[b * 3 + 1] < 0.105 && P[c * 3 + 1] < 0.105) continue; out[k++] = a; out[k++] = b; out[k++] = c; } return new THREE.BufferAttribute(out.slice(0, k), 1); }); { const I = g.userData.stufen[0].array, out = []; for (let i = 0; i < I.length; i += 3) { let innen = true; for (let k = 0; k < 3 && innen; k++) { const q = I[i + k] * 3; innen = P[q + 1] > 1.495 && Math.abs(P[q]) < 0.125; } if (!innen) out.push(I[i], I[i + 1], I[i + 2]); } g.userData.pov = new THREE.BufferAttribute(new Uint32Array(out), 1); }
+  g.userData.deck = null; stufe(g, g.userData.st || 0);
 }
 // Feinheit des Netzes: 0 = alles, 1 = ein Viertel, 2 = ein Zwölftel der Dreiecke. Die Punkte bleiben dieselben, nur die Verbindungen ändern sich
-export const stufe = (g, k) => { g.userData.st = k; const S = g.userData.stufen; g.index = S[Math.min(k, S.length - 1)]; };
+export const stufe = (g, k) => { g.userData.st = k; const D = g.userData.deck, S = D || g.userData.stufen; g.index = k === 'pov' ? D?.pov || g.userData.pov : S[Math.min(k, S.length - 1)]; };
 export function schattenStufe(mesh) { let vor = null; mesh.onBeforeShadow = (r, o, c, sc, g) => { const S = g.userData.stufen; if (S?.[2]) { vor = g.index; g.index = S[2]; } else vor = null; }; mesh.onAfterShadow = (r, o, c, sc, g) => { if (vor) g.index = vor; }; }
 
 // Gleichmäßig verteilte Stichproben auf der Haut: maske(x,y,z) in Grundform-Koordinaten → 0..1

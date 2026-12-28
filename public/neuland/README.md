@@ -54,7 +54,7 @@ Wer an Bord ist, hängt an `schiff.bord`. `held.kameras()` liefert die Kamera in
 ## Laden und Veröffentlichen
 
 Zuerst lädt nur, was Titelbild und Schiff brauchen; Insel und Leute kommen im Hintergrund (`landDa` in `haupt.js`). `sw.js` merkt sich die Spieldaten im Browser,
-jede Datenadresse trägt eine Fassung (`?v=`). **Vor jedem Veröffentlichen `python3 werkzeug/stand.py .` laufen lassen**, sonst bekommen Wiederkehrer alte Daten.
+jede Datenadresse trägt eine Fassung (`?v=`). **Vor jedem Veröffentlichen `python3 werkzeug/packen.py .` laufen lassen**, sonst bekommen Wiederkehrer alte Daten.
 An Land wird die Schattenkarte nur jedes zweite Bild gezeichnet.
 
 ## Prüfen
@@ -72,3 +72,12 @@ Schiff, Häuser, Gelände, Kleidung und Meer sind für dieses Spiel gebaut.
 Klang: Schritte, Holz, Metall, Hiebe, Stimmen, Wasser aus github.com/Robj1925/free-sfx-library (CC0, u. a. Kenney). Umgebung aus github.com/rafaelmardojai/blanket:
 Vögel (kvgarlic, CC0), Schiff (Falcet, CC0), Wind (felix.blume, CC0), Feuer (ezwa, gemeinfrei),
 **Brandung: Luftrum, CC BY** (freesound.org/people/Luftrum/sounds/48412), **Regen: alex36917, CC BY** (freesound.org/people/alex36917/sounds/524605, bearbeitet von Porrumentzio). Alle gekürzt und gemischt.
+
+## Fifth pass (blood, cloth, hair, animals, waves)
+
+- `werkzeug/packen.py <target>` copies the game and bundles the modules into `spiel.js`; the source keeps its import map.
+- `src/tiere.js`: deer, gulls, ravens, butterflies, one draw call per kind, moved in the vertex shader.
+- `mensch/zopf.js`: braids (free chains or fixed on the head); tied styles in `mensch/hair.js` use `band`, `wohin`, `schweif`.
+- `src/gewand.js`: covered layers are not drawn (`deckung`), tears bring them back (`aufreissen`); arms and legs push skirts and cloaks.
+- `anim.steh` lets a person stand still like on a turntable (character creator).
+- The anchor winch works both ways. Spray at rocks and piles: `wirkung.kueste` with `hubBei` from `src/brand.js`.

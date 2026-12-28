@@ -56,6 +56,7 @@ export function hautMaterial(uni) {
         o.directDiffuse+=directLight.color*d*BRDF_Lambert(m.diffuseColor); vec3 ir=saturate(nl)*directLight.color;
         if(gS>.5){ float a1=pow2(m.roughness*.80), a2=pow2(min(1.,m.roughness*1.30)); vec3 H=normalize(L+Vw); float nv=saturate(dot(N,Vw))+1e-3, nh=saturate(dot(N,H)), vh=saturate(dot(Vw,H)), F=.028+.972*pow(1.-vh,5.); float nls=saturate(nl); o.directSpecular+=ir*F*(D_GGX(a1,nh)*V_GGX_SmithCorrelated(a1,nls,nv)*.30+D_GGX(a2,nh)*V_GGX_SmithCorrelated(a2,nls,nv)*.70)*gSpek; float gz=1.-saturate(dot(gNs,Vw)); o.directDiffuse+=directLight.color*m.diffuseColor*gFlaum*gz*gz*gz*saturate(ns*.6+.4)*.16; }
         else { o.directSpecular+=ir*BRDF_GGX(L,Vw,N,m); } }
+      #define HAUT_LICHT
       #undef RE_Direct
       #define RE_Direct RE_Koerper`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -97,10 +98,10 @@ export function hautMaterial(uni) {
         float drip=d.y<0.?1.+uI[i].w*(.6+1.6*n3(vec3(vB.x*95.,0.,vB.z*95.))):1.;
         float l=length(vec3(d.x,d.y/drip,d.z)); if(uC[i].w>0.){ vec3 e=d-uC[i].xyz*clamp(dot(d,uC[i].xyz),-uC[i].w,uC[i].w); float le=length(e); l=min(l+r*.35,length(vec3(e.x,e.y/drip,e.z))*1.7); float gap=smoothstep(.0055,.0025,le+(nz-.5)*.002); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.30,.02,.016),gap); gH-=gap*.004; }
         float br=smoothstep(r*1.5,r*.2,l+nz*r*.5)*uI[i].y; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.05,.13),br*.6*vS);
-        float bl=smoothstep(r,r*.72,l+(nz-.5)*r*.9)*uI[i].x; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.26,.006,.006),vec3(.09,.002,.003),smoothstep(r*.7,0.,l)),bl*.94); gBlood=max(gBlood,bl); gH+=bl*.0005; if(uC[i].w>0.){ vec3 e=d-uC[i].xyz*clamp(dot(d,uC[i].xyz),-uC[i].w,uC[i].w); float le=length(e)+(nz-.5)*.0018; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.07,.001,.002),vec3(.50,.10,.07),smoothstep(.0015,.0048,le)),smoothstep(.0068,.005,le)*(1.-uI[i].z)); }
+        float bl=smoothstep(r,r*.72,l+(nz-.5)*r*.9)*uI[i].x; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.165,.0050,.0042),vec3(.050,.0014,.0016),smoothstep(r*.7,0.,l)),bl*.94); gBlood=max(gBlood,bl); gH+=bl*.0005; if(uC[i].w>0.){ vec3 e=d-uC[i].xyz*clamp(dot(d,uC[i].xyz),-uC[i].w,uC[i].w); float le=length(e)+(nz-.5)*.0018; diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.07,.001,.002),vec3(.50,.10,.07),smoothstep(.0015,.0048,le)),smoothstep(.0068,.005,le)*(1.-uI[i].z)); }
         if(uI[i].z>0.){ float a=abs(dot(d,normalize(vec3(sign(uW[i].x)*step(.2,abs(uW[i].x))*-.84,1.,0.)))); float bd=step(a,.034*uI[i].z)*step(length(d),.16); vec3 bc=vec3(.80,.77,.69)*(.86+.14*step(.5,fract(a*70.)))*(.9+.2*nt(vB*50.).r); bc=mix(bc,vec3(.36,.02,.02),smoothstep(.034,.012,length(d))*.7); diffuseColor.rgb=mix(diffuseColor.rgb,bc,bd); gS*=1.-bd; gR=mix(gR,.95,bd); gH+=bd*.0012; }
       }
-      if(vBl.x>.01){ float q=n3(vB*48.)*.5+n3(vB*130.)*.32+n3(vec3(vB.x*210.,vB.y*26.,vB.z*210.))*.3,k=smoothstep(1.06-vBl.x*1.05,1.16-vBl.x*1.05,q+.12); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.26,.006,.006),vec3(.09,.002,.003),smoothstep(.5,.95,vBl.x)*.8+.2*q),k*.95); gBlood=max(gBlood,k); gH+=k*.0004; }
+      if(vBl.x>.01){ float q=n3(vB*48.)*.5+n3(vB*130.)*.32+n3(vec3(vB.x*210.,vB.y*26.,vB.z*210.))*.3,k=smoothstep(1.06-vBl.x*1.05,1.16-vBl.x*1.05,q+.12); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.150,.0048,.0040),vec3(.048,.0014,.0016),smoothstep(.5,.95,vBl.x)*.8+.2*q),k*.95); gBlood=max(gBlood,k); gH+=k*.0004; }
       if(vBl.y>.01){ float q=n3(vB*150.); diffuseColor.rgb*=mix(1.,.62+.75*q,vBl.y); gBlood=max(gBlood,vBl.y*(.6+.4*q)); }
       if(uSweat>.02&&vS>.5){ float tr=smoothstep(.72,.86,nt(vB*34.+vec3(0.,uT*.004,0.)).g)*smoothstep(.35,.9,uSweat)*smoothstep(1.9,.6,length(vViewPosition)); gH+=tr*.0005; gR=mix(gR,.12,tr); } // Schweißperlen`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(gR,.05,1.); roughnessFactor=mix(roughnessFactor,.16,gBlood*.85); roughnessFactor=mix(roughnessFactor,mix(.55,.24,vS),clamp(uWet*.8+uSweat*vS*(.45+.55*t2.b),0.,1.)*.85);`)

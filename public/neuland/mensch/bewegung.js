@@ -154,10 +154,12 @@ export class Bewegung {
     A.stagger = lerp(A.stagger, 0, 0.1); A.duelW = lerp(A.duelW || 0, kampf ? 1 : 0, 1 - Math.exp(-dt * 6)); A.offBal = 0; A.weight = 0;
     // Haltung aus der Aufnahme
     const X = this.X; for (let i = 0; i < 6; i++) X[i] = R[i]; for (let i = 0; i < 3; i++) { X[6 + i] = R[6 + i]; X[9 + i] = R[9 + i]; } for (let i = 0; i < 8; i++) X[12 + i] = R[12 + i]; X[20] = R[24]; X[21] = R[30]; X[22] = R[25]; X[23] = R[31]; this.obenauf(X, dt); this.naht.glatt(X, 'm' + this.sprung, dt, A.time, this.h, WINKEL);
+    if (A.steh) { X[0] *= 0.3; X[2] *= 0.3; X[4] *= 0.3; X[5] *= 0.4; }
     // Füße
     let ground = 0;
     A.feet.forEach((f, i) => {
       const o = this.f[i], b = 20 + i * 6, k = (R[35] >> i & 1) === 1, tx = A.pos.x + R[b] * c1 + R[b + 2] * s1, tz = A.pos.z + R[b + 2] * c1 - R[b] * s1, ty = A.yaw + R[b + 3];
+      if (A.steh) { f.pos.set(A.pos.x + f.s * 0.105 * c1 + f.s * 0.02 * s1, 0, A.pos.z + f.s * 0.02 * c1 - f.s * 0.105 * s1); f.pos.y = o.gy = W.heightAt(f.pos.x, f.pos.z, A.groundY + 0.5); f.yaw = A.yaw + f.s * 0.14; f.planted = true; f.lift = f.pitch = 0; f.sw = 0; o.neu = true; ground += f.pos.y; return; } // Anprobe: steht wie auf einer Drehscheibe
       if (o.neu) { o.neu = false; o.ox = f.pos.x - tx; o.oz = f.pos.z - tz; o.oy = wrap(f.yaw - ty); o.vx = o.vz = o.vy = 0; } const ex = f.pos.x - tx, ez = f.pos.z - tz, ey = wrap(f.yaw - ty);
       if (f.planted) {
         const weit = Math.hypot(ex, ez), dreh = Math.abs(ey), andere = A.feet[1 - i].planted;
