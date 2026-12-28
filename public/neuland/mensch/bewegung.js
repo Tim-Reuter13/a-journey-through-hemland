@@ -155,6 +155,7 @@ export class Bewegung {
     // Haltung aus der Aufnahme
     const X = this.X; for (let i = 0; i < 6; i++) X[i] = R[i]; for (let i = 0; i < 3; i++) { X[6 + i] = R[6 + i]; X[9 + i] = R[9 + i]; } for (let i = 0; i < 8; i++) X[12 + i] = R[12 + i]; X[20] = R[24]; X[21] = R[30]; X[22] = R[25]; X[23] = R[31]; this.obenauf(X, dt); this.naht.glatt(X, 'm' + this.sprung, dt, A.time, this.h, WINKEL);
     if (A.steh) { X[0] *= 0.3; X[2] *= 0.3; X[4] *= 0.3; X[5] *= 0.4; }
+    if (A.gR > 0.01 && !A.duel && !this.fest) for (const [i, m] of [[3, 0.10], [5, 0.07], [6, 0.10], [7, 0.16], [8, 0.07]]) X[i] = lerp(X[i], m * Math.tanh(X[i] / m), A.gR); // im Gespräch wiegt er sich, aber krümmt sich nicht
     // Füße
     let ground = 0;
     A.feet.forEach((f, i) => {
