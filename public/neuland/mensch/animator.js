@@ -232,7 +232,7 @@ export class Animator {
       ground += f.pos.y;
     }
     if (this.fly) for (const f of this.feet) { const q = this.fly[f.S]; f.pos.set(f.s * 0.09 + q[0], 0, q[2]).applyAxisAngle(Y, this.yaw).add(this.pos); f.pos.y = this.man.y + this.fly.y; f.lift = q[1]; f.pitch = q[3]; f.yaw = this.yaw; f.planted = false; f.sw = 0; }
-    if (this.man) this.groundY = this.man.y; else if (this.npc?.starr && this.npc.bodenF) this.groundY += (this.npc.bodenF(this.pos.x, this.pos.z, this.groundY) - this.groundY) * (1 - Math.exp(-dt * 26)); else { const gy = W.heightAt(this.pos.x, this.pos.z, this.groundY + 0.5); this.groundY += (Math.min(gy, ground / 2 + 0.12) - this.groundY) * (1 - Math.exp(-dt * 7)); } this.pos.y = this.groundY;
+    if (this.man) this.groundY = this.man.y; else if ((this.npc?.starr || this.npc?.bordF) && this.npc.bodenF) this.groundY += (this.npc.bodenF(this.pos.x, this.pos.z, this.groundY) - this.groundY) * (1 - Math.exp(-dt * 26)); else { const gy = W.heightAt(this.pos.x, this.pos.z, this.groundY + 0.5); this.groundY += (Math.min(gy, ground / 2 + 0.12) - this.groundY) * (1 - Math.exp(-dt * 7)); } this.pos.y = this.groundY;
 
     // Becken
     const mb = this.moveBlend += ((this.moving ? 1 : 0) - this.moveBlend) * (1 - Math.exp(-dt * 7)), ph = this.phase * TAU, m = mb * amp;
