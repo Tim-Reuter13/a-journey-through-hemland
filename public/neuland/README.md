@@ -44,6 +44,8 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/nutzen.js`, `src/leben.js`, `src/requisit.js` | Dinge benutzen: Plätze, Möbel, Truhen, Angel, Würfel, Laute, Eimer, Besen, Schleifstein (Spieler und Leute); Tagesabläufe der Dorfleute; Requisiten in der Hand |
 | `src/morwen.js` | Morwen an Bord: rund 20 Beschäftigungen nach Wetter, Uhrzeit und Seegang, Hilfe bei Leine, Winde, Rad und Kanone, Warnungen, Gespräche, Laune |
 | `src/gestik.js` | Reden mit Händen: liest den Satz vorab, legt Gesten auf die betonten Wörter (Ausholen, Schlag, Halten, Zurück), eigener Stil je Figur, Ruhe- und Zuhörhaltungen, Silben für Stimme und Mund |
+| `mensch/klinge.js` | Blut auf der Klinge als Strömungsrechnung (32×176 Zellen um Klinge und Griff): Treffer, Hohlkehle, Tropfen, Schleudern, Trocknen, Risse, Regen, Wischen, Parieren |
+| `src/blutig.js` | Blutige Hände und Ärmel, Klinge ausschütteln und am Tuch oder am Umhang des Gefallenen abwischen, Reaktionen der Leute |
 | `src/segel.js` | Segeltuch als Stoff aus 399 Punkten (Winddruck je Stück, Böen, Killen, Mast und Wanten, Löcher, Nässe) und lose Taue; sein Zug bewegt das Schiff |
 | `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
 | `src/leute.js`, `src/gewand.js` | Bewohner (`WER`), Kleidung (`GEWAND`), Tagesablauf (`ALLTAG`); Stoffhüllen spannen über den Körper statt zu kleben (`spanne`) |
