@@ -1,0 +1,30 @@
+// Kielspur: das Schiff hinterlässt Wegpunkte; ein breites Band darüber wird in eine Karte des Meeres gezeichnet. Rot: Schaum, der mit der Zeit
+// zerfällt. Grün: der glatte Streifen im Schraubwasser. Blau: Luft unter der Oberfläche (hellt auf, leuchtet nachts). Alpha: die keilförmigen Bugwellen.
+import * as THREE from 'three';
+import { rausch, NOISE } from '../mensch/haut.js';
+const V2 = () => new THREE.Vector2(), LEB = 70, SP = 1.4;
+export const spurU = { tSp: { value: null }, uSpM: { value: new THREE.Vector4(0, 0, 1 / 200, 0.4) } };
+export class Spur {
+  constructor(low) {
+    const n = this.n = 150, Q = this.Q = [-1, -0.62, -0.28, 0, 0.28, 0.62, 1], m = Q.length; this.P = []; this.weg = 0; this.t = 0; this.gr = 200; const px = this.px = low ? 512 : 768; this.rt = new THREE.WebGLRenderTarget(px, px, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); spurU.tSp.value = this.rt.texture;
+    const g = this.g = new THREE.BufferGeometry(); this.aP = new THREE.BufferAttribute(new Float32Array(n * m * 3), 3); this.aD = new THREE.BufferAttribute(new Float32Array(n * m * 4), 4); this.aP.usage = this.aD.usage = THREE.DynamicDrawUsage; g.setAttribute('position', this.aP); g.setAttribute('d', this.aD); const I = []; for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const a = i * m + j, b = a + m; I.push(a, b, a + 1, a + 1, b, b + 1); } g.setIndex(I); g.setDrawRange(0, 0);
+    // d: seitlicher Abstand, Weg hinter dem Heck, Alter, Fahrt damals
+    this.mat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquationAlpha: THREE.AddEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uM: { value: V2() }, uG: { value: 1 }, uN3: { value: rausch() }, uT: { value: 0 } }, vertexShader: 'attribute vec4 d; varying vec4 q; varying vec2 w; uniform vec2 uM; uniform float uG; void main(){ q=d; w=position.xz; gl_Position=vec4((position.xz-uM)*uG*2.,0.,1.); }',
+      fragmentShader: `varying vec4 q; varying vec2 w; uniform float uT; ${NOISE} void main(){ float s=abs(q.x), d0=q.y, v=q.w, d=d0-15.2, a=q.z-15.2/max(v,.8), hi=smoothstep(-.6,1.2,d); a=max(a,0.); float kr=clamp((v-.5)/3.2,0.,1.25); float n1=nt(vec3(w*.040,.2)).b, n2=nt(vec3(w*.115,.6+a*.004)).b; float en=smoothstep(${LEB.toFixed(1)},${(LEB - 18).toFixed(1)},a);
+        float br=1.25+.24*sqrt(max(0.,d))+(n1-.5)*1.4; float mi=smoothstep(br,br*.35,s); float schaum=mi*exp(-a/15.)*(.50+.75*n2)*1.05; float rand=exp(-pow((s-br*.95)/.55,2.))*exp(-a/24.)*(.25+.9*n2)*.55; float f=max(schaum,rand)*kr*en*hi;
+        float gl=smoothstep(br*1.5+.6,br*.7,s)*exp(-a/42.)*min(1.,kr*1.5)*en*hi; float luft=smoothstep(br*1.25,0.,s)*exp(-a/11.)*kr*en*hi;
+        // Kelvin-Keil: an der Kante ±19,5° stehen schräge Wellen, Länge wächst mit der Fahrt
+        float ve=max(v,.8), k=1.5*9.81/(ve*ve), ka=d0*.354+.25, br2=.75+d0*.050; float hu=exp(-pow((s-ka)/br2,2.)); float ph=k*(-d0*.816+s*.577)+1.2; float ab=smoothstep(.6,1.6,6.283/k)*exp(-a/26.)*en/(1.+d0*.014)*smoothstep(.4,3.,d0); float A=.32*min(1.6,ve*ve/14.)*smoothstep(.7,2.,v)*ab; float h=A*hu*sin(ph)+A*.30*smoothstep(ka,ka*.4,s)*sin(-9.81/(ve*ve)*d0+.6)*smoothstep(12.,22.,d0); float kamm=hu*smoothstep(.55,1.,sin(ph))*smoothstep(2.6,4.4,v)*exp(-a/11.)*(.15+1.2*n2)*(1.05+.5*smoothstep(16.,4.,d0)); f=max(f,kamm*en); gl_FragColor=vec4(f,gl,luft,h); }` });
+    this.o = new THREE.Mesh(g, this.mat); this.o.frustumCulled = false; this.sz = new THREE.Scene(); this.sz.add(this.o); this.kam = new THREE.Camera(); this.takt = 0;
+  }
+  leer() { this.P.length = 0; }
+  schritt(dt, p, yaw, v) {
+    this.t += dt; const P = this.P, hx = p.x + Math.sin(yaw) * 7.4, hz = p.z + Math.cos(yaw) * 7.4, l = P[P.length - 1]; if (l && Math.hypot(hx - l.x, hz - l.z) > 25) P.length = 0; const w = l ? Math.hypot(hx - l.x, hz - l.z) : 9; if (w > SP || (l && this.t - l.t > 6 && w > 0.3)) { this.weg += l ? w : 0; const r = l && w > 0.2 ? [(hx - l.x) / w, (hz - l.z) / w] : [Math.sin(yaw), Math.cos(yaw)]; P.push({ x: hx, z: hz, rx: r[0], rz: r[1], v: Math.abs(v), t: this.t, s: this.weg }); if (P.length > this.n - 1) P.shift(); } while (P.length && this.t - P[0].t > LEB) P.shift(); this.kopf = { x: hx, z: hz, rx: Math.sin(yaw), rz: Math.cos(yaw), v: Math.abs(v), t: this.t, s: this.weg + (l ? w : 0) };
+  }
+  male(r) {
+    if ((this.takt = (this.takt + 1) % 2) && !this.neu) return; this.neu = 0; const P = this.P, K = this.kopf, n = P.length, m = this.Q.length; if (!K) return; if (!n && this.war === 0) return; this.war = n; const L = n ? [...P, K] : []; const x0 = Math.round((K.x - K.rx * 62) / 0.4) * 0.4, z0 = Math.round((K.z - K.rz * 62) / 0.4) * 0.4;
+    // Richtung an jedem Punkt aus den Nachbarn: das Band knickt in Kurven nicht
+    for (let i = 0; i < L.length; i++) { const o = L[i], a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)]; let rx = b.x - a.x, rz = b.z - a.z; const l = Math.hypot(rx, rz); if (l > 0.1) { rx /= l; rz /= l; } else { rx = o.rx; rz = o.rz; } const d = K.s - o.s, B = 3 + d * 0.43; for (let j = 0; j < m; j++) { const q = this.Q[j] * B, k = i * m + j; this.aP.setXYZ(k, o.x + rz * q, 0, o.z - rx * q); this.aD.setXYZW(k, q, d, K.t - o.t, o.v); } }
+    this.aP.needsUpdate = this.aD.needsUpdate = true; this.g.setDrawRange(0, Math.max(0, L.length - 1) * (m - 1) * 6); this.mat.uniforms.uM.value.set(x0, z0); this.mat.uniforms.uG.value = 1 / this.gr; spurU.uSpM.value.set(x0, z0, 1 / this.gr, this.gr / this.px); const rt = r.getRenderTarget(), c = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha(), au = r.shadowMap.autoUpdate, ac = r.autoClear; r.shadowMap.autoUpdate = false; r.setRenderTarget(this.rt); r.setClearColor(0, 0); r.autoClear = true; r.clear(true, false, false); r.render(this.sz, this.kam); r.autoClear = ac; r.shadowMap.autoUpdate = au; r.setClearColor(c, ca); r.setRenderTarget(rt);
+  }
+}

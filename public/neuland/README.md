@@ -40,6 +40,7 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/anzeige.js` | Schiffsanzeige, Kampfanzeige, Pausemenü, Einstellungen |
 | `src/hilfe.js` | Umrisse, Pfeile, Schilder und Wegspur in der Welt |
 | `src/rumpf.js`, `src/schiff.js` | Rumpfform (JS und GLSL aus einer Funktion), Modell, Segeln, Griffe, Turm |
+| `src/naesse.js`, `src/spur.js`, `src/bootwasser.js` | Wasser am Boot: Pfützen und nasses Deck (kleine Strömungsrechnung), Rumpfnässe, Kielspur mit Kelvin-Wellen als Karte des Meeres, Gischt, Brecher, Speigatten, Tropfen auf dem Auge |
 | `src/segel.js` | Segeltuch als Stoff aus 399 Punkten (Winddruck je Stück, Böen, Killen, Mast und Wanten, Löcher, Nässe) und lose Taue; sein Zug bewegt das Schiff |
 | `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
 | `src/leute.js`, `src/gewand.js` | Bewohner (`WER`), Kleidung (`GEWAND`), Tagesablauf (`ALLTAG`); Stoffhüllen spannen über den Körper statt zu kleben (`spanne`) |
