@@ -66,3 +66,4 @@ body.baut #finger,body.baut #punkt,body.baut #glimm{display:none}
 @media(max-width:640px){#pause{grid-template-columns:1fr;gap:0}#pause h2,#pause .pa{grid-column:1}#pause .pa{margin-bottom:10px}.pt{margin-top:14px;padding-top:16px;border-top:1px solid var(--line)}}
 
 body:has(#pause:not([hidden])) :is(#wink,#zustand,#finger,#untertitel,#f-pause){opacity:0!important;pointer-events:none}
+#mess{position:fixed;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));margin:0;padding:6px 9px;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;color:#e8e2d2;background:rgba(12,12,14,.62);pointer-events:none;z-index:40;white-space:pre}
