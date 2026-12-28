@@ -46,6 +46,7 @@ lange nicht weitergeht (`localStorage` `neuland-kann2`). Der Titel hat dafür de
 | `src/gestik.js` | Reden mit Händen: liest den Satz vorab, legt Gesten auf die betonten Wörter (Ausholen, Schlag, Halten, Zurück), eigener Stil je Figur, Ruhe- und Zuhörhaltungen, Silben für Stimme und Mund |
 | `mensch/klinge.js` | Blut auf der Klinge als Strömungsrechnung (32×176 Zellen um Klinge und Griff): Treffer, Hohlkehle, Tropfen, Schleudern, Trocknen, Risse, Regen, Wischen, Parieren |
 | `src/blutig.js` | Blutige Hände und Ärmel, Klinge ausschütteln und am Tuch oder am Umhang des Gefallenen abwischen, Reaktionen der Leute |
+| `src/strahlen.js` | Lichtstrahlen im Raum: Schattenkarte entlang des Blickstrahls abgetastet (Wald, Segel, Luke, Fenster), Wolkenlöcher, Nebel nach Uhrzeit und Regen, Lampenhöfe, Rauch, Blitze, Staub im Strahl, Blendung |
 | `src/segel.js` | Segeltuch als Stoff aus 399 Punkten (Winddruck je Stück, Böen, Killen, Mast und Wanten, Löcher, Nässe) und lose Taue; sein Zug bewegt das Schiff |
 | `src/insel.js`, `src/bau.js`, `src/welt.js` | Insel, Hafen, Dorf, Lichtung; Bauteile und Stoffe; Wege und Welt für die Menschen |
 | `src/leute.js`, `src/gewand.js` | Bewohner (`WER`), Kleidung (`GEWAND`), Tagesablauf (`ALLTAG`); Stoffhüllen spannen über den Körper statt zu kleben (`spanne`) |

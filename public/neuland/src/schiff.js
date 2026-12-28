@@ -96,6 +96,8 @@ export class Schiff {
   // Unterdeck: hinten die Kajüte, vorn der Laderaum. Möbel und Vorräte sind Scans, m: ihre festen Kästen
   wohne(B, H, ei, drin) {
     const M = this.moebel = [], kach = new Map(), iM = m => { if (!kach.has(m[0])) { const x = dingMat(m, { art: 'drin' }); x.userData.eigen = 1; kach.set(m[0], gedaempft(x, '.82')); } return kach.get(m[0]); }; this.iM = iM; const st = (n, x, y, z, r = 0, s = 1, o = {}) => { const g = ding(n, { p: [x, y, z], r: [0, r, 0], s, mat: iM, ...o }); g.userData.nm = n; this.g.add(g); return g; }; const Hf = Math.PI / 2;
+    // Schott vor dem Steven: davor endet die Innenhaut, sonst schaut man durch den Spalt aufs Meer
+    for (let i = 0; i < 9; i++) { const y = 0.13 + i * 0.265, w = halb(7.02, y) - 0.03; if (w > 0.1) B.kiste(H.innen, 2 * w, 0.255, 0.05, [0, y, 7.02], null, false); }
     // Kajütwand mit Durchgang
     for (const s of [1, -1]) { const h = halb(WAND, 1.4) - 0.1; for (let x = 0.95; x < h; x += 0.21) { const b = Math.min(0.205, h - x), ob = DECK - 0.09; B.kiste(H.innen, b, ob, 0.045, [s * (x + b / 2), ob / 2, WAND], null, false); } B.kiste(H.balken, 0.13, DECK - 0.08, 0.15, [s * 0.95, (DECK - 0.08) / 2, WAND]); B.kiste(H.balken, h - 0.95, 0.09, 0.08, [s * (h + 0.95) / 2, 0.95, WAND]); M.push([s * (0.95 + (h - 0.95) / 2), 1, WAND, (h - 0.95) / 2 + 0.04, 1, 0.05]); }
     // Kajüte
