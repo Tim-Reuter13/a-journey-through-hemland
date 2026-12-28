@@ -101,7 +101,7 @@ export class Animator {
     { const u = (this.breath / TAU) % 1; this.brv = u < 0.38 ? -Math.cos(u / 0.38 * Math.PI) : u < 0.84 ? Math.cos((u - 0.38) / 0.46 * Math.PI) : -1; this.brIn = u < 0.38; }
     const br = this.brv, bd = this.breathDepth + this.sigh * 2.2;
     const k6 = 1 - Math.exp(-6 * dt), k9 = 1 - Math.exp(-9 * dt);
-    swing(this.torso, this.torsoV, this.torsoT, this.duel ? this.duel.w || 15 : 9, 1, dt); swing(this.headAdd, this.headV, this.headAddT, 11, 1, dt);
+    swing(this.torso, this.torsoV, this.gT ? (this.gTz ||= V()).addVectors(this.torsoT, this.gT) : this.torsoT, this.duel ? this.duel.w || 15 : 9, 1, dt); swing(this.headAdd, this.headV, this.gH ? (this.gHz ||= V()).addVectors(this.headAddT, this.gH) : this.headAddT, this.gH ? 15 : 11, 1, dt);
     const trem = this.tremble * 0.02;
     const O = { P: V(), Qp: new Quaternion(), sp: V(), ch: V(), hd: V(), feet: {}, arm: {} };
 
@@ -158,7 +158,7 @@ export class Animator {
         for (const n of NAMES) if (PAR[n]) relOf(n);
       }
     }
-    this.shrugS = lerp(this.shrugS || 0, this.shrug + this.tense * 0.018 + br * 0.004 * bd - this.slump * 0.012, k9);
+    this.shrugS = lerp(this.shrugS || 0, this.shrug + (this.gS || 0) + this.tense * 0.018 + br * 0.004 * bd - this.slump * 0.012, k9);
     for (const S of ['L', 'R']) { const j = this.rag.joints['uarm' + S]; j.la.copy(j.la0); j.la.y += this.shrugS; }
     this.drive(dt); if (!this.npc?.fern || (this.fz = (this.fz || 0) + 1) % 5 === 0) this.fingers(dt * (this.npc?.fern ? 5 : 1)); // Finger auf elf Metern Abstand sind kleiner als ein Bildpunkt
   }
@@ -475,7 +475,7 @@ export class Animator {
     const hit = (h, hb, x, y, z, r) => { if (h.form && h.form(x, y, z) < r) return true; w.set(x, y, z).applyQuaternion(hb.q).add(hb.p); for (const q of h.sh) if (!(q.fern && q.fern(w, r)) && q.dist(w, n0) < r) return true; return false; }, R = 0.0085, zu = { L: [], R: [] };
     for (const f of this.human.fingers) {
       const h = this.hands[f.S], s = h.s, G = GRIFF[h.griff], hb = B['hand' + f.S]; let c = h.curl; if (G && npc.held[f.S]) c = Math.max(c, 1.25); else { const z = h.fin ? h.fin[f.i === 'T' ? 4 : f.i] : c; f.cz = f.cz === undefined ? z : f.cz + (z - f.cz) * Math.min(1, dt * 14); if (h.fin || Math.abs(f.cz - c) > 0.02) c = f.cz; } if (f.i === 'T') { this.daumen(f, h, s, c, G, hb, hit, zu[f.S], dt); continue; }
-      const los = clamp(1 - Math.abs(c - 0.35) / 0.35, 0, 1), n = (noise(this.time * 0.45 + f.i * 3.1, 40 + f.i * 7 + s) * 0.09 + (f.i - 1.2) * 0.055) * los, spr = G ? G.spreiz : h.nah > 0 ? 0.11 : c < 0.13 && h.w > 0.4 && h.sh.length ? 0.1 : (h.spr || 0), want = Math.max(-0.12, c * (1 + (f.i - 1.5) * 0.09) + n), w1 = lerp(want * 1.35, 0.4, h.nah), w2 = lerp(want * 1.5, 0.42, h.nah); let g1 = w1, g2 = w2;
+      const los = clamp(1 - Math.abs(c - 0.35) / 0.35, 0, 1), n = (noise(this.time * 0.45 + f.i * 3.1, 40 + f.i * 7 + s) * 0.09 + (f.i - 1.2) * 0.055) * los, spr = G ? G.spreiz : h.fin ? h.spr || 0 : h.nah > 0 ? 0.11 : c < 0.13 && h.w > 0.4 && h.sh.length ? 0.1 : (h.spr || 0), want = Math.max(-0.12, c * (1 + (f.i - 1.5) * 0.09) + n), w1 = lerp(want * 1.35, 0.4, h.nah), w2 = lerp(want * 1.5, 0.42, h.nah); let g1 = w1, g2 = w2;
       if (h.stab) { // Griffstange: beide Glieder legen sich als Tangenten um den Griff
         const [ax, ay, az, dx, dy, dz, rg] = h.stab, z = f.a.position.z, t = Math.abs(dz) > 0.25 ? (z - az) / dz : 0, cx = -s * (ax + dx * t), cy = ay + dy * t, R0 = rg / Math.max(0.6, Math.abs(dz)) * 0.9 + 0.0085, tang = (px, py) => { const D = Math.hypot(cx - px, cy - py); return Math.atan2(cx - px, -(cy - py)) - Math.asin(Math.min(1, R0 / Math.max(D, 1e-4))); }, X = 0, Y0 = f.a.position.y; g1 = clamp(tang(X, Y0), -0.1, 1.75); const x1 = X + Math.sin(g1) * f.l1, y1 = Y0 - Math.cos(g1) * f.l1; let q2 = tang(x1, y1); while (q2 < g1 - 0.5) q2 += TAU; g2 = clamp(q2 - g1 + 0.16, 0.2, 2.0);
       } else if (h.sh.length || h.form) { // erst das Grundglied, dann das Endglied schließen, jedes bis zum Kontakt
