@@ -8,7 +8,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, 
 export class Bootwasser {
   constructor({ schiff, meer, wirkung, ton, low }) {
     Object.assign(this, { schiff, meer, fx: wirkung, ton, low }); this.n = new Naesse(low); this.spur = new Spur(low); this.t = 0; this.sp = 0; this.auge = 0; this.klT = 0; this.brT = 6; this.ruA = 0; this.wiT = 0; this.keT = 0; this.gl = 1; this.hin = { x: 0, z: 0 };
-    wirkung.schatten = p => this.schatten(p); wirkung.landet = (p, g, v) => this.landet(p, g, v); schiff.fx = { bug: (s, k) => this.bug(k), platsch: (p, k) => wirkung.platsch(p, k), teil: (...a) => wirkung.teil(...a) };
+    wirkung.schatten = p => this.schatten(p); wirkung.drin = (p, rand = 0) => { const s = this.schiff, dx = p.x - s.p.x, dz = p.z - s.p.z; if (dx * dx + dz * dz > 80) return false; const q = (this.q ||= V()).copy(p).applyMatrix4(s.inv); return q.y < DECK - 0.3 && q.y > -0.6 && Math.abs(q.z) < 8.2 && Math.abs(q.x) < halb(clamp(q.z, -8.1, 8), Math.max(0.3, q.y)) + 0.05 + rand; }; wirkung.landet = (p, g, v) => this.landet(p, g, v); schiff.fx = { bug: (s, k) => this.bug(k), platsch: (p, k) => wirkung.platsch(p, k), teil: (...a) => wirkung.teil(...a) };
   }
   welt(x, y, z) { return this.schiff.zuWelt(V(x, y, z)); }
   rauf(v) { return v.applyAxisAngle(V(0, 1, 0), this.schiff.yaw); }

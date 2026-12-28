@@ -69,7 +69,7 @@ export class NPC {
   // ── Treffer ──
   // kind: schubs | schlag | schuss | schmerz | sturz | ding
   hurt(bone, point, sev, kind, dir = V()) {
-    if (this.dmg.lost.has(bone)) return null; const b = this.B[bone]; this.pain[bone] = Math.min(1.6, this.pain[bone] + sev); this.injury[bone] = Math.min(1, this.injury[bone] + (kind === 'schmerz' ? 0 : sev * (kind === 'schuss' ? 0.7 : 0.3)));
+    if (this.dmg.lost.has(bone) || this.bordF && kind === 'sturz' && this.state === 'up') return null; /* an Bord stößt man sich ständig ein wenig; das ist keine Verletzung */ const b = this.B[bone]; this.pain[bone] = Math.min(1.6, this.pain[bone] + sev); this.injury[bone] = Math.min(1, this.injury[bone] + (kind === 'schmerz' ? 0 : sev * (kind === 'schuss' ? 0.7 : 0.3)));
     const local = b.toLocal(point, V()); let w = null;
     if (sev > 0.12) {
       const n = local.clone(); if (!/head|pelvis|spine|chest/.test(bone)) n.y = 0; if (n.lengthSq() < 1e-6) n.set(0, 0, 1); n.normalize();

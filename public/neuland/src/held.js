@@ -173,7 +173,7 @@ export class Held {
   // Wer an einer Kante hängt und knapp daneben vorbeikäme, rutscht von selbst um sie herum
   ecke(dt, w, y, r, bord) {
     if (this.eckN > 0) { this.eckN -= dt; if (!w || w.length() < 0.7 || w.dot(this.eckW) < 0.85 * w.length()) { this.eckN = 0; return; } this.v.lerp(this.eckV, 1 - Math.exp(-dt * 14)); return; } if (!(this.eckT > 0.10) || !w) return; const f = w.clone().normalize(), s = V(f.z, 0, -f.x), p = this.pos, q = V(), frei = (a, b) => { q.set(p.x + s.x * a + f.x * b, 0, p.z + s.z * a + f.z * b); const x = q.x, z = q.z; this.schieb(q, y, r, bord); return Math.hypot(q.x - x, q.z - z) < 0.02 && Math.abs(this.boden(x, z, y) - y) < 0.55; };
-    for (let a = 0.12; a < (this.eckMax ?? 0.62); a += 0.09) for (const k of [this.eckS || 1, -(this.eckS || 1)]) { let ok = true; for (let t = a; t > 0.05 && ok; t -= 0.12) ok = frei(k * t, t < a * 0.6 ? -0.10 : 0) || frei(k * t, -0.06); if (!ok || !frei(k * a, 0.22) || !frei(k * a, 0.42)) continue; this.eckS = k; this.eckW = f; this.eckV = s.multiplyScalar(k * 1.25).addScaledVector(f, 0.15); this.eckN = a / 1.2 + 0.06; this.eckT = 0; return; }
+    for (let a = 0.12; a < (this.eckMax ?? (bord ? 0.86 : 0.62)); a += 0.09) for (const k of [this.eckS || 1, -(this.eckS || 1)]) { let ok = true; for (let t = a; t > 0.05 && ok; t -= 0.12) ok = frei(k * t, t < a * 0.6 ? -0.10 : 0) || frei(k * t, -0.06); if (!ok || !frei(k * a, 0.22) || !frei(k * a, 0.42)) continue; this.eckS = k; this.eckW = f; this.eckV = s.multiplyScalar(k * 1.25).addScaledVector(f, 0.15); this.eckN = a / 1.2 + 0.06; this.eckT = 0; return; }
     this.eckT = -0.25;
   }
   // je Bild: Übergänge, Wasser, Schwert an der Hüfte, Augen
